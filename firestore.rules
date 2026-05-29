@@ -1,0 +1,276 @@
+/**
+ * Core Philosophy: This ruleset enforces a strict user-ownership model where all
+ * personal user data is isolated within a `/users/{userId}` data tree. Access is
+ * granted only to the authenticated user who owns that specific data tree.
+ *
+ * Data Structure:
+ * - /users/{userId}/...: All user-specific data, including profiles, workouts,
+ *   nutrition logs, routines, and programs, is stored in subcollections under a
+ *   user's unique ID. This structure enables simple and secure path-based
+ *   authorization.
+ * - /foodItems/{foodItemId}: A global, top-level collection for food data. This
+ *   data is publicly readable by anyone, and any authenticated user can contribute
+ *   new food items.
+ * - /exercises/{exerciseId}: A global, top-level collection for exercise data,
+ *   which is stored locally within the app. This data is publicly readable but
+ *   cannot be modified by clients.
+ *
+ * Key Security Decisions:
+ * - Strict Ownership: A user can only access documents within their own
+ *   `/users/{userId}` path. They cannot read, write, or even list data belonging
+ *   to other users.
+ * - User Listing Disabled: The top-level `/users` collection is not listable,
+ *   preventing enumeration of all app users.
+ * - Public Read-Only Collections: The `/exercises` collection is public and
+ *   read-only to provide a shared, immutable dataset.
+ * - Collaborative Creation: The `/foodItems` collection allows any signed-in
+ *   user to create new items, fostering a shared database, but prevents them
+ *   from editing or deleting existing items to maintain data integrity.
+ *
+ * Denormalization for Authorization:
+ * To ensure fast and simple authorization, user-owned documents like 'Routine' and
+ * 'Program' contain a denormalized `userProfileId` field. Security rules validate
+ * this field against the user's authentication UID on write operations, ensuring
+ * data integrity without requiring costly `get()` calls to parent documents. This
+ * principle is applied to all user-owned subcollections to link them explicitly
+ * to their owner.
+ *
+ * Structural Segregation:
+ * The security model uses separate top-level collections for shared/public data
+ * (`/foodItems`, `/exercises`) and a user-specific data tree (`/users/{userId}`)
+ * for private data. This segregation provides a clear, secure, and performant
+ * boundary between private and public information.
+ */
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Helper Functions
+    
+    /**
+     * Checks if the user is authenticated.
+     */
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    /**
+     * Checks if the currently authenticated user's UID matches the provided userId.
+     * This is the foundation of the user-ownership model.
+     * @param userId The UID of the user to check against.
+     */
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    /**
+     * Checks for ownership on an existing document. Used for update and delete
+     * operations to prevent acting on non-existent data.
+     * @param userId The UID of the user to check against.
+     */
+    function isExistingOwner(userId) {
+      return isOwner(userId) && resource != null;
+    }
+
+    /**
+     * Validates that the user is creating their own UserProfile document and
+     * that the document's internal `id` matches the path `userId`.
+     * @param userId The UID from the document path.
+     */
+    function isCreatingOwnProfile(userId) {
+      return isOwner(userId) && request.resource.data.id == userId;
+    }
+    
+    /**
+     * Validates that a user is updating their own profile and ensures the
+     * unique `id` field remains immutable.
+     * @param userId The UID from the document path.
+     */
+    function isUpdatingOwnProfile(userId) {
+      return isExistingOwner(userId) && request.resource.data.id == resource.data.id;
+    }
+    
+    /**
+     * Validates that a new document has an ownership field matching the owner's UID.
+     * @param userId The UID from the document path.
+     */
+    function isCreatingOwnedDocument(userId) {
+      return isOwner(userId) && request.resource.data.userProfileId == userId;
+    }
+    
+    /**
+     * Validates that an updated document maintains its original ownership field.
+     * @param userId The UID from the document path.
+     */
+    function isUpdatingOwnedDocument(userId) {
+      return isExistingOwner(userId) && request.resource.data.userProfileId == resource.data.userProfileId;
+    }
+    
+    /**
+     * Validates creation of a sub-document, ensuring its parent ID link is correct.
+     * @param parentId The ID from the path to the parent document.
+     * @param parentKey The name of the foreign key field in the document data.
+     */
+    function isCreatingSubDocument(parentId, parentKey) {
+      return request.resource.data[parentKey] == parentId;
+    }
+    
+    /**
+     * Validates update of a sub-document, ensuring its parent ID link is immutable.
+     * @param parentKey The name of the foreign key field in the document data.
+     */
+    function isUpdatingSubDocument(parentKey) {
+      return request.resource.data[parentKey] == resource.data[parentKey];
+    }
+
+    /**
+     * @description Manages user profile documents. A user can create their own profile,
+     *   and once created, only they can read, update, or delete it.
+     * @path /users/{userId}
+     * @allow (create) An authenticated user creating their own profile document
+     *   where `request.auth.uid == userId`.
+     * @deny (get) An authenticated user trying to read another user's profile.
+     * @principle Restricts access to a user's own data tree and enforces self-creation.
+     */
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow list: if false; // Disallow listing all users.
+      allow create: if isCreatingOwnProfile(userId);
+      allow update: if isUpdatingOwnProfile(userId);
+      allow delete: if isExistingOwner(userId);
+      
+      /**
+       * @description User-specific body measurements. Only the owner can manage these.
+       * @path /users/{userId}/bodyMeasurements/{bodyMeasurementId}
+       * @allow (create) The owner creating a new measurement record in their own profile.
+       * @deny (list) Another user trying to list the owner's measurements.
+       * @principle Enforces document ownership within a user's private data tree.
+       */
+      match /bodyMeasurements/{bodyMeasurementId} {
+        allow get, list: if isOwner(userId);
+        allow create: if isCreatingOwnedDocument(userId);
+        allow update: if isUpdatingOwnedDocument(userId);
+        allow delete: if isExistingOwner(userId);
+      }
+
+      /**
+       * @description User-specific workout logs. Only the owner can manage these.
+       * @path /users/{userId}/workouts/{workoutId}
+       * @allow (update) The owner updating their own workout log.
+       * @deny (get) A guest or another user trying to read a workout log.
+       * @principle Enforces document ownership within a user's private data tree.
+       */
+      match /workouts/{workoutId} {
+        allow get, list: if isOwner(userId);
+        allow create: if isCreatingOwnedDocument(userId);
+        allow update: if isUpdatingOwnedDocument(userId);
+        allow delete: if isExistingOwner(userId);
+        
+        /**
+         * @description Sets performed within a specific workout. Access is inherited
+         *   from the parent workout's owner.
+         * @path /users/{userId}/workouts/{workoutId}/exerciseSets/{exerciseSetId}
+         * @allow (create) The owner adding an exercise set to their own workout.
+         * @deny (delete) Another user trying to delete a set from someone else's workout.
+         * @principle Enforces ownership and validates relational integrity to the parent.
+         */
+        match /exerciseSets/{exerciseSetId} {
+          allow get, list: if isOwner(userId);
+          allow create: if isOwner(userId) && isCreatingSubDocument(workoutId, 'workoutId');
+          allow update: if isExistingOwner(userId) && isUpdatingSubDocument('workoutId');
+          allow delete: if isExistingOwner(userId);
+        }
+      }
+
+      /**
+       * @description User-specific daily nutrition logs. Only the owner can manage these.
+       * @path /users/{userId}/macroLogs/{macroLogId}
+       * @allow (get) The owner reading their own macro log.
+       * @deny (create) Another user trying to create a macro log for someone else.
+       * @principle Enforces document ownership within a user's private data tree.
+       */
+      match /macroLogs/{macroLogId} {
+        allow get, list: if isOwner(userId);
+        allow create: if isCreatingOwnedDocument(userId);
+        allow update: if isUpdatingOwnedDocument(userId);
+        allow delete: if isExistingOwner(userId);
+
+        /**
+         * @description Individual meal entries within a macro log. Access is inherited
+         *   from the parent log's owner.
+         * @path /users/{userId}/macroLogs/{macroLogId}/mealEntries/{mealEntryId}
+         * @allow (create) The owner adding a meal entry to their own log.
+         * @deny (list) Another user trying to list meal entries.
+         * @principle Enforces ownership and validates relational integrity to the parent.
+         */
+        match /mealEntries/{mealEntryId} {
+          allow get, list: if isOwner(userId);
+          allow create: if isOwner(userId) && isCreatingSubDocument(macroLogId, 'macroLogId');
+          allow update: if isExistingOwner(userId) && isUpdatingSubDocument('macroLogId');
+          allow delete: if isExistingOwner(userId);
+        }
+      }
+
+      /**
+       * @description User-created workout routines. Only the owner can manage these.
+       * @path /users/{userId}/routines/{routineId}
+       * @allow (create) The owner creating a new routine for themselves.
+       * @deny (update) Another user trying to modify someone else's routine.
+       * @principle Enforces document ownership within a user's private data tree.
+       */
+      match /routines/{routineId} {
+        allow get, list: if isOwner(userId);
+        allow create: if isCreatingOwnedDocument(userId);
+        allow update: if isUpdatingOwnedDocument(userId);
+        allow delete: if isExistingOwner(userId);
+      }
+
+      /**
+       * @description User-created workout programs. Only the owner can manage these.
+       * @path /users/{userId}/programs/{programId}
+       * @allow (list) The owner listing their own programs.
+       * @deny (get) Another user trying to read a single program.
+       * @principle Enforces document ownership within a user's private data tree.
+       */
+      match /programs/{programId} {
+        allow get, list: if isOwner(userId);
+        allow create: if isCreatingOwnedDocument(userId);
+        allow update: if isUpdatingOwnedDocument(userId);
+        allow delete: if isExistingOwner(userId);
+      }
+    }
+
+    /**
+     * @description Stores a global list of food items. Data is public to all,
+     *   and any signed-in user can add new food items.
+     * @path /foodItems/{foodItemId}
+     * @allow (create) Any authenticated user adding a new food item.
+     * @deny (update, delete) No user can modify or delete existing food items to
+     *   prevent malicious data corruption.
+     * @principle Provides public read access and controlled, create-only writes for a shared dataset.
+     */
+    match /foodItems/{foodItemId} {
+      allow get, list: if true;
+      allow create: if isSignedIn();
+      allow update: if false; // Protect shared data from being modified.
+      allow delete: if false; // Protect shared data from being deleted.
+    }
+
+    /**
+     * @description Stores a global, curated list of exercises. This data is
+     *   publicly readable by everyone but cannot be modified by clients.
+     * @path /exercises/{exerciseId}
+     * @allow (get, list) Any user, signed-in or not, can read the exercise list.
+     * @deny (create, update, delete) All write operations are forbidden to maintain
+     *   the integrity of this shared, curated data.
+     * @principle Defines a public, read-only collection for shared application data.
+     */
+    match /exercises/{exerciseId} {
+      allow get, list: if true;
+      allow create: if false;
+      allow update: if false;
+      allow delete: if false;
+    }
+  }
+}
+    
