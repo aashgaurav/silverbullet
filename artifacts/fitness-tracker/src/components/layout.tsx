@@ -28,7 +28,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
       {/* Desktop Sidebar */}
       <aside className="hidden md:flex flex-col w-64 border-r border-border bg-card h-screen sticky top-0">
         <div className="p-6">
-          <h1 className="text-2xl font-black text-primary uppercase tracking-tight">FITTRACK</h1>
+          <h1 className="text-2xl font-black text-primary uppercase tracking-tight">SilverBullet</h1>
         </div>
         <nav className="flex-1 px-4 space-y-2">
           {navItems.map((item) => {
@@ -52,14 +52,12 @@ export function Layout({ children }: { children: React.ReactNode }) {
           })}
         </nav>
       </aside>
-
       {/* Main Content */}
       <main className="flex-1 w-full pb-20 md:pb-0 min-h-screen">
         <div className="max-w-5xl mx-auto p-4 md:p-8 w-full">
           {children}
         </div>
       </main>
-
       {/* Mobile Bottom Nav */}
       <nav className="md:hidden fixed bottom-0 left-0 right-0 border-t border-border bg-card/80 backdrop-blur-xl z-50 px-2 pb-safe">
         <div className="flex items-center justify-around h-16">
