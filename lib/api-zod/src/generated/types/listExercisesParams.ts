@@ -8,5 +8,6 @@
 
 export type ListExercisesParams = {
 muscleGroup?: string;
+equipment?: string;
 search?: string;
 };

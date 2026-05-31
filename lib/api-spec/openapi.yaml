@@ -74,6 +74,10 @@ paths:
           schema:
             type: string
         - in: query
+          name: equipment
+          schema:
+            type: string
+        - in: query
           name: search
           schema:
             type: string

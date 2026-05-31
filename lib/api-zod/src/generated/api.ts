@@ -51,6 +51,7 @@ export const GetRecentActivityResponse = zod.array(GetRecentActivityResponseItem
  */
 export const ListExercisesQueryParams = zod.object({
   "muscleGroup": zod.coerce.string().optional(),
+  "equipment": zod.coerce.string().optional(),
   "search": zod.coerce.string().optional()
 })
 

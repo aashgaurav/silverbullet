@@ -446,6 +446,7 @@ export interface ProfileUpdate {
 
 export type ListExercisesParams = {
 muscleGroup?: string;
+equipment?: string;
 search?: string;
 };
 

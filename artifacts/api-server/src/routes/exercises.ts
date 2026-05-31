@@ -22,10 +22,15 @@ router.get("/exercises", async (req, res): Promise<void> => {
     return;
   }
 
+  const equipmentParam = req.query.equipment as string | undefined;
+
   let q = db.select().from(exercisesTable).$dynamic();
   const conditions = [];
   if (query.data.muscleGroup) {
-    conditions.push(eq(exercisesTable.muscleGroup, query.data.muscleGroup));
+    conditions.push(ilike(exercisesTable.muscleGroup, query.data.muscleGroup));
+  }
+  if (equipmentParam) {
+    conditions.push(ilike(exercisesTable.equipment, equipmentParam));
   }
   if (query.data.search) {
     conditions.push(ilike(exercisesTable.name, `%${query.data.search}%`));
