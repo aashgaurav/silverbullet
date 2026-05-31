@@ -1,12 +1,12 @@
 import { useState } from "react";
-import { useListExercises, useCreateExercise, useDeleteExercise } from "@workspace/api-client-react";
+import { useListExercises, useCreateExercise, useDeleteExercise, useUpdateExercise } from "@workspace/api-client-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Search, Plus, Trash2, Activity } from "lucide-react";
+import { Search, Plus, Trash2, Activity, Play, ExternalLink, Video, X, Check } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogDescription } from "@/components/ui/dialog";
 
 const MUSCLE_GROUPS = [
   { label: "All Muscles", value: "all" },
@@ -56,11 +56,235 @@ const EQUIPMENT_COLORS: Record<string, string> = {
   plate: "bg-slate-500/15 text-slate-600 dark:text-slate-400",
 };
 
+function getYouTubeId(url: string): string | null {
+  try {
+    const u = new URL(url);
+    if (u.hostname.includes("youtu.be")) return u.pathname.slice(1).split("?")[0];
+    if (u.hostname.includes("youtube.com")) {
+      if (u.pathname.startsWith("/shorts/")) return u.pathname.split("/shorts/")[1].split("?")[0];
+      return u.searchParams.get("v");
+    }
+  } catch {
+    // not a valid URL
+  }
+  return null;
+}
+
+function getEmbedUrl(videoUrl: string): { type: "youtube" | "video" | "unknown"; embedUrl: string } {
+  const ytId = getYouTubeId(videoUrl);
+  if (ytId) {
+    return { type: "youtube", embedUrl: `https://www.youtube.com/embed/${ytId}` };
+  }
+  if (videoUrl.match(/\.(mp4|webm|ogg)(\?|$)/i)) {
+    return { type: "video", embedUrl: videoUrl };
+  }
+  return { type: "unknown", embedUrl: videoUrl };
+}
+
+type Exercise = {
+  id: number;
+  name: string;
+  muscleGroup: string;
+  category: string;
+  equipment?: string | null;
+  notes?: string | null;
+  videoUrl?: string | null;
+  isCustom: boolean;
+};
+
+function ExerciseDetailModal({
+  exercise,
+  onClose,
+}: {
+  exercise: Exercise;
+  onClose: () => void;
+}) {
+  const [videoInput, setVideoInput] = useState(exercise.videoUrl ?? "");
+  const [editingVideo, setEditingVideo] = useState(!exercise.videoUrl);
+  const [saved, setSaved] = useState(false);
+  const queryClient = useQueryClient();
+  const updateExercise = useUpdateExercise();
+
+  const equipmentColor = (eq: string | null | undefined) =>
+    eq ? (EQUIPMENT_COLORS[eq.toLowerCase()] ?? "bg-primary/10 text-primary") : "bg-secondary text-secondary-foreground";
+
+  const equipmentLabel = (eq: string | null | undefined) => {
+    if (!eq) return null;
+    return EQUIPMENT_OPTIONS.find(o => o.value === eq.toLowerCase())?.label ?? eq;
+  };
+
+  const handleSaveVideo = () => {
+    const url = videoInput.trim();
+    updateExercise.mutate(
+      { id: exercise.id, data: { videoUrl: url || null } as any },
+      {
+        onSuccess: () => {
+          queryClient.invalidateQueries({ queryKey: ["/api/exercises"] });
+          setEditingVideo(false);
+          setSaved(true);
+          setTimeout(() => setSaved(false), 2000);
+          exercise.videoUrl = url || null;
+        },
+      }
+    );
+  };
+
+  const handleRemoveVideo = () => {
+    setVideoInput("");
+    updateExercise.mutate(
+      { id: exercise.id, data: { videoUrl: null } as any },
+      {
+        onSuccess: () => {
+          queryClient.invalidateQueries({ queryKey: ["/api/exercises"] });
+          setEditingVideo(true);
+          exercise.videoUrl = null;
+        },
+      }
+    );
+  };
+
+  const currentUrl = exercise.videoUrl ?? "";
+  const embed = currentUrl ? getEmbedUrl(currentUrl) : null;
+  const ytSearchUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(exercise.name + " how to exercise tutorial")}`;
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap gap-1.5">
+        <span className="inline-flex items-center px-2.5 py-1 rounded-lg text-[11px] font-bold uppercase tracking-wider bg-secondary text-secondary-foreground">
+          {exercise.muscleGroup}
+        </span>
+        <span className="inline-flex items-center px-2.5 py-1 rounded-lg text-[11px] font-bold uppercase tracking-wider bg-primary/10 text-primary">
+          {exercise.category}
+        </span>
+        {exercise.equipment && (
+          <span className={`inline-flex items-center px-2.5 py-1 rounded-lg text-[11px] font-bold uppercase tracking-wider ${equipmentColor(exercise.equipment)}`}>
+            {equipmentLabel(exercise.equipment)}
+          </span>
+        )}
+        {exercise.isCustom && (
+          <span className="inline-flex items-center px-2.5 py-1 rounded-lg text-[11px] font-bold uppercase tracking-wider border border-border/50 text-muted-foreground">
+            Custom
+          </span>
+        )}
+      </div>
+
+      {exercise.notes && (
+        <p className="text-sm text-muted-foreground leading-relaxed">{exercise.notes}</p>
+      )}
+
+      <div className="space-y-3">
+        <div className="flex items-center justify-between">
+          <h4 className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Instruction Video</h4>
+          {currentUrl && !editingVideo && (
+            <div className="flex gap-2">
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-7 text-xs px-2"
+                onClick={() => { setVideoInput(currentUrl); setEditingVideo(true); }}
+              >
+                Change
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-7 text-xs px-2 text-destructive hover:text-destructive hover:bg-destructive/10"
+                onClick={handleRemoveVideo}
+              >
+                Remove
+              </Button>
+            </div>
+          )}
+        </div>
+
+        {currentUrl && !editingVideo ? (
+          <div className="rounded-xl overflow-hidden bg-black aspect-video">
+            {embed?.type === "youtube" ? (
+              <iframe
+                src={embed.embedUrl}
+                className="w-full h-full"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                allowFullScreen
+                title={`${exercise.name} instruction video`}
+              />
+            ) : embed?.type === "video" ? (
+              <video src={embed.embedUrl} controls className="w-full h-full" />
+            ) : (
+              <div className="w-full h-full flex flex-col items-center justify-center gap-3 text-white/60">
+                <Video className="h-8 w-8" />
+                <a
+                  href={currentUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center gap-1 text-sm underline hover:text-white"
+                >
+                  Open video link <ExternalLink className="h-3 w-3" />
+                </a>
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {!currentUrl && (
+              <div className="rounded-xl bg-secondary/50 aspect-video flex flex-col items-center justify-center gap-3 border border-dashed border-border">
+                <Play className="h-10 w-10 text-muted-foreground/40" />
+                <p className="text-sm text-muted-foreground text-center px-4">
+                  No video added yet. Paste a YouTube link below or search for one.
+                </p>
+                <a
+                  href={ytSearchUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-primary hover:underline"
+                >
+                  <ExternalLink className="h-3 w-3" />
+                  Search on YouTube
+                </a>
+              </div>
+            )}
+            <div className="flex gap-2">
+              <Input
+                value={videoInput}
+                onChange={e => setVideoInput(e.target.value)}
+                placeholder="Paste a YouTube or video URL…"
+                className="flex-1 text-sm"
+                onKeyDown={e => { if (e.key === "Enter") handleSaveVideo(); }}
+              />
+              <Button
+                size="sm"
+                onClick={handleSaveVideo}
+                disabled={updateExercise.isPending}
+                className="shrink-0 font-bold"
+              >
+                {saved ? <Check className="h-4 w-4" /> : "Save"}
+              </Button>
+              {currentUrl && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => setEditingVideo(false)}
+                  className="shrink-0"
+                >
+                  <X className="h-4 w-4" />
+                </Button>
+              )}
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Supports YouTube links (youtube.com/watch, youtu.be, Shorts) and direct video files.
+            </p>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export default function Exercises() {
   const [search, setSearch] = useState("");
   const [muscleGroup, setMuscleGroup] = useState("all");
   const [equipment, setEquipment] = useState("all");
-  const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [selectedExercise, setSelectedExercise] = useState<Exercise | null>(null);
 
   const [newEx, setNewEx] = useState({
     name: "",
@@ -88,14 +312,15 @@ export default function Exercises() {
       {
         onSuccess: () => {
           queryClient.invalidateQueries({ queryKey: ["/api/exercises"] });
-          setIsDialogOpen(false);
+          setIsCreateOpen(false);
           setNewEx({ name: "", muscleGroup: "chest", category: "compound", equipment: "barbell" });
         },
       }
     );
   };
 
-  const handleDelete = (id: number) => {
+  const handleDelete = (id: number, e: React.MouseEvent) => {
+    e.stopPropagation();
     if (confirm("Delete this custom exercise?")) {
       deleteExercise.mutate(
         { id },
@@ -104,10 +329,10 @@ export default function Exercises() {
     }
   };
 
-  const equipmentColor = (eq: string | null) =>
+  const equipmentColor = (eq: string | null | undefined) =>
     eq ? (EQUIPMENT_COLORS[eq.toLowerCase()] ?? "bg-primary/10 text-primary") : "bg-secondary text-secondary-foreground";
 
-  const equipmentLabel = (eq: string | null) => {
+  const equipmentLabel = (eq: string | null | undefined) => {
     if (!eq) return null;
     return EQUIPMENT_OPTIONS.find(o => o.value === eq.toLowerCase())?.label ?? eq;
   };
@@ -121,7 +346,7 @@ export default function Exercises() {
             {isLoading ? "Loading…" : `${exercises?.length ?? 0} exercises`}
           </p>
         </div>
-        <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+        <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
           <DialogTrigger asChild>
             <Button className="rounded-full px-6 font-bold uppercase tracking-wider">
               <Plus className="mr-2 h-4 w-4" /> Custom Exercise
@@ -130,8 +355,9 @@ export default function Exercises() {
           <DialogContent>
             <DialogHeader>
               <DialogTitle className="uppercase font-black tracking-tight">Create Custom Exercise</DialogTitle>
+              <DialogDescription>Add an exercise not in the library.</DialogDescription>
             </DialogHeader>
-            <div className="space-y-4 pt-4">
+            <div className="space-y-4 pt-2">
               <div className="space-y-2">
                 <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Name</label>
                 <Input
@@ -187,7 +413,6 @@ export default function Exercises() {
         </Dialog>
       </div>
 
-      {/* Filters */}
       <div className="flex flex-col gap-3 bg-card p-4 rounded-2xl border border-border/50 shadow-sm">
         <div className="relative">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -222,7 +447,6 @@ export default function Exercises() {
         </div>
       </div>
 
-      {/* Grid */}
       <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
         {isLoading ? (
           [1, 2, 3, 4, 5, 6].map(i => (
@@ -236,13 +460,24 @@ export default function Exercises() {
           </div>
         ) : (
           exercises?.map(exercise => (
-            <Card key={exercise.id} className="border-border/50 hover:border-primary/40 transition-colors bg-card group">
+            <Card
+              key={exercise.id}
+              className="border-border/50 hover:border-primary/40 transition-all bg-card group cursor-pointer hover:shadow-md"
+              onClick={() => setSelectedExercise(exercise as Exercise)}
+            >
               <CardContent className="p-4">
                 <div className="flex justify-between items-start gap-2">
-                  <div className="space-y-2 min-w-0">
-                    <h3 className="font-bold leading-tight truncate" title={exercise.name}>
-                      {exercise.name}
-                    </h3>
+                  <div className="space-y-2 min-w-0 flex-1">
+                    <div className="flex items-center gap-2">
+                      <h3 className="font-bold leading-tight truncate" title={exercise.name}>
+                        {exercise.name}
+                      </h3>
+                      {exercise.videoUrl && (
+                        <span className="shrink-0 inline-flex items-center justify-center w-5 h-5 rounded-full bg-primary/15 text-primary">
+                          <Play className="h-2.5 w-2.5 fill-current" />
+                        </span>
+                      )}
+                    </div>
                     <div className="flex flex-wrap gap-1.5">
                       <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-secondary text-secondary-foreground">
                         {exercise.muscleGroup}
@@ -267,7 +502,7 @@ export default function Exercises() {
                       variant="ghost"
                       size="icon"
                       className="h-7 w-7 text-destructive/50 hover:text-destructive hover:bg-destructive/10 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity"
-                      onClick={() => handleDelete(exercise.id)}
+                      onClick={(e) => handleDelete(exercise.id, e)}
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </Button>
@@ -278,6 +513,23 @@ export default function Exercises() {
           ))
         )}
       </div>
+
+      <Dialog open={!!selectedExercise} onOpenChange={open => !open && setSelectedExercise(null)}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="font-black tracking-tight text-xl uppercase leading-tight pr-6">
+              {selectedExercise?.name}
+            </DialogTitle>
+            <DialogDescription className="sr-only">Exercise details and instruction video</DialogDescription>
+          </DialogHeader>
+          {selectedExercise && (
+            <ExerciseDetailModal
+              exercise={selectedExercise}
+              onClose={() => setSelectedExercise(null)}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

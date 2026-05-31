@@ -15,5 +15,7 @@ export interface Exercise {
   equipment?: string | null;
   /** @nullable */
   notes?: string | null;
+  /** @nullable */
+  videoUrl?: string | null;
   isCustom: boolean;
 }

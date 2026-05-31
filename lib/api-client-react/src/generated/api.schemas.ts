@@ -51,6 +51,8 @@ export interface Exercise {
   equipment?: string | null;
   /** @nullable */
   notes?: string | null;
+  /** @nullable */
+  videoUrl?: string | null;
   isCustom: boolean;
 }
 
@@ -61,6 +63,7 @@ export interface ExerciseInput {
   category: string;
   equipment?: string;
   notes?: string;
+  videoUrl?: string;
 }
 
 export interface ExerciseUpdate {
@@ -69,6 +72,7 @@ export interface ExerciseUpdate {
   category?: string;
   equipment?: string;
   notes?: string;
+  videoUrl?: string;
 }
 
 export interface Program {

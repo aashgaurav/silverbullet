@@ -13,4 +13,5 @@ export interface ExerciseInput {
   category: string;
   equipment?: string;
   notes?: string;
+  videoUrl?: string;
 }

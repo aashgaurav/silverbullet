@@ -9,6 +9,7 @@ export const exercisesTable = pgTable("exercises", {
   category: text("category").notNull(),
   equipment: text("equipment"),
   notes: text("notes"),
+  videoUrl: text("video_url"),
   isCustom: boolean("is_custom").notNull().default(false),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });

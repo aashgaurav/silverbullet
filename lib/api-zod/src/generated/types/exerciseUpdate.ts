@@ -12,4 +12,5 @@ export interface ExerciseUpdate {
   category?: string;
   equipment?: string;
   notes?: string;
+  videoUrl?: string;
 }

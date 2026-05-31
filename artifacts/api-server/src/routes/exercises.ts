@@ -15,6 +15,19 @@ import {
 
 const router: IRouter = Router();
 
+function serializeExercise(e: typeof exercisesTable.$inferSelect) {
+  return {
+    id: e.id,
+    name: e.name,
+    muscleGroup: e.muscleGroup,
+    category: e.category,
+    equipment: e.equipment ?? null,
+    notes: e.notes ?? null,
+    videoUrl: e.videoUrl ?? null,
+    isCustom: e.isCustom,
+  };
+}
+
 router.get("/exercises", async (req, res): Promise<void> => {
   const query = ListExercisesQueryParams.safeParse(req.query);
   if (!query.success) {
@@ -40,15 +53,7 @@ router.get("/exercises", async (req, res): Promise<void> => {
   }
 
   const exercises = await q.orderBy(exercisesTable.name);
-  res.json(ListExercisesResponse.parse(exercises.map(e => ({
-    id: e.id,
-    name: e.name,
-    muscleGroup: e.muscleGroup,
-    category: e.category,
-    equipment: e.equipment ?? null,
-    notes: e.notes ?? null,
-    isCustom: e.isCustom,
-  }))));
+  res.json(ListExercisesResponse.parse(exercises.map(serializeExercise)));
 });
 
 router.post("/exercises", async (req, res): Promise<void> => {
@@ -64,14 +69,11 @@ router.post("/exercises", async (req, res): Promise<void> => {
     category: parsed.data.category,
     equipment: parsed.data.equipment ?? null,
     notes: parsed.data.notes ?? null,
+    videoUrl: (parsed.data as any).videoUrl ?? null,
     isCustom: true,
   }).returning();
 
-  res.status(201).json(GetExerciseResponse.parse({
-    ...exercise,
-    equipment: exercise.equipment ?? null,
-    notes: exercise.notes ?? null,
-  }));
+  res.status(201).json(GetExerciseResponse.parse(serializeExercise(exercise)));
 });
 
 router.get("/exercises/:id", async (req, res): Promise<void> => {
@@ -87,11 +89,7 @@ router.get("/exercises/:id", async (req, res): Promise<void> => {
     return;
   }
 
-  res.json(GetExerciseResponse.parse({
-    ...exercise,
-    equipment: exercise.equipment ?? null,
-    notes: exercise.notes ?? null,
-  }));
+  res.json(GetExerciseResponse.parse(serializeExercise(exercise)));
 });
 
 router.patch("/exercises/:id", async (req, res): Promise<void> => {
@@ -113,6 +111,7 @@ router.patch("/exercises/:id", async (req, res): Promise<void> => {
   if (parsed.data.category !== undefined) updateData.category = parsed.data.category;
   if (parsed.data.equipment !== undefined) updateData.equipment = parsed.data.equipment;
   if (parsed.data.notes !== undefined) updateData.notes = parsed.data.notes;
+  if ((parsed.data as any).videoUrl !== undefined) updateData.videoUrl = (parsed.data as any).videoUrl;
 
   const [exercise] = await db.update(exercisesTable).set(updateData).where(eq(exercisesTable.id, params.data.id)).returning();
   if (!exercise) {
@@ -120,11 +119,7 @@ router.patch("/exercises/:id", async (req, res): Promise<void> => {
     return;
   }
 
-  res.json(UpdateExerciseResponse.parse({
-    ...exercise,
-    equipment: exercise.equipment ?? null,
-    notes: exercise.notes ?? null,
-  }));
+  res.json(UpdateExerciseResponse.parse(serializeExercise(exercise)));
 });
 
 router.delete("/exercises/:id", async (req, res): Promise<void> => {

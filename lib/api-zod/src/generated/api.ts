@@ -62,6 +62,7 @@ export const ListExercisesResponseItem = zod.object({
   "category": zod.string(),
   "equipment": zod.string().nullish(),
   "notes": zod.string().nullish(),
+  "videoUrl": zod.string().nullish(),
   "isCustom": zod.boolean()
 })
 export const ListExercisesResponse = zod.array(ListExercisesResponseItem)
@@ -78,7 +79,8 @@ export const CreateExerciseBody = zod.object({
   "muscleGroup": zod.string(),
   "category": zod.string(),
   "equipment": zod.string().optional(),
-  "notes": zod.string().optional()
+  "notes": zod.string().optional(),
+  "videoUrl": zod.string().optional()
 })
 
 
@@ -93,6 +95,7 @@ export const GetExerciseResponse = zod.object({
   "category": zod.string(),
   "equipment": zod.string().nullish(),
   "notes": zod.string().nullish(),
+  "videoUrl": zod.string().nullish(),
   "isCustom": zod.boolean()
 })
 
@@ -106,7 +109,8 @@ export const UpdateExerciseBody = zod.object({
   "muscleGroup": zod.string().optional(),
   "category": zod.string().optional(),
   "equipment": zod.string().optional(),
-  "notes": zod.string().optional()
+  "notes": zod.string().optional(),
+  "videoUrl": zod.string().optional()
 })
 
 export const UpdateExerciseResponse = zod.object({
@@ -116,6 +120,7 @@ export const UpdateExerciseResponse = zod.object({
   "category": zod.string(),
   "equipment": zod.string().nullish(),
   "notes": zod.string().nullish(),
+  "videoUrl": zod.string().nullish(),
   "isCustom": zod.boolean()
 })
 

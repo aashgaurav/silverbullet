@@ -747,6 +747,8 @@ components:
           type: ["string", "null"]
         notes:
           type: ["string", "null"]
+        videoUrl:
+          type: ["string", "null"]
         isCustom:
           type: boolean
       required: [id, name, muscleGroup, category, isCustom]
@@ -765,6 +767,8 @@ components:
           type: string
         notes:
           type: string
+        videoUrl:
+          type: string
       required: [name, muscleGroup, category]
 
     ExerciseUpdate:
@@ -779,6 +783,8 @@ components:
         equipment:
           type: string
         notes:
+          type: string
+        videoUrl:
           type: string
 
     Program:
