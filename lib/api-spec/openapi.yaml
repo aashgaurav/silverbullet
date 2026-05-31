@@ -1,22 +1,32 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: FitTrack API specification
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: workouts
+    description: Workout sessions
+  - name: exercises
+    description: Exercise library
+  - name: programs
+    description: Workout programs and routines
+  - name: nutrition
+    description: Food and nutrition logging
+  - name: body-metrics
+    description: Body measurements and weight tracking
+  - name: dashboard
+    description: Dashboard summary and stats
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,6 +34,654 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /dashboard/summary:
+    get:
+      operationId: getDashboardSummary
+      tags: [dashboard]
+      summary: Get dashboard summary stats
+      responses:
+        "200":
+          description: Dashboard summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardSummary"
+
+  /dashboard/recent-activity:
+    get:
+      operationId: getRecentActivity
+      tags: [dashboard]
+      summary: Get recent workout and nutrition activity
+      responses:
+        "200":
+          description: Recent activity
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ActivityItem"
+
+  /exercises:
+    get:
+      operationId: listExercises
+      tags: [exercises]
+      summary: List all exercises
+      parameters:
+        - in: query
+          name: muscleGroup
+          schema:
+            type: string
+        - in: query
+          name: search
+          schema:
+            type: string
+      responses:
+        "200":
+          description: List of exercises
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Exercise"
+    post:
+      operationId: createExercise
+      tags: [exercises]
+      summary: Create a custom exercise
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExerciseInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Exercise"
+
+  /exercises/{id}:
+    get:
+      operationId: getExercise
+      tags: [exercises]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Exercise
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Exercise"
+    patch:
+      operationId: updateExercise
+      tags: [exercises]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExerciseUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Exercise"
+    delete:
+      operationId: deleteExercise
+      tags: [exercises]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /programs:
+    get:
+      operationId: listPrograms
+      tags: [programs]
+      summary: List all programs
+      responses:
+        "200":
+          description: List of programs
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Program"
+    post:
+      operationId: createProgram
+      tags: [programs]
+      summary: Create a workout program
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProgramInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Program"
+
+  /programs/{id}:
+    get:
+      operationId: getProgram
+      tags: [programs]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Program
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Program"
+    patch:
+      operationId: updateProgram
+      tags: [programs]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProgramUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Program"
+    delete:
+      operationId: deleteProgram
+      tags: [programs]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /routines:
+    get:
+      operationId: listRoutines
+      tags: [programs]
+      summary: List routines, optionally filtered by program
+      parameters:
+        - in: query
+          name: programId
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: List of routines
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Routine"
+    post:
+      operationId: createRoutine
+      tags: [programs]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RoutineInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Routine"
+
+  /routines/{id}:
+    get:
+      operationId: getRoutine
+      tags: [programs]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Routine
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Routine"
+    patch:
+      operationId: updateRoutine
+      tags: [programs]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RoutineUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Routine"
+    delete:
+      operationId: deleteRoutine
+      tags: [programs]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /workouts:
+    get:
+      operationId: listWorkouts
+      tags: [workouts]
+      summary: List workout sessions
+      parameters:
+        - in: query
+          name: limit
+          schema:
+            type: integer
+        - in: query
+          name: offset
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: List of workouts
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Workout"
+    post:
+      operationId: createWorkout
+      tags: [workouts]
+      summary: Log a workout session
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkoutInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Workout"
+
+  /workouts/{id}:
+    get:
+      operationId: getWorkout
+      tags: [workouts]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Workout
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Workout"
+    patch:
+      operationId: updateWorkout
+      tags: [workouts]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkoutUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Workout"
+    delete:
+      operationId: deleteWorkout
+      tags: [workouts]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /workouts/stats/weekly:
+    get:
+      operationId: getWeeklyWorkoutStats
+      tags: [workouts]
+      summary: Get weekly workout frequency for the last 12 weeks
+      responses:
+        "200":
+          description: Weekly stats
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/WeeklyWorkoutStat"
+
+  /nutrition/logs:
+    get:
+      operationId: listNutritionLogs
+      tags: [nutrition]
+      summary: List nutrition logs
+      parameters:
+        - in: query
+          name: date
+          schema:
+            type: string
+            format: date
+        - in: query
+          name: limit
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Nutrition logs
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/NutritionLog"
+    post:
+      operationId: createNutritionLog
+      tags: [nutrition]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NutritionLogInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NutritionLog"
+
+  /nutrition/logs/{id}:
+    patch:
+      operationId: updateNutritionLog
+      tags: [nutrition]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NutritionLogUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NutritionLog"
+    delete:
+      operationId: deleteNutritionLog
+      tags: [nutrition]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /nutrition/daily-summary:
+    get:
+      operationId: getDailyNutritionSummary
+      tags: [nutrition]
+      summary: Get today's macro totals vs goals
+      parameters:
+        - in: query
+          name: date
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: Daily nutrition summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DailyNutritionSummary"
+
+  /nutrition/foods:
+    get:
+      operationId: listFoods
+      tags: [nutrition]
+      summary: Search food database
+      parameters:
+        - in: query
+          name: search
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Food items
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Food"
+    post:
+      operationId: createFood
+      tags: [nutrition]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FoodInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Food"
+
+  /body-metrics:
+    get:
+      operationId: listBodyMetrics
+      tags: [body-metrics]
+      summary: List body metric entries
+      parameters:
+        - in: query
+          name: limit
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Body metrics
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/BodyMetric"
+    post:
+      operationId: createBodyMetric
+      tags: [body-metrics]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BodyMetricInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BodyMetric"
+
+  /body-metrics/{id}:
+    patch:
+      operationId: updateBodyMetric
+      tags: [body-metrics]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BodyMetricUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BodyMetric"
+    delete:
+      operationId: deleteBodyMetric
+      tags: [body-metrics]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /body-metrics/progress:
+    get:
+      operationId: getBodyProgress
+      tags: [body-metrics]
+      summary: Get weight and measurement trends over time
+      responses:
+        "200":
+          description: Progress data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BodyProgress"
+
+  /profile:
+    get:
+      operationId: getProfile
+      tags: [dashboard]
+      summary: Get user profile and goals
+      responses:
+        "200":
+          description: Profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Profile"
+    patch:
+      operationId: updateProfile
+      tags: [dashboard]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProfileUpdate"
+      responses:
+        "200":
+          description: Updated profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Profile"
+
 components:
   schemas:
     HealthStatus:
@@ -31,6 +689,634 @@ components:
       properties:
         status:
           type: string
-      required:
-        - status
+      required: [status]
 
+    DashboardSummary:
+      type: object
+      properties:
+        totalWorkouts:
+          type: integer
+        workoutsThisWeek:
+          type: integer
+        currentWeight:
+          type: ["number", "null"]
+        weightChange:
+          type: ["number", "null"]
+        caloriesConsumedToday:
+          type: integer
+        dailyCalorieGoal:
+          type: integer
+        streakDays:
+          type: integer
+        activeProgram:
+          type: ["string", "null"]
+      required: [totalWorkouts, workoutsThisWeek, caloriesConsumedToday, dailyCalorieGoal, streakDays]
+
+    ActivityItem:
+      type: object
+      properties:
+        id:
+          type: integer
+        type:
+          type: string
+          enum: [workout, nutrition, body_metric]
+        description:
+          type: string
+        date:
+          type: string
+        metadata:
+          type: object
+      required: [id, type, description, date]
+
+    Exercise:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        muscleGroup:
+          type: string
+        category:
+          type: string
+        equipment:
+          type: ["string", "null"]
+        notes:
+          type: ["string", "null"]
+        isCustom:
+          type: boolean
+      required: [id, name, muscleGroup, category, isCustom]
+
+    ExerciseInput:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+        muscleGroup:
+          type: string
+        category:
+          type: string
+        equipment:
+          type: string
+        notes:
+          type: string
+      required: [name, muscleGroup, category]
+
+    ExerciseUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+        muscleGroup:
+          type: string
+        category:
+          type: string
+        equipment:
+          type: string
+        notes:
+          type: string
+
+    Program:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        description:
+          type: ["string", "null"]
+        daysPerWeek:
+          type: integer
+        isActive:
+          type: boolean
+        routineCount:
+          type: integer
+        createdAt:
+          type: string
+      required: [id, name, daysPerWeek, isActive, routineCount, createdAt]
+
+    ProgramInput:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+        description:
+          type: string
+        daysPerWeek:
+          type: integer
+          minimum: 1
+          maximum: 7
+        isActive:
+          type: boolean
+      required: [name, daysPerWeek]
+
+    ProgramUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        daysPerWeek:
+          type: integer
+        isActive:
+          type: boolean
+
+    Routine:
+      type: object
+      properties:
+        id:
+          type: integer
+        programId:
+          type: ["integer", "null"]
+        name:
+          type: string
+        dayOfWeek:
+          type: ["string", "null"]
+        exercises:
+          type: array
+          items:
+            $ref: "#/components/schemas/RoutineExercise"
+        createdAt:
+          type: string
+      required: [id, name, exercises, createdAt]
+
+    RoutineExercise:
+      type: object
+      properties:
+        exerciseId:
+          type: integer
+        exerciseName:
+          type: string
+        sets:
+          type: integer
+        reps:
+          type: ["string", "null"]
+        weight:
+          type: ["number", "null"]
+        restSeconds:
+          type: ["integer", "null"]
+        notes:
+          type: ["string", "null"]
+        order:
+          type: integer
+      required: [exerciseId, exerciseName, sets, order]
+
+    RoutineInput:
+      type: object
+      properties:
+        programId:
+          type: integer
+        name:
+          type: string
+          minLength: 1
+        dayOfWeek:
+          type: string
+        exercises:
+          type: array
+          items:
+            $ref: "#/components/schemas/RoutineExerciseInput"
+      required: [name]
+
+    RoutineExerciseInput:
+      type: object
+      properties:
+        exerciseId:
+          type: integer
+        sets:
+          type: integer
+        reps:
+          type: string
+        weight:
+          type: number
+        restSeconds:
+          type: integer
+        notes:
+          type: string
+        order:
+          type: integer
+      required: [exerciseId, sets, order]
+
+    RoutineUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+        dayOfWeek:
+          type: string
+        exercises:
+          type: array
+          items:
+            $ref: "#/components/schemas/RoutineExerciseInput"
+
+    Workout:
+      type: object
+      properties:
+        id:
+          type: integer
+        routineId:
+          type: ["integer", "null"]
+        routineName:
+          type: ["string", "null"]
+        date:
+          type: string
+        durationMinutes:
+          type: ["integer", "null"]
+        notes:
+          type: ["string", "null"]
+        sets:
+          type: array
+          items:
+            $ref: "#/components/schemas/WorkoutSet"
+        totalVolume:
+          type: number
+        createdAt:
+          type: string
+      required: [id, date, sets, totalVolume, createdAt]
+
+    WorkoutSet:
+      type: object
+      properties:
+        exerciseId:
+          type: integer
+        exerciseName:
+          type: string
+        setNumber:
+          type: integer
+        reps:
+          type: integer
+        weight:
+          type: ["number", "null"]
+        rpe:
+          type: ["number", "null"]
+        completed:
+          type: boolean
+      required: [exerciseId, exerciseName, setNumber, reps, completed]
+
+    WorkoutInput:
+      type: object
+      properties:
+        routineId:
+          type: integer
+        date:
+          type: string
+        durationMinutes:
+          type: integer
+        notes:
+          type: string
+        sets:
+          type: array
+          items:
+            $ref: "#/components/schemas/WorkoutSetInput"
+      required: [date]
+
+    WorkoutSetInput:
+      type: object
+      properties:
+        exerciseId:
+          type: integer
+        setNumber:
+          type: integer
+        reps:
+          type: integer
+        weight:
+          type: number
+        rpe:
+          type: number
+        completed:
+          type: boolean
+      required: [exerciseId, setNumber, reps, completed]
+
+    WorkoutUpdate:
+      type: object
+      properties:
+        date:
+          type: string
+        durationMinutes:
+          type: integer
+        notes:
+          type: string
+        sets:
+          type: array
+          items:
+            $ref: "#/components/schemas/WorkoutSetInput"
+
+    WeeklyWorkoutStat:
+      type: object
+      properties:
+        week:
+          type: string
+        count:
+          type: integer
+        totalVolume:
+          type: number
+      required: [week, count, totalVolume]
+
+    Food:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        brand:
+          type: ["string", "null"]
+        servingSize:
+          type: number
+        servingUnit:
+          type: string
+        calories:
+          type: number
+        protein:
+          type: number
+        carbs:
+          type: number
+        fat:
+          type: number
+        fiber:
+          type: ["number", "null"]
+        isCustom:
+          type: boolean
+      required: [id, name, servingSize, servingUnit, calories, protein, carbs, fat, isCustom]
+
+    FoodInput:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+        brand:
+          type: string
+        servingSize:
+          type: number
+        servingUnit:
+          type: string
+        calories:
+          type: number
+        protein:
+          type: number
+        carbs:
+          type: number
+        fat:
+          type: number
+        fiber:
+          type: number
+      required: [name, servingSize, servingUnit, calories, protein, carbs, fat]
+
+    NutritionLog:
+      type: object
+      properties:
+        id:
+          type: integer
+        foodId:
+          type: integer
+        foodName:
+          type: string
+        date:
+          type: string
+        meal:
+          type: string
+          enum: [breakfast, lunch, dinner, snack]
+        servings:
+          type: number
+        calories:
+          type: number
+        protein:
+          type: number
+        carbs:
+          type: number
+        fat:
+          type: number
+        createdAt:
+          type: string
+      required: [id, foodId, foodName, date, meal, servings, calories, protein, carbs, fat, createdAt]
+
+    NutritionLogInput:
+      type: object
+      properties:
+        foodId:
+          type: integer
+        date:
+          type: string
+        meal:
+          type: string
+          enum: [breakfast, lunch, dinner, snack]
+        servings:
+          type: number
+      required: [foodId, date, meal, servings]
+
+    NutritionLogUpdate:
+      type: object
+      properties:
+        meal:
+          type: string
+          enum: [breakfast, lunch, dinner, snack]
+        servings:
+          type: number
+
+    DailyNutritionSummary:
+      type: object
+      properties:
+        date:
+          type: string
+        calories:
+          type: number
+        calorieGoal:
+          type: number
+        protein:
+          type: number
+        proteinGoal:
+          type: number
+        carbs:
+          type: number
+        carbsGoal:
+          type: number
+        fat:
+          type: number
+        fatGoal:
+          type: number
+        logs:
+          type: array
+          items:
+            $ref: "#/components/schemas/NutritionLog"
+      required: [date, calories, calorieGoal, protein, proteinGoal, carbs, carbsGoal, fat, fatGoal, logs]
+
+    BodyMetric:
+      type: object
+      properties:
+        id:
+          type: integer
+        date:
+          type: string
+        weight:
+          type: ["number", "null"]
+        bodyFat:
+          type: ["number", "null"]
+        chest:
+          type: ["number", "null"]
+        waist:
+          type: ["number", "null"]
+        hips:
+          type: ["number", "null"]
+        leftArm:
+          type: ["number", "null"]
+        rightArm:
+          type: ["number", "null"]
+        leftThigh:
+          type: ["number", "null"]
+        rightThigh:
+          type: ["number", "null"]
+        notes:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+      required: [id, date, createdAt]
+
+    BodyMetricInput:
+      type: object
+      properties:
+        date:
+          type: string
+        weight:
+          type: number
+        bodyFat:
+          type: number
+        chest:
+          type: number
+        waist:
+          type: number
+        hips:
+          type: number
+        leftArm:
+          type: number
+        rightArm:
+          type: number
+        leftThigh:
+          type: number
+        rightThigh:
+          type: number
+        notes:
+          type: string
+      required: [date]
+
+    BodyMetricUpdate:
+      type: object
+      properties:
+        weight:
+          type: number
+        bodyFat:
+          type: number
+        chest:
+          type: number
+        waist:
+          type: number
+        hips:
+          type: number
+        leftArm:
+          type: number
+        rightArm:
+          type: number
+        leftThigh:
+          type: number
+        rightThigh:
+          type: number
+        notes:
+          type: string
+
+    BodyProgress:
+      type: object
+      properties:
+        weightHistory:
+          type: array
+          items:
+            $ref: "#/components/schemas/MetricDataPoint"
+        bodyFatHistory:
+          type: array
+          items:
+            $ref: "#/components/schemas/MetricDataPoint"
+        measurements:
+          type: object
+          properties:
+            chest:
+              type: array
+              items:
+                $ref: "#/components/schemas/MetricDataPoint"
+            waist:
+              type: array
+              items:
+                $ref: "#/components/schemas/MetricDataPoint"
+            hips:
+              type: array
+              items:
+                $ref: "#/components/schemas/MetricDataPoint"
+      required: [weightHistory, bodyFatHistory, measurements]
+
+    MetricDataPoint:
+      type: object
+      properties:
+        date:
+          type: string
+        value:
+          type: number
+      required: [date, value]
+
+    Profile:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        age:
+          type: ["integer", "null"]
+        gender:
+          type: ["string", "null"]
+        heightCm:
+          type: ["number", "null"]
+        weightGoal:
+          type: ["number", "null"]
+        dailyCalorieGoal:
+          type: integer
+        proteinGoal:
+          type: integer
+        carbsGoal:
+          type: integer
+        fatGoal:
+          type: integer
+        unitSystem:
+          type: string
+          enum: [metric, imperial]
+        theme:
+          type: string
+          enum: [light, dark, system]
+      required: [id, name, dailyCalorieGoal, proteinGoal, carbsGoal, fatGoal, unitSystem, theme]
+
+    ProfileUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+        age:
+          type: integer
+        gender:
+          type: string
+        heightCm:
+          type: number
+        weightGoal:
+          type: number
+        dailyCalorieGoal:
+          type: integer
+        proteinGoal:
+          type: integer
+        carbsGoal:
+          type: integer
+        fatGoal:
+          type: integer
+        unitSystem:
+          type: string
+          enum: [metric, imperial]
+        theme:
+          type: string
+          enum: [light, dark, system]

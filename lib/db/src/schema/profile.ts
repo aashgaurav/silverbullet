@@ -1,0 +1,23 @@
+import { pgTable, serial, text, integer, real, timestamp } from "drizzle-orm/pg-core";
+import { createInsertSchema } from "drizzle-zod";
+import { z } from "zod/v4";
+
+export const profileTable = pgTable("profile", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull().default("User"),
+  age: integer("age"),
+  gender: text("gender"),
+  heightCm: real("height_cm"),
+  weightGoal: real("weight_goal"),
+  dailyCalorieGoal: integer("daily_calorie_goal").notNull().default(2000),
+  proteinGoal: integer("protein_goal").notNull().default(150),
+  carbsGoal: integer("carbs_goal").notNull().default(200),
+  fatGoal: integer("fat_goal").notNull().default(65),
+  unitSystem: text("unit_system").notNull().default("metric"),
+  theme: text("theme").notNull().default("system"),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const insertProfileSchema = createInsertSchema(profileTable).omit({ id: true, updatedAt: true });
+export type InsertProfile = z.infer<typeof insertProfileSchema>;
+export type Profile = typeof profileTable.$inferSelect;

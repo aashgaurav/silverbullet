@@ -1,0 +1,141 @@
+import { Router, type IRouter } from "express";
+import { eq, ilike, and } from "drizzle-orm";
+import { db, exercisesTable } from "@workspace/db";
+import {
+  CreateExerciseBody,
+  UpdateExerciseBody,
+  GetExerciseParams,
+  UpdateExerciseParams,
+  DeleteExerciseParams,
+  ListExercisesQueryParams,
+  ListExercisesResponse,
+  GetExerciseResponse,
+  UpdateExerciseResponse,
+} from "@workspace/api-zod";
+
+const router: IRouter = Router();
+
+router.get("/exercises", async (req, res): Promise<void> => {
+  const query = ListExercisesQueryParams.safeParse(req.query);
+  if (!query.success) {
+    res.status(400).json({ error: query.error.message });
+    return;
+  }
+
+  let q = db.select().from(exercisesTable).$dynamic();
+  const conditions = [];
+  if (query.data.muscleGroup) {
+    conditions.push(eq(exercisesTable.muscleGroup, query.data.muscleGroup));
+  }
+  if (query.data.search) {
+    conditions.push(ilike(exercisesTable.name, `%${query.data.search}%`));
+  }
+  if (conditions.length > 0) {
+    q = q.where(and(...conditions));
+  }
+
+  const exercises = await q.orderBy(exercisesTable.name);
+  res.json(ListExercisesResponse.parse(exercises.map(e => ({
+    id: e.id,
+    name: e.name,
+    muscleGroup: e.muscleGroup,
+    category: e.category,
+    equipment: e.equipment ?? null,
+    notes: e.notes ?? null,
+    isCustom: e.isCustom,
+  }))));
+});
+
+router.post("/exercises", async (req, res): Promise<void> => {
+  const parsed = CreateExerciseBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+
+  const [exercise] = await db.insert(exercisesTable).values({
+    name: parsed.data.name,
+    muscleGroup: parsed.data.muscleGroup,
+    category: parsed.data.category,
+    equipment: parsed.data.equipment ?? null,
+    notes: parsed.data.notes ?? null,
+    isCustom: true,
+  }).returning();
+
+  res.status(201).json(GetExerciseResponse.parse({
+    ...exercise,
+    equipment: exercise.equipment ?? null,
+    notes: exercise.notes ?? null,
+  }));
+});
+
+router.get("/exercises/:id", async (req, res): Promise<void> => {
+  const params = GetExerciseParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: params.error.message });
+    return;
+  }
+
+  const [exercise] = await db.select().from(exercisesTable).where(eq(exercisesTable.id, params.data.id));
+  if (!exercise) {
+    res.status(404).json({ error: "Exercise not found" });
+    return;
+  }
+
+  res.json(GetExerciseResponse.parse({
+    ...exercise,
+    equipment: exercise.equipment ?? null,
+    notes: exercise.notes ?? null,
+  }));
+});
+
+router.patch("/exercises/:id", async (req, res): Promise<void> => {
+  const params = UpdateExerciseParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: params.error.message });
+    return;
+  }
+
+  const parsed = UpdateExerciseBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+
+  const updateData: Record<string, unknown> = {};
+  if (parsed.data.name !== undefined) updateData.name = parsed.data.name;
+  if (parsed.data.muscleGroup !== undefined) updateData.muscleGroup = parsed.data.muscleGroup;
+  if (parsed.data.category !== undefined) updateData.category = parsed.data.category;
+  if (parsed.data.equipment !== undefined) updateData.equipment = parsed.data.equipment;
+  if (parsed.data.notes !== undefined) updateData.notes = parsed.data.notes;
+
+  const [exercise] = await db.update(exercisesTable).set(updateData).where(eq(exercisesTable.id, params.data.id)).returning();
+  if (!exercise) {
+    res.status(404).json({ error: "Exercise not found" });
+    return;
+  }
+
+  res.json(UpdateExerciseResponse.parse({
+    ...exercise,
+    equipment: exercise.equipment ?? null,
+    notes: exercise.notes ?? null,
+  }));
+});
+
+router.delete("/exercises/:id", async (req, res): Promise<void> => {
+  const params = DeleteExerciseParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: params.error.message });
+    return;
+  }
+
+  const [exercise] = await db.delete(exercisesTable).where(eq(exercisesTable.id, params.data.id)).returning();
+  if (!exercise) {
+    res.status(404).json({ error: "Exercise not found" });
+    return;
+  }
+
+  res.sendStatus(204);
+});
+
+export default router;

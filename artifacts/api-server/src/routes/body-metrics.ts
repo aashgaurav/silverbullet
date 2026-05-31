@@ -1,0 +1,137 @@
+import { Router, type IRouter } from "express";
+import { eq, asc } from "drizzle-orm";
+import { db, bodyMetricsTable } from "@workspace/db";
+import {
+  CreateBodyMetricBody,
+  UpdateBodyMetricBody,
+  UpdateBodyMetricParams,
+  DeleteBodyMetricParams,
+  ListBodyMetricsQueryParams,
+  ListBodyMetricsResponse,
+  GetBodyProgressResponse,
+} from "@workspace/api-zod";
+
+const router: IRouter = Router();
+
+function mapMetric(m: typeof bodyMetricsTable.$inferSelect) {
+  return {
+    id: m.id,
+    date: m.date,
+    weight: m.weight ?? null,
+    bodyFat: m.bodyFat ?? null,
+    chest: m.chest ?? null,
+    waist: m.waist ?? null,
+    hips: m.hips ?? null,
+    leftArm: m.leftArm ?? null,
+    rightArm: m.rightArm ?? null,
+    leftThigh: m.leftThigh ?? null,
+    rightThigh: m.rightThigh ?? null,
+    notes: m.notes ?? null,
+    createdAt: m.createdAt.toISOString(),
+  };
+}
+
+router.get("/body-metrics/progress", async (_req, res): Promise<void> => {
+  const metrics = await db.select().from(bodyMetricsTable).orderBy(asc(bodyMetricsTable.date));
+
+  const weightHistory = metrics.filter(m => m.weight != null).map(m => ({ date: m.date, value: m.weight! }));
+  const bodyFatHistory = metrics.filter(m => m.bodyFat != null).map(m => ({ date: m.date, value: m.bodyFat! }));
+  const chestHistory = metrics.filter(m => m.chest != null).map(m => ({ date: m.date, value: m.chest! }));
+  const waistHistory = metrics.filter(m => m.waist != null).map(m => ({ date: m.date, value: m.waist! }));
+  const hipsHistory = metrics.filter(m => m.hips != null).map(m => ({ date: m.date, value: m.hips! }));
+
+  res.json(GetBodyProgressResponse.parse({
+    weightHistory,
+    bodyFatHistory,
+    measurements: {
+      chest: chestHistory,
+      waist: waistHistory,
+      hips: hipsHistory,
+    },
+  }));
+});
+
+router.get("/body-metrics", async (req, res): Promise<void> => {
+  const query = ListBodyMetricsQueryParams.safeParse(req.query);
+  if (!query.success) {
+    res.status(400).json({ error: query.error.message });
+    return;
+  }
+
+  const limit = query.data.limit ?? 50;
+  const metrics = await db.select().from(bodyMetricsTable).orderBy(asc(bodyMetricsTable.date)).limit(limit);
+
+  res.json(ListBodyMetricsResponse.parse(metrics.map(mapMetric)));
+});
+
+router.post("/body-metrics", async (req, res): Promise<void> => {
+  const parsed = CreateBodyMetricBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+
+  const [metric] = await db.insert(bodyMetricsTable).values({
+    date: parsed.data.date,
+    weight: parsed.data.weight ?? null,
+    bodyFat: parsed.data.bodyFat ?? null,
+    chest: parsed.data.chest ?? null,
+    waist: parsed.data.waist ?? null,
+    hips: parsed.data.hips ?? null,
+    leftArm: parsed.data.leftArm ?? null,
+    rightArm: parsed.data.rightArm ?? null,
+    leftThigh: parsed.data.leftThigh ?? null,
+    rightThigh: parsed.data.rightThigh ?? null,
+    notes: parsed.data.notes ?? null,
+  }).returning();
+
+  res.status(201).json(mapMetric(metric));
+});
+
+router.patch("/body-metrics/:id", async (req, res): Promise<void> => {
+  const params = UpdateBodyMetricParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: params.error.message });
+    return;
+  }
+
+  const parsed = UpdateBodyMetricBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+
+  const updateData: Record<string, unknown> = {};
+  const fields = ["weight", "bodyFat", "chest", "waist", "hips", "leftArm", "rightArm", "leftThigh", "rightThigh", "notes"] as const;
+  for (const field of fields) {
+    if ((parsed.data as Record<string, unknown>)[field] !== undefined) {
+      updateData[field] = (parsed.data as Record<string, unknown>)[field];
+    }
+  }
+
+  const [metric] = await db.update(bodyMetricsTable).set(updateData).where(eq(bodyMetricsTable.id, params.data.id)).returning();
+  if (!metric) {
+    res.status(404).json({ error: "Body metric not found" });
+    return;
+  }
+
+  res.json(mapMetric(metric));
+});
+
+router.delete("/body-metrics/:id", async (req, res): Promise<void> => {
+  const params = DeleteBodyMetricParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: params.error.message });
+    return;
+  }
+
+  const [metric] = await db.delete(bodyMetricsTable).where(eq(bodyMetricsTable.id, params.data.id)).returning();
+  if (!metric) {
+    res.status(404).json({ error: "Body metric not found" });
+    return;
+  }
+
+  res.sendStatus(204);
+});
+
+export default router;

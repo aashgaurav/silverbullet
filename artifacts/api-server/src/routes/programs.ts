@@ -1,0 +1,260 @@
+import { Router, type IRouter } from "express";
+import { eq } from "drizzle-orm";
+import { db, programsTable, routinesTable } from "@workspace/db";
+import {
+  CreateProgramBody,
+  UpdateProgramBody,
+  GetProgramParams,
+  UpdateProgramParams,
+  DeleteProgramParams,
+  ListProgramsResponse,
+  GetProgramResponse,
+  UpdateProgramResponse,
+  CreateRoutineBody,
+  UpdateRoutineBody,
+  GetRoutineParams,
+  UpdateRoutineParams,
+  DeleteRoutineParams,
+  ListRoutinesQueryParams,
+  ListRoutinesResponse,
+  GetRoutineResponse,
+  UpdateRoutineResponse,
+} from "@workspace/api-zod";
+import { count } from "drizzle-orm";
+import type { RoutineExercise } from "./types";
+
+const router: IRouter = Router();
+
+router.get("/programs", async (_req, res): Promise<void> => {
+  const programs = await db.select().from(programsTable).orderBy(programsTable.createdAt);
+  const routineCounts = await db.select({ programId: routinesTable.programId, count: count() }).from(routinesTable).groupBy(routinesTable.programId);
+
+  const countMap = new Map(routineCounts.map(r => [r.programId, Number(r.count)]));
+
+  res.json(ListProgramsResponse.parse(programs.map(p => ({
+    id: p.id,
+    name: p.name,
+    description: p.description ?? null,
+    daysPerWeek: p.daysPerWeek,
+    isActive: p.isActive,
+    routineCount: countMap.get(p.id) ?? 0,
+    createdAt: p.createdAt.toISOString(),
+  }))));
+});
+
+router.post("/programs", async (req, res): Promise<void> => {
+  const parsed = CreateProgramBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+
+  const [program] = await db.insert(programsTable).values({
+    name: parsed.data.name,
+    description: parsed.data.description ?? null,
+    daysPerWeek: parsed.data.daysPerWeek,
+    isActive: parsed.data.isActive ?? false,
+  }).returning();
+
+  res.status(201).json(GetProgramResponse.parse({
+    ...program,
+    description: program.description ?? null,
+    createdAt: program.createdAt.toISOString(),
+    routineCount: 0,
+  }));
+});
+
+router.get("/programs/:id", async (req, res): Promise<void> => {
+  const params = GetProgramParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: params.error.message });
+    return;
+  }
+
+  const [program] = await db.select().from(programsTable).where(eq(programsTable.id, params.data.id));
+  if (!program) {
+    res.status(404).json({ error: "Program not found" });
+    return;
+  }
+
+  const routines = await db.select().from(routinesTable).where(eq(routinesTable.programId, params.data.id));
+
+  res.json(GetProgramResponse.parse({
+    ...program,
+    description: program.description ?? null,
+    createdAt: program.createdAt.toISOString(),
+    routineCount: routines.length,
+  }));
+});
+
+router.patch("/programs/:id", async (req, res): Promise<void> => {
+  const params = UpdateProgramParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: params.error.message });
+    return;
+  }
+
+  const parsed = UpdateProgramBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+
+  const updateData: Record<string, unknown> = {};
+  if (parsed.data.name !== undefined) updateData.name = parsed.data.name;
+  if (parsed.data.description !== undefined) updateData.description = parsed.data.description;
+  if (parsed.data.daysPerWeek !== undefined) updateData.daysPerWeek = parsed.data.daysPerWeek;
+  if (parsed.data.isActive !== undefined) updateData.isActive = parsed.data.isActive;
+
+  const [program] = await db.update(programsTable).set(updateData).where(eq(programsTable.id, params.data.id)).returning();
+  if (!program) {
+    res.status(404).json({ error: "Program not found" });
+    return;
+  }
+
+  const routines = await db.select().from(routinesTable).where(eq(routinesTable.programId, params.data.id));
+
+  res.json(UpdateProgramResponse.parse({
+    ...program,
+    description: program.description ?? null,
+    createdAt: program.createdAt.toISOString(),
+    routineCount: routines.length,
+  }));
+});
+
+router.delete("/programs/:id", async (req, res): Promise<void> => {
+  const params = DeleteProgramParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: params.error.message });
+    return;
+  }
+
+  const [program] = await db.delete(programsTable).where(eq(programsTable.id, params.data.id)).returning();
+  if (!program) {
+    res.status(404).json({ error: "Program not found" });
+    return;
+  }
+
+  res.sendStatus(204);
+});
+
+// Routines
+router.get("/routines", async (req, res): Promise<void> => {
+  const query = ListRoutinesQueryParams.safeParse(req.query);
+  if (!query.success) {
+    res.status(400).json({ error: query.error.message });
+    return;
+  }
+
+  let q = db.select().from(routinesTable).$dynamic();
+  if (query.data.programId) {
+    q = q.where(eq(routinesTable.programId, query.data.programId));
+  }
+
+  const routines = await q.orderBy(routinesTable.createdAt);
+
+  res.json(ListRoutinesResponse.parse(routines.map(r => ({
+    id: r.id,
+    programId: r.programId ?? null,
+    name: r.name,
+    dayOfWeek: r.dayOfWeek ?? null,
+    exercises: (r.exercises as RoutineExercise[]) || [],
+    createdAt: r.createdAt.toISOString(),
+  }))));
+});
+
+router.post("/routines", async (req, res): Promise<void> => {
+  const parsed = CreateRoutineBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+
+  const [routine] = await db.insert(routinesTable).values({
+    programId: parsed.data.programId ?? null,
+    name: parsed.data.name,
+    dayOfWeek: parsed.data.dayOfWeek ?? null,
+    exercises: (parsed.data.exercises as unknown[]) ?? [],
+  }).returning();
+
+  res.status(201).json(GetRoutineResponse.parse({
+    ...routine,
+    programId: routine.programId ?? null,
+    dayOfWeek: routine.dayOfWeek ?? null,
+    exercises: (routine.exercises as RoutineExercise[]) || [],
+    createdAt: routine.createdAt.toISOString(),
+  }));
+});
+
+router.get("/routines/:id", async (req, res): Promise<void> => {
+  const params = GetRoutineParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: params.error.message });
+    return;
+  }
+
+  const [routine] = await db.select().from(routinesTable).where(eq(routinesTable.id, params.data.id));
+  if (!routine) {
+    res.status(404).json({ error: "Routine not found" });
+    return;
+  }
+
+  res.json(GetRoutineResponse.parse({
+    ...routine,
+    programId: routine.programId ?? null,
+    dayOfWeek: routine.dayOfWeek ?? null,
+    exercises: (routine.exercises as RoutineExercise[]) || [],
+    createdAt: routine.createdAt.toISOString(),
+  }));
+});
+
+router.patch("/routines/:id", async (req, res): Promise<void> => {
+  const params = UpdateRoutineParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: params.error.message });
+    return;
+  }
+
+  const parsed = UpdateRoutineBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+
+  const updateData: Record<string, unknown> = {};
+  if (parsed.data.name !== undefined) updateData.name = parsed.data.name;
+  if (parsed.data.dayOfWeek !== undefined) updateData.dayOfWeek = parsed.data.dayOfWeek;
+  if (parsed.data.exercises !== undefined) updateData.exercises = parsed.data.exercises;
+
+  const [routine] = await db.update(routinesTable).set(updateData).where(eq(routinesTable.id, params.data.id)).returning();
+  if (!routine) {
+    res.status(404).json({ error: "Routine not found" });
+    return;
+  }
+
+  res.json(UpdateRoutineResponse.parse({
+    ...routine,
+    programId: routine.programId ?? null,
+    dayOfWeek: routine.dayOfWeek ?? null,
+    exercises: (routine.exercises as RoutineExercise[]) || [],
+    createdAt: routine.createdAt.toISOString(),
+  }));
+});
+
+router.delete("/routines/:id", async (req, res): Promise<void> => {
+  const params = DeleteRoutineParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: params.error.message });
+    return;
+  }
+
+  const [routine] = await db.delete(routinesTable).where(eq(routinesTable.id, params.data.id)).returning();
+  if (!routine) {
+    res.status(404).json({ error: "Routine not found" });
+    return;
+  }
+
+  res.sendStatus(204);
+});
+
+export default router;

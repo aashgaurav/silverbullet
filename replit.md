@@ -1,10 +1,11 @@
-# [Project name]
+# FitTrack — Fitness Tracker
 
-_Replace the heading above with the project's name, and this line with one sentence describing what this app does for users._
+A full-stack fitness tracking app for logging workouts, nutrition, body metrics, and training programs.
 
 ## Run & Operate
 
-- `pnpm --filter @workspace/api-server run dev` — run the API server (port 5000)
+- `pnpm --filter @workspace/api-server run dev` — run the API server (port 5000 → $PORT)
+- `pnpm --filter @workspace/fitness-tracker run dev` — run the frontend (port $PORT)
 - `pnpm run typecheck` — full typecheck across all packages
 - `pnpm run build` — typecheck + build all packages
 - `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from the OpenAPI spec
@@ -14,23 +15,40 @@ _Replace the heading above with the project's name, and this line with one sente
 ## Stack
 
 - pnpm workspaces, Node.js 24, TypeScript 5.9
-- API: Express 5
-- DB: PostgreSQL + Drizzle ORM
+- Frontend: React + Vite (`artifacts/fitness-tracker`)
+- API: Express 5 (`artifacts/api-server`)
+- DB: PostgreSQL + Drizzle ORM (`lib/db`)
 - Validation: Zod (`zod/v4`), `drizzle-zod`
-- API codegen: Orval (from OpenAPI spec)
+- API codegen: Orval (from OpenAPI spec at `lib/api-spec/openapi.yaml`)
 - Build: esbuild (CJS bundle)
+- Charts: Recharts
 
 ## Where things live
 
-_Populate as you build — short repo map plus pointers to the source-of-truth file for DB schema, API contracts, theme files, etc._
+- `lib/api-spec/openapi.yaml` — source of truth for all API contracts
+- `lib/db/src/schema/` — Drizzle DB schema (exercises, programs, routines, workouts, nutrition, body-metrics, profile)
+- `artifacts/api-server/src/routes/` — all Express route handlers
+- `artifacts/fitness-tracker/src/pages/` — all 8 frontend pages
+- `lib/api-client-react/src/generated/` — generated React Query hooks (do not edit)
+- `lib/api-zod/src/generated/` — generated Zod validation schemas (do not edit)
 
 ## Architecture decisions
 
-_Populate as you build — non-obvious choices a reader couldn't infer from the code (3-5 bullets)._
+- OpenAPI spec is the single source of truth; hooks + Zod schemas are auto-generated via Orval
+- Profile is a singleton (auto-created on first request, never deleted)
+- `workouts/stats/weekly` route registered BEFORE `workouts/:id` to avoid Express route collision
+- Nutrition daily-summary accepts `date` as a plain string (YYYY-MM-DD); Zod query param validation bypassed for this endpoint because codegen produces `zod.date()` for date strings
+- Body metrics and nutrition logs use float arithmetic from the DB — round on the frontend before display
 
 ## Product
 
-_Describe the high-level user-facing capabilities of this app once they exist._
+- **Dashboard** — weekly volume chart, workout streak, calorie progress, recent activity feed
+- **Workouts** — log sessions with sets/reps/weight/RPE, view history, delete entries
+- **Nutrition** — daily food log by meal, macro breakdown with progress bars, food search
+- **Programs** — create/manage training programs (e.g. PPL), mark active
+- **Body Metrics** — weight trend chart, measurement history
+- **Exercise Library** — browse exercises with muscle group / type filters, add custom exercises
+- **Profile** — set calorie/macro goals, personal info
 
 ## User preferences
 
@@ -38,7 +56,10 @@ _Populate as you build — explicit user instructions worth remembering across s
 
 ## Gotchas
 
-_Populate as you build — sharp edges, "always run X before Y" rules._
+- Always run `pnpm --filter @workspace/api-spec run codegen` after changing `openapi.yaml`
+- Always run `pnpm --filter @workspace/db run push` after changing DB schema files
+- Nutrition date query param: bypass Zod validation, parse `req.query.date` directly as string
+- React Query cache keys must match the exact URL path (e.g. `["/api/nutrition/daily-summary"]`)
 
 ## Pointers
 
