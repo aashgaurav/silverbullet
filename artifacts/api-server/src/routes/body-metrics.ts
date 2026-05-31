@@ -72,7 +72,7 @@ router.post("/body-metrics", async (req, res): Promise<void> => {
   }
 
   const [metric] = await db.insert(bodyMetricsTable).values({
-    date: parsed.data.date,
+    date: (parsed.data.date ?? new Date().toISOString()).split("T")[0],
     weight: parsed.data.weight ?? null,
     bodyFat: parsed.data.bodyFat ?? null,
     chest: parsed.data.chest ?? null,

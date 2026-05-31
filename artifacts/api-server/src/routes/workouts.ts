@@ -87,7 +87,7 @@ router.post("/workouts", async (req, res): Promise<void> => {
 
   const [workout] = await db.insert(workoutsTable).values({
     routineId: parsed.data.routineId ?? null,
-    date: parsed.data.date,
+    date: (parsed.data.date ?? new Date().toISOString()).split("T")[0],
     durationMinutes: parsed.data.durationMinutes ?? null,
     notes: parsed.data.notes ?? null,
     sets: sets as unknown[],

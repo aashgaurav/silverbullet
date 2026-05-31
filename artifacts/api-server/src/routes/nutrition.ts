@@ -117,7 +117,7 @@ router.post("/nutrition/logs", async (req, res): Promise<void> => {
 
   const [log] = await db.insert(nutritionLogsTable).values({
     foodId: parsed.data.foodId,
-    date: parsed.data.date,
+    date: (parsed.data.date ?? new Date().toISOString()).split("T")[0],
     meal: parsed.data.meal,
     servings: parsed.data.servings,
   }).returning();

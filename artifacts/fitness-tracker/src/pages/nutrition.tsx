@@ -25,7 +25,7 @@ export default function Nutrition() {
   const handleAddLog = (foodId: number) => {
     createLog.mutate({
       data: {
-        date: new Date(date).toISOString(),
+        date: date,
         foodId,
         meal: selectedMeal,
         servings: parseFloat(servings) || 1

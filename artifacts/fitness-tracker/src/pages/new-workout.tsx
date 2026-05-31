@@ -43,7 +43,7 @@ export default function NewWorkout() {
   const handleSave = () => {
     createWorkout.mutate({
       data: {
-        date: new Date(date).toISOString(),
+        date: date,
         durationMinutes: parseInt(duration) || undefined,
         sets: sets.filter(s => s.completed),
       }

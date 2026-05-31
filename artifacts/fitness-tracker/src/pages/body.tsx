@@ -26,14 +26,14 @@ export default function Body() {
     if (!newMetric.weight) return;
     createMetric.mutate({
       data: {
-        date: new Date(newMetric.date).toISOString(),
+        date: newMetric.date,
         weight: parseFloat(newMetric.weight),
         bodyFat: newMetric.bodyFat ? parseFloat(newMetric.bodyFat) : undefined
       }
     }, {
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: ["/api/body-metrics"] });
-        queryClient.invalidateQueries({ queryKey: ["/api/body-progress"] });
+        queryClient.invalidateQueries({ queryKey: ["/api/body-metrics/progress"] });
         setIsDialogOpen(false);
         setNewMetric({ date: new Date().toISOString().split('T')[0], weight: "", bodyFat: "" });
       }
@@ -45,7 +45,7 @@ export default function Body() {
       deleteMetric.mutate({ id }, {
         onSuccess: () => {
           queryClient.invalidateQueries({ queryKey: ["/api/body-metrics"] });
-          queryClient.invalidateQueries({ queryKey: ["/api/body-progress"] });
+          queryClient.invalidateQueries({ queryKey: ["/api/body-metrics/progress"] });
         }
       });
     }

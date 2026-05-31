@@ -72,16 +72,17 @@ router.get("/dashboard/recent-activity", async (_req, res): Promise<void> => {
   const recentMetrics = await db.select({ id: bodyMetricsTable.id, date: bodyMetricsTable.date, weight: bodyMetricsTable.weight })
     .from(bodyMetricsTable).orderBy(desc(bodyMetricsTable.date)).limit(3);
 
+  let seq = 1;
   const activities = [
-    ...recentWorkouts.map((w, i) => ({
-      id: w.id + i * 1000,
+    ...recentWorkouts.map((w) => ({
+      id: seq++,
       type: "workout" as const,
       description: `Workout logged — ${Math.round(w.totalVolume ?? 0)} kg total volume`,
       date: w.date,
       metadata: { workoutId: w.id },
     })),
-    ...recentMetrics.filter(m => m.weight != null).map((m, i) => ({
-      id: m.id + i * 2000,
+    ...recentMetrics.filter(m => m.weight != null).map((m) => ({
+      id: seq++,
       type: "body_metric" as const,
       description: `Weight logged — ${m.weight} kg`,
       date: m.date,
