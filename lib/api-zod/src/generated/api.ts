@@ -331,7 +331,7 @@ export const ListWorkoutsResponseItem = zod.object({
   "notes": zod.string().nullish(),
   "sets": zod.array(zod.object({
   "exerciseId": zod.number(),
-  "exerciseName": zod.string(),
+  "exerciseName": zod.string().nullish(),
   "setNumber": zod.number(),
   "reps": zod.number(),
   "weight": zod.number().nullish(),
@@ -376,7 +376,7 @@ export const GetWorkoutResponse = zod.object({
   "notes": zod.string().nullish(),
   "sets": zod.array(zod.object({
   "exerciseId": zod.number(),
-  "exerciseName": zod.string(),
+  "exerciseName": zod.string().nullish(),
   "setNumber": zod.number(),
   "reps": zod.number(),
   "weight": zod.number().nullish(),
@@ -415,7 +415,7 @@ export const UpdateWorkoutResponse = zod.object({
   "notes": zod.string().nullish(),
   "sets": zod.array(zod.object({
   "exerciseId": zod.number(),
-  "exerciseName": zod.string(),
+  "exerciseName": zod.string().nullish(),
   "setNumber": zod.number(),
   "reps": zod.number(),
   "weight": zod.number().nullish(),
@@ -699,7 +699,9 @@ export const GetProfileResponse = zod.object({
   "carbsGoal": zod.number(),
   "fatGoal": zod.number(),
   "unitSystem": zod.enum(['metric', 'imperial']),
-  "theme": zod.enum(['light', 'dark', 'system'])
+  "theme": zod.enum(['light', 'dark', 'system']),
+  "defaultSets": zod.number(),
+  "defaultReps": zod.number()
 })
 
 
@@ -714,7 +716,9 @@ export const UpdateProfileBody = zod.object({
   "carbsGoal": zod.number().optional(),
   "fatGoal": zod.number().optional(),
   "unitSystem": zod.enum(['metric', 'imperial']).optional(),
-  "theme": zod.enum(['light', 'dark', 'system']).optional()
+  "theme": zod.enum(['light', 'dark', 'system']).optional(),
+  "defaultSets": zod.number().optional(),
+  "defaultReps": zod.number().optional()
 })
 
 export const UpdateProfileResponse = zod.object({
@@ -729,7 +733,9 @@ export const UpdateProfileResponse = zod.object({
   "carbsGoal": zod.number(),
   "fatGoal": zod.number(),
   "unitSystem": zod.enum(['metric', 'imperial']),
-  "theme": zod.enum(['light', 'dark', 'system'])
+  "theme": zod.enum(['light', 'dark', 'system']),
+  "defaultSets": zod.number(),
+  "defaultReps": zod.number()
 })
 
 

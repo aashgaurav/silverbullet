@@ -25,4 +25,6 @@ export interface Profile {
   fatGoal: number;
   unitSystem: ProfileUnitSystem;
   theme: ProfileTheme;
+  defaultSets: number;
+  defaultReps: number;
 }

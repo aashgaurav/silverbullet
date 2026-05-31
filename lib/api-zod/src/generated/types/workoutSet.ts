@@ -8,7 +8,8 @@
 
 export interface WorkoutSet {
   exerciseId: number;
-  exerciseName: string;
+  /** @nullable */
+  exerciseName?: string | null;
   setNumber: number;
   reps: number;
   /** @nullable */

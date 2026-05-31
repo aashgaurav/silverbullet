@@ -157,7 +157,8 @@ export interface RoutineUpdate {
 
 export interface WorkoutSet {
   exerciseId: number;
-  exerciseName: string;
+  /** @nullable */
+  exerciseName?: string | null;
   setNumber: number;
   reps: number;
   /** @nullable */
@@ -415,6 +416,8 @@ export interface Profile {
   fatGoal: number;
   unitSystem: ProfileUnitSystem;
   theme: ProfileTheme;
+  defaultSets: number;
+  defaultReps: number;
 }
 
 export type ProfileUpdateUnitSystem = typeof ProfileUpdateUnitSystem[keyof typeof ProfileUpdateUnitSystem];
@@ -446,6 +449,8 @@ export interface ProfileUpdate {
   fatGoal?: number;
   unitSystem?: ProfileUpdateUnitSystem;
   theme?: ProfileUpdateTheme;
+  defaultSets?: number;
+  defaultReps?: number;
 }
 
 export type ListExercisesParams = {

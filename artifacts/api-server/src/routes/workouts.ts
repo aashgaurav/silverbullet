@@ -69,7 +69,10 @@ router.get("/workouts", async (req, res): Promise<void> => {
     date: w.date,
     durationMinutes: w.durationMinutes ?? null,
     notes: w.notes ?? null,
-    sets: (w.sets as WorkoutSet[]) || [],
+    sets: ((w.sets as WorkoutSet[]) || []).map(s => ({
+      ...s,
+      exerciseName: s.exerciseName ?? null,
+    })),
     totalVolume: w.totalVolume ?? 0,
     createdAt: w.createdAt.toISOString(),
   }))));

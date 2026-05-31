@@ -20,4 +20,6 @@ export interface ProfileUpdate {
   fatGoal?: number;
   unitSystem?: ProfileUpdateUnitSystem;
   theme?: ProfileUpdateTheme;
+  defaultSets?: number;
+  defaultReps?: number;
 }
