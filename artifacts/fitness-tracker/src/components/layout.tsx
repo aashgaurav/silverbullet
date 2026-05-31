@@ -28,7 +28,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
       {/* Desktop Sidebar */}
       <aside className="hidden md:flex flex-col w-64 border-r border-border bg-card h-screen sticky top-0">
         <div className="p-6">
-          <h1 className="text-2xl font-black text-primary uppercase tracking-tight">SilverBullet</h1>
+          <h1 className="text-2xl font-black text-primary uppercase tracking-tight">FitTrack</h1>
         </div>
         <nav className="flex-1 px-4 space-y-2">
           {navItems.map((item) => {
