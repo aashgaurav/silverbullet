@@ -1,0 +1,262 @@
+import { useListWorkouts } from "@workspace/api-client-react";
+import { MaterialCommunityIcons, Feather } from "@expo/vector-icons";
+import { router } from "expo-router";
+import React from "react";
+import {
+  ActivityIndicator,
+  FlatList,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import { useColors } from "@/hooks/useColors";
+
+function WorkoutCard({
+  workout,
+  colors,
+}: {
+  workout: any;
+  colors: ReturnType<typeof useColors>;
+}) {
+  const date = new Date(workout.date ?? workout.createdAt);
+  const label = date.toLocaleDateString("en-US", {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+  });
+  const sets = workout.sets ?? [];
+  const exercises = [
+    ...new Set(sets.map((s: any) => s.exerciseName).filter(Boolean)),
+  ];
+  const totalVolume = sets.reduce(
+    (acc: number, s: any) => acc + (s.weight ?? 0) * (s.reps ?? 0),
+    0
+  );
+  const durationMin = workout.durationSeconds
+    ? Math.round(workout.durationSeconds / 60)
+    : null;
+
+  return (
+    <View
+      style={[
+        styles.card,
+        { backgroundColor: colors.card, borderColor: colors.border },
+      ]}
+    >
+      <View style={styles.cardHeader}>
+        <View>
+          <Text style={[styles.cardTitle, { color: colors.foreground }]}>
+            {workout.name ?? "Workout"}
+          </Text>
+          <Text style={[styles.cardDate, { color: colors.mutedForeground }]}>
+            {label}
+          </Text>
+        </View>
+        {durationMin && (
+          <View style={[styles.badge, { backgroundColor: colors.muted }]}>
+            <Feather name="clock" size={12} color={colors.mutedForeground} />
+            <Text style={[styles.badgeText, { color: colors.mutedForeground }]}>
+              {durationMin}m
+            </Text>
+          </View>
+        )}
+      </View>
+
+      <View style={styles.cardMeta}>
+        <View style={styles.metaItem}>
+          <MaterialCommunityIcons
+            name="dumbbell"
+            size={14}
+            color={colors.primary}
+          />
+          <Text style={[styles.metaText, { color: colors.mutedForeground }]}>
+            {sets.length} sets
+          </Text>
+        </View>
+        {totalVolume > 0 && (
+          <View style={styles.metaItem}>
+            <Feather name="trending-up" size={14} color={colors.primary} />
+            <Text style={[styles.metaText, { color: colors.mutedForeground }]}>
+              {totalVolume.toLocaleString()} kg
+            </Text>
+          </View>
+        )}
+      </View>
+
+      {exercises.length > 0 && (
+        <View style={styles.exerciseChips}>
+          {(exercises as string[]).slice(0, 4).map((name, i) => (
+            <View
+              key={i}
+              style={[styles.chip, { backgroundColor: colors.muted }]}
+            >
+              <Text
+                style={[styles.chipText, { color: colors.mutedForeground }]}
+                numberOfLines={1}
+              >
+                {name}
+              </Text>
+            </View>
+          ))}
+          {exercises.length > 4 && (
+            <View style={[styles.chip, { backgroundColor: colors.muted }]}>
+              <Text
+                style={[styles.chipText, { color: colors.mutedForeground }]}
+              >
+                +{exercises.length - 4}
+              </Text>
+            </View>
+          )}
+        </View>
+      )}
+    </View>
+  );
+}
+
+export default function WorkoutsScreen() {
+  const colors = useColors();
+  const insets = useSafeAreaInsets();
+  const { data: workouts, isLoading } = useListWorkouts();
+
+  const topPad = Platform.OS === "web" ? 67 : insets.top;
+  const bottomPad = Platform.OS === "web" ? 34 : 100;
+
+  return (
+    <View style={[styles.root, { backgroundColor: colors.background }]}>
+      <View
+        style={[
+          styles.header,
+          { paddingTop: topPad + 16, backgroundColor: colors.background },
+        ]}
+      >
+        <View>
+          <Text style={[styles.heading, { color: colors.foreground }]}>
+            WORKOUTS
+          </Text>
+          <Text style={[styles.subheading, { color: colors.mutedForeground }]}>
+            {(workouts as any[])?.length ?? 0} logged
+          </Text>
+        </View>
+        <Pressable
+          style={[styles.newBtn, { backgroundColor: colors.primary }]}
+          onPress={() => router.push("/workout-new")}
+        >
+          <Feather name="plus" size={20} color="#fff" />
+        </Pressable>
+      </View>
+
+      {isLoading ? (
+        <ActivityIndicator
+          color={colors.primary}
+          style={{ marginTop: 40 }}
+        />
+      ) : !workouts || (workouts as any[]).length === 0 ? (
+        <View style={styles.empty}>
+          <MaterialCommunityIcons
+            name="dumbbell"
+            size={48}
+            color={colors.mutedForeground}
+          />
+          <Text style={[styles.emptyTitle, { color: colors.foreground }]}>
+            No workouts yet
+          </Text>
+          <Text style={[styles.emptyText, { color: colors.mutedForeground }]}>
+            Tap + to log your first session
+          </Text>
+        </View>
+      ) : (
+        <FlatList
+          data={workouts as any[]}
+          keyExtractor={(item) => String(item.id)}
+          renderItem={({ item }) => (
+            <WorkoutCard workout={item} colors={colors} />
+          )}
+          contentContainerStyle={{
+            padding: 16,
+            paddingBottom: bottomPad,
+            gap: 12,
+          }}
+          showsVerticalScrollIndicator={false}
+        />
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1 },
+  header: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingHorizontal: 16,
+    paddingBottom: 12,
+  },
+  heading: { fontSize: 28, fontFamily: "Inter_700Bold", letterSpacing: 2 },
+  subheading: {
+    fontSize: 13,
+    fontFamily: "Inter_400Regular",
+    marginTop: 2,
+  },
+  newBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  card: { borderRadius: 12, borderWidth: 1, padding: 16 },
+  cardHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "flex-start",
+  },
+  cardTitle: { fontSize: 16, fontFamily: "Inter_600SemiBold" },
+  cardDate: {
+    fontSize: 13,
+    fontFamily: "Inter_400Regular",
+    marginTop: 2,
+  },
+  badge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    borderRadius: 20,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  badgeText: { fontSize: 12, fontFamily: "Inter_500Medium" },
+  cardMeta: { flexDirection: "row", gap: 16, marginTop: 12 },
+  metaItem: { flexDirection: "row", alignItems: "center", gap: 6 },
+  metaText: { fontSize: 13, fontFamily: "Inter_400Regular" },
+  exerciseChips: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 6,
+    marginTop: 10,
+  },
+  chip: {
+    borderRadius: 20,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    maxWidth: 140,
+  },
+  chipText: { fontSize: 12, fontFamily: "Inter_400Regular" },
+  empty: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    padding: 24,
+  },
+  emptyTitle: { fontSize: 18, fontFamily: "Inter_600SemiBold" },
+  emptyText: {
+    fontSize: 14,
+    fontFamily: "Inter_400Regular",
+    textAlign: "center",
+  },
+});

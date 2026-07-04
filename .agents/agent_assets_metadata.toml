@@ -1,0 +1,8 @@
+uploads = []
+outputs = []
+
+[[generated]]
+id = "TU_d2ol4FCyBa4HSsz_yS"
+uri = "file://artifacts/fitness-tracker-mobile/assets/images/icon.png"
+type = "image"
+title = "generated_image"
