@@ -115,7 +115,7 @@ export default function DashboardScreen() {
       showsVerticalScrollIndicator={false}
     >
       <Text style={[styles.heading, { color: colors.foreground }]}>
-        FITTRACK
+        SILVER BULLET
       </Text>
       <Text style={[styles.subheading, { color: colors.mutedForeground }]}>
         Your progress at a glance
