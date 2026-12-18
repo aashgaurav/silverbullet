@@ -9,6 +9,12 @@ servers:
 tags:
   - name: health
     description: Health operations
+  - name: auth
+    description: Sign-in and account access
+  - name: admin
+    description: Account access management
+  - name: body-photos
+    description: Private body progress photos
   - name: workouts
     description: Workout sessions
   - name: exercises
@@ -34,6 +40,146 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /auth/me:
+    get:
+      operationId: getCurrentAccount
+      tags: [auth]
+      summary: Get the signed-in account's FitTrack access
+      responses:
+        "200":
+          description: Current account and access state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountSession"
+
+  /admin/users:
+    get:
+      operationId: listManagedUsers
+      tags: [admin]
+      summary: List accounts managed by the administrator
+      responses:
+        "200":
+          description: Managed accounts
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ManagedUser"
+    post:
+      operationId: addManagedUser
+      tags: [admin]
+      summary: Grant access to an existing Clerk user ID
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddManagedUserInput"
+      responses:
+        "201":
+          description: Access granted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ManagedUser"
+
+  /admin/users/{clerkUserId}/revoke:
+    patch:
+      operationId: revokeManagedUser
+      tags: [admin]
+      summary: Revoke an account's access
+      parameters:
+        - in: path
+          name: clerkUserId
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: Access revoked
+
+  /body-photos:
+    get:
+      operationId: listBodyPhotos
+      tags: [body-photos]
+      summary: List the signed-in user's body progress photos
+      responses:
+        "200":
+          description: Private photo metadata
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/BodyPhoto"
+
+  /body-photos/upload-url:
+    post:
+      operationId: requestBodyPhotoUpload
+      tags: [body-photos]
+      summary: Request a short-lived private photo upload URL
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BodyPhotoUploadRequest"
+      responses:
+        "201":
+          description: Upload URL and one-time upload ID
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BodyPhotoUploadUrl"
+
+  /body-photos/{uploadId}/complete:
+    post:
+      operationId: completeBodyPhotoUpload
+      tags: [body-photos]
+      summary: Finish uploading and save private photo metadata
+      parameters:
+        - in: path
+          name: uploadId
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BodyPhotoMetadataInput"
+      responses:
+        "201":
+          description: Saved photo
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BodyPhoto"
+
+  /body-photos/{id}/image:
+    get:
+      operationId: getBodyPhotoImage
+      tags: [body-photos]
+      summary: Stream a photo owned by the signed-in user
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Private image bytes
+          content:
+            image/*:
+              schema:
+                type: string
+                format: binary
 
   /dashboard/summary:
     get:
@@ -699,6 +845,109 @@ components:
         status:
           type: string
       required: [status]
+
+    AccountSession:
+      type: object
+      properties:
+        userId:
+          type: string
+        email:
+          type: ["string", "null"]
+        role:
+          type: ["string", "null"]
+          enum: [user, admin, null]
+        allowed:
+          type: boolean
+      required: [userId, email, role, allowed]
+
+    ManagedUser:
+      type: object
+      properties:
+        clerkUserId:
+          type: string
+        email:
+          type: string
+        role:
+          type: string
+          enum: [user, admin]
+        active:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+      required: [clerkUserId, email, role, active, createdAt]
+
+    AddManagedUserInput:
+      type: object
+      properties:
+        clerkUserId:
+          type: string
+          minLength: 1
+      required: [clerkUserId]
+
+    BodyPhotoUploadRequest:
+      type: object
+      properties:
+        contentType:
+          type: string
+          enum: [image/jpeg, image/png, image/webp]
+        sizeBytes:
+          type: integer
+          minimum: 1
+          maximum: 10485760
+      required: [contentType, sizeBytes]
+
+    BodyPhotoUploadUrl:
+      type: object
+      properties:
+        uploadId:
+          type: string
+          format: uuid
+        uploadUrl:
+          type: string
+          format: uri
+        expiresAt:
+          type: string
+          format: date-time
+      required: [uploadId, uploadUrl, expiresAt]
+
+    BodyPhotoMetadataInput:
+      type: object
+      properties:
+        takenAt:
+          type: string
+          format: date-time
+        place:
+          type: ["string", "null"]
+          maxLength: 160
+        comments:
+          type: ["string", "null"]
+          maxLength: 2000
+      required: [takenAt]
+
+    BodyPhoto:
+      type: object
+      properties:
+        id:
+          type: integer
+        takenAt:
+          type: string
+          format: date-time
+        place:
+          type: ["string", "null"]
+        comments:
+          type: ["string", "null"]
+        contentType:
+          type: string
+        sizeBytes:
+          type: integer
+        imageUrl:
+          type: string
+          format: uri-reference
+        createdAt:
+          type: string
+          format: date-time
+      required: [id, takenAt, place, comments, contentType, sizeBytes, imageUrl, createdAt]
 
     DashboardSummary:
       type: object

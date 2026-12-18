@@ -5,6 +5,7 @@ import { routinesTable } from "./programs";
 
 export const workoutsTable = pgTable("workouts", {
   id: serial("id").primaryKey(),
+  userId: text("user_id"),
   routineId: integer("routine_id").references(() => routinesTable.id, { onDelete: "set null" }),
   date: text("date").notNull(),
   durationMinutes: integer("duration_minutes"),

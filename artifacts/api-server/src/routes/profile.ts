@@ -1,4 +1,5 @@
 import { Router, type IRouter } from "express";
+import { and, eq } from "drizzle-orm";
 import { db, profileTable } from "@workspace/db";
 import { calculateAge } from "@workspace/body-composition";
 import {
@@ -8,11 +9,12 @@ import {
 
 const router: IRouter = Router();
 
-async function ensureProfile() {
-  const [existing] = await db.select().from(profileTable).limit(1);
+async function ensureProfile(userId: string) {
+  const [existing] = await db.select().from(profileTable).where(eq(profileTable.userId, userId)).limit(1);
   if (existing) return existing;
 
   const [created] = await db.insert(profileTable).values({
+    userId,
     name: "User",
     dailyCalorieGoal: 2000,
     proteinGoal: 150,
@@ -51,8 +53,8 @@ function serializeProfile(profile: typeof profileTable.$inferSelect) {
   };
 }
 
-router.get("/profile", async (_req, res): Promise<void> => {
-  const profile = await ensureProfile();
+router.get("/profile", async (req, res): Promise<void> => {
+  const profile = await ensureProfile(req.appUser!.clerkUserId);
   res.json(GetProfileResponse.parse(serializeProfile(profile)));
 });
 
@@ -63,7 +65,8 @@ router.patch("/profile", async (req, res): Promise<void> => {
     return;
   }
 
-  const existing = await ensureProfile();
+  const userId = req.appUser!.clerkUserId;
+  const existing = await ensureProfile(userId);
   const updateData: Record<string, unknown> = { updatedAt: new Date() };
   const fields = ["name", "age", "dateOfBirth", "biologicalSex", "gender", "heightCm", "weightGoal", "dailyCalorieGoal", "proteinGoal", "carbsGoal", "fatGoal", "unitSystem", "theme", "defaultSets", "defaultReps", "defaultRestSeconds"] as const;
   for (const field of fields) {
@@ -72,8 +75,9 @@ router.patch("/profile", async (req, res): Promise<void> => {
     }
   }
 
-  const { eq } = await import("drizzle-orm");
-  const [profile] = await db.update(profileTable).set(updateData).where(eq(profileTable.id, existing.id)).returning();
+  const [profile] = await db.update(profileTable).set(updateData).where(
+    and(eq(profileTable.id, existing.id), eq(profileTable.userId, userId)),
+  ).returning();
 
   res.json(GetProfileResponse.parse(serializeProfile(profile)));
 });

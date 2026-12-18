@@ -1,9 +1,10 @@
-import { pgTable, serial, text, integer, real, timestamp, date } from "drizzle-orm/pg-core";
+import { pgTable, serial, text, integer, real, timestamp, date, uniqueIndex } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 
 export const profileTable = pgTable("profile", {
   id: serial("id").primaryKey(),
+  userId: text("user_id"),
   name: text("name").notNull().default("User"),
   age: integer("age"),
   dateOfBirth: date("date_of_birth", { mode: "string" }),
@@ -21,7 +22,7 @@ export const profileTable = pgTable("profile", {
   defaultReps: integer("default_reps").notNull().default(10),
   defaultRestSeconds: integer("default_rest_seconds").notNull().default(90),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
-});
+}, (table) => [uniqueIndex("profile_user_id_unique").on(table.userId)]);
 
 export const insertProfileSchema = createInsertSchema(profileTable).omit({ id: true, updatedAt: true });
 export type InsertProfile = z.infer<typeof insertProfileSchema>;

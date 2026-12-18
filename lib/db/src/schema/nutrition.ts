@@ -4,6 +4,7 @@ import { z } from "zod/v4";
 
 export const foodsTable = pgTable("foods", {
   id: serial("id").primaryKey(),
+  userId: text("user_id"),
   name: text("name").notNull(),
   brand: text("brand"),
   servingSize: real("serving_size").notNull(),
@@ -19,6 +20,7 @@ export const foodsTable = pgTable("foods", {
 
 export const nutritionLogsTable = pgTable("nutrition_logs", {
   id: serial("id").primaryKey(),
+  userId: text("user_id"),
   foodId: integer("food_id").notNull().references(() => foodsTable.id, { onDelete: "cascade" }),
   date: text("date").notNull(),
   meal: text("meal").notNull(),

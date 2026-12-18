@@ -20,10 +20,16 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AccountSession,
   ActivityItem,
+  AddManagedUserInput,
   BodyMetric,
   BodyMetricInput,
   BodyMetricUpdate,
+  BodyPhoto,
+  BodyPhotoMetadataInput,
+  BodyPhotoUploadRequest,
+  BodyPhotoUploadUrl,
   BodyProgress,
   DailyNutritionSummary,
   DashboardSummary,
@@ -40,6 +46,7 @@ import type {
   ListNutritionLogsParams,
   ListRoutinesParams,
   ListWorkoutsParams,
+  ManagedUser,
   NutritionLog,
   NutritionLogInput,
   NutritionLogUpdate,
@@ -134,6 +141,598 @@ export function useHealthCheck<TData = Awaited<ReturnType<typeof healthCheck>>, 
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getHealthCheckQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getGetCurrentAccountUrl = () => {
+
+
+
+
+  return `/api/auth/me`
+}
+
+/**
+ * @summary Get the signed-in account's FitTrack access
+ */
+export const getCurrentAccount = async ( options?: RequestInit): Promise<AccountSession> => {
+
+  return customFetch<AccountSession>(getGetCurrentAccountUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetCurrentAccountQueryKey = () => {
+    return [
+    `/api/auth/me`
+    ] as const;
+    }
+
+
+export const getGetCurrentAccountQueryOptions = <TData = Awaited<ReturnType<typeof getCurrentAccount>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCurrentAccount>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetCurrentAccountQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getCurrentAccount>>> = ({ signal }) => getCurrentAccount({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCurrentAccount>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetCurrentAccountQueryResult = NonNullable<Awaited<ReturnType<typeof getCurrentAccount>>>
+export type GetCurrentAccountQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get the signed-in account's FitTrack access
+ */
+
+export function useGetCurrentAccount<TData = Awaited<ReturnType<typeof getCurrentAccount>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCurrentAccount>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetCurrentAccountQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getListManagedUsersUrl = () => {
+
+
+
+
+  return `/api/admin/users`
+}
+
+/**
+ * @summary List accounts managed by the administrator
+ */
+export const listManagedUsers = async ( options?: RequestInit): Promise<ManagedUser[]> => {
+
+  return customFetch<ManagedUser[]>(getListManagedUsersUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListManagedUsersQueryKey = () => {
+    return [
+    `/api/admin/users`
+    ] as const;
+    }
+
+
+export const getListManagedUsersQueryOptions = <TData = Awaited<ReturnType<typeof listManagedUsers>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listManagedUsers>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListManagedUsersQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listManagedUsers>>> = ({ signal }) => listManagedUsers({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listManagedUsers>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListManagedUsersQueryResult = NonNullable<Awaited<ReturnType<typeof listManagedUsers>>>
+export type ListManagedUsersQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List accounts managed by the administrator
+ */
+
+export function useListManagedUsers<TData = Awaited<ReturnType<typeof listManagedUsers>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listManagedUsers>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListManagedUsersQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getAddManagedUserUrl = () => {
+
+
+
+
+  return `/api/admin/users`
+}
+
+/**
+ * @summary Grant access to an existing Clerk user ID
+ */
+export const addManagedUser = async (addManagedUserInput: AddManagedUserInput, options?: RequestInit): Promise<ManagedUser> => {
+
+  return customFetch<ManagedUser>(getAddManagedUserUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      addManagedUserInput,)
+  }
+);}
+
+
+
+
+export const getAddManagedUserMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addManagedUser>>, TError,{data: BodyType<AddManagedUserInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof addManagedUser>>, TError,{data: BodyType<AddManagedUserInput>}, TContext> => {
+
+const mutationKey = ['addManagedUser'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof addManagedUser>>, {data: BodyType<AddManagedUserInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  addManagedUser(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AddManagedUserMutationResult = NonNullable<Awaited<ReturnType<typeof addManagedUser>>>
+    export type AddManagedUserMutationBody = BodyType<AddManagedUserInput>
+    export type AddManagedUserMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Grant access to an existing Clerk user ID
+ */
+export const useAddManagedUser = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addManagedUser>>, TError,{data: BodyType<AddManagedUserInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof addManagedUser>>,
+        TError,
+        {data: BodyType<AddManagedUserInput>},
+        TContext
+      > => {
+      return useMutation(getAddManagedUserMutationOptions(options));
+    }
+
+export const getRevokeManagedUserUrl = (clerkUserId: string,) => {
+
+
+
+
+  return `/api/admin/users/${clerkUserId}/revoke`
+}
+
+/**
+ * @summary Revoke an account's access
+ */
+export const revokeManagedUser = async (clerkUserId: string, options?: RequestInit): Promise<void> => {
+
+  return customFetch<void>(getRevokeManagedUserUrl(clerkUserId),
+  {
+    ...options,
+    method: 'PATCH'
+
+
+  }
+);}
+
+
+
+
+export const getRevokeManagedUserMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revokeManagedUser>>, TError,{clerkUserId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof revokeManagedUser>>, TError,{clerkUserId: string}, TContext> => {
+
+const mutationKey = ['revokeManagedUser'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof revokeManagedUser>>, {clerkUserId: string}> = (props) => {
+          const {clerkUserId} = props ?? {};
+
+          return  revokeManagedUser(clerkUserId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RevokeManagedUserMutationResult = NonNullable<Awaited<ReturnType<typeof revokeManagedUser>>>
+
+    export type RevokeManagedUserMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Revoke an account's access
+ */
+export const useRevokeManagedUser = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revokeManagedUser>>, TError,{clerkUserId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof revokeManagedUser>>,
+        TError,
+        {clerkUserId: string},
+        TContext
+      > => {
+      return useMutation(getRevokeManagedUserMutationOptions(options));
+    }
+
+export const getListBodyPhotosUrl = () => {
+
+
+
+
+  return `/api/body-photos`
+}
+
+/**
+ * @summary List the signed-in user's body progress photos
+ */
+export const listBodyPhotos = async ( options?: RequestInit): Promise<BodyPhoto[]> => {
+
+  return customFetch<BodyPhoto[]>(getListBodyPhotosUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListBodyPhotosQueryKey = () => {
+    return [
+    `/api/body-photos`
+    ] as const;
+    }
+
+
+export const getListBodyPhotosQueryOptions = <TData = Awaited<ReturnType<typeof listBodyPhotos>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listBodyPhotos>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListBodyPhotosQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listBodyPhotos>>> = ({ signal }) => listBodyPhotos({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listBodyPhotos>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListBodyPhotosQueryResult = NonNullable<Awaited<ReturnType<typeof listBodyPhotos>>>
+export type ListBodyPhotosQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List the signed-in user's body progress photos
+ */
+
+export function useListBodyPhotos<TData = Awaited<ReturnType<typeof listBodyPhotos>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listBodyPhotos>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListBodyPhotosQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getRequestBodyPhotoUploadUrl = () => {
+
+
+
+
+  return `/api/body-photos/upload-url`
+}
+
+/**
+ * @summary Request a short-lived private photo upload URL
+ */
+export const requestBodyPhotoUpload = async (bodyPhotoUploadRequest: BodyPhotoUploadRequest, options?: RequestInit): Promise<BodyPhotoUploadUrl> => {
+
+  return customFetch<BodyPhotoUploadUrl>(getRequestBodyPhotoUploadUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      bodyPhotoUploadRequest,)
+  }
+);}
+
+
+
+
+export const getRequestBodyPhotoUploadMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof requestBodyPhotoUpload>>, TError,{data: BodyType<BodyPhotoUploadRequest>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof requestBodyPhotoUpload>>, TError,{data: BodyType<BodyPhotoUploadRequest>}, TContext> => {
+
+const mutationKey = ['requestBodyPhotoUpload'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof requestBodyPhotoUpload>>, {data: BodyType<BodyPhotoUploadRequest>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  requestBodyPhotoUpload(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RequestBodyPhotoUploadMutationResult = NonNullable<Awaited<ReturnType<typeof requestBodyPhotoUpload>>>
+    export type RequestBodyPhotoUploadMutationBody = BodyType<BodyPhotoUploadRequest>
+    export type RequestBodyPhotoUploadMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Request a short-lived private photo upload URL
+ */
+export const useRequestBodyPhotoUpload = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof requestBodyPhotoUpload>>, TError,{data: BodyType<BodyPhotoUploadRequest>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof requestBodyPhotoUpload>>,
+        TError,
+        {data: BodyType<BodyPhotoUploadRequest>},
+        TContext
+      > => {
+      return useMutation(getRequestBodyPhotoUploadMutationOptions(options));
+    }
+
+export const getCompleteBodyPhotoUploadUrl = (uploadId: string,) => {
+
+
+
+
+  return `/api/body-photos/${uploadId}/complete`
+}
+
+/**
+ * @summary Finish uploading and save private photo metadata
+ */
+export const completeBodyPhotoUpload = async (uploadId: string,
+    bodyPhotoMetadataInput: BodyPhotoMetadataInput, options?: RequestInit): Promise<BodyPhoto> => {
+
+  return customFetch<BodyPhoto>(getCompleteBodyPhotoUploadUrl(uploadId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      bodyPhotoMetadataInput,)
+  }
+);}
+
+
+
+
+export const getCompleteBodyPhotoUploadMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof completeBodyPhotoUpload>>, TError,{uploadId: string;data: BodyType<BodyPhotoMetadataInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof completeBodyPhotoUpload>>, TError,{uploadId: string;data: BodyType<BodyPhotoMetadataInput>}, TContext> => {
+
+const mutationKey = ['completeBodyPhotoUpload'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof completeBodyPhotoUpload>>, {uploadId: string;data: BodyType<BodyPhotoMetadataInput>}> = (props) => {
+          const {uploadId,data} = props ?? {};
+
+          return  completeBodyPhotoUpload(uploadId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CompleteBodyPhotoUploadMutationResult = NonNullable<Awaited<ReturnType<typeof completeBodyPhotoUpload>>>
+    export type CompleteBodyPhotoUploadMutationBody = BodyType<BodyPhotoMetadataInput>
+    export type CompleteBodyPhotoUploadMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Finish uploading and save private photo metadata
+ */
+export const useCompleteBodyPhotoUpload = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof completeBodyPhotoUpload>>, TError,{uploadId: string;data: BodyType<BodyPhotoMetadataInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof completeBodyPhotoUpload>>,
+        TError,
+        {uploadId: string;data: BodyType<BodyPhotoMetadataInput>},
+        TContext
+      > => {
+      return useMutation(getCompleteBodyPhotoUploadMutationOptions(options));
+    }
+
+export const getGetBodyPhotoImageUrl = (id: number,) => {
+
+
+
+
+  return `/api/body-photos/${id}/image`
+}
+
+/**
+ * @summary Stream a photo owned by the signed-in user
+ */
+export const getBodyPhotoImage = async (id: number, options?: RequestInit): Promise<Blob> => {
+
+  return customFetch<Blob>(getGetBodyPhotoImageUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetBodyPhotoImageQueryKey = (id: number,) => {
+    return [
+    `/api/body-photos/${id}/image`
+    ] as const;
+    }
+
+
+export const getGetBodyPhotoImageQueryOptions = <TData = Awaited<ReturnType<typeof getBodyPhotoImage>>, TError = ErrorType<unknown>>(id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getBodyPhotoImage>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetBodyPhotoImageQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getBodyPhotoImage>>> = ({ signal }) => getBodyPhotoImage(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getBodyPhotoImage>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetBodyPhotoImageQueryResult = NonNullable<Awaited<ReturnType<typeof getBodyPhotoImage>>>
+export type GetBodyPhotoImageQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Stream a photo owned by the signed-in user
+ */
+
+export function useGetBodyPhotoImage<TData = Awaited<ReturnType<typeof getBodyPhotoImage>>, TError = ErrorType<unknown>>(
+ id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getBodyPhotoImage>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetBodyPhotoImageQueryOptions(id,options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

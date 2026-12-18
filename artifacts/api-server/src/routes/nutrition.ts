@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { eq, ilike, and } from "drizzle-orm";
+import { eq, ilike, and, isNull, or } from "drizzle-orm";
 import { db, foodsTable, nutritionLogsTable, profileTable } from "@workspace/db";
 import {
   CreateFoodBody,
@@ -24,12 +24,14 @@ router.get("/nutrition/foods", async (req, res): Promise<void> => {
     return;
   }
 
-  let q = db.select().from(foodsTable).$dynamic();
+  const userId = req.appUser!.clerkUserId;
+  const conditions = [or(isNull(foodsTable.userId), eq(foodsTable.userId, userId))!];
   if (query.data.search) {
-    q = q.where(ilike(foodsTable.name, `%${query.data.search}%`));
+    conditions.push(ilike(foodsTable.name, `%${query.data.search}%`));
   }
 
-  const foods = await q.orderBy(foodsTable.name).limit(50);
+  const foods = await db.select().from(foodsTable).where(and(...conditions))
+    .orderBy(foodsTable.name).limit(50);
 
   res.json(ListFoodsResponse.parse(foods.map(f => ({
     id: f.id,
@@ -54,6 +56,7 @@ router.post("/nutrition/foods", async (req, res): Promise<void> => {
   }
 
   const [food] = await db.insert(foodsTable).values({
+    userId: req.appUser!.clerkUserId,
     name: parsed.data.name,
     brand: parsed.data.brand ?? null,
     servingSize: parsed.data.servingSize,
@@ -76,13 +79,16 @@ router.get("/nutrition/logs", async (req, res): Promise<void> => {
     return;
   }
 
+  const userId = req.appUser!.clerkUserId;
   let q = db.select({ log: nutritionLogsTable, food: foodsTable }).from(nutritionLogsTable)
     .innerJoin(foodsTable, eq(nutritionLogsTable.foodId, foodsTable.id))
     .$dynamic();
 
+  const conditions = [eq(nutritionLogsTable.userId, userId)];
   if (query.data.date) {
-    q = q.where(eq(nutritionLogsTable.date, query.data.date.toISOString().slice(0, 10)));
+    conditions.push(eq(nutritionLogsTable.date, query.data.date.toISOString().slice(0, 10)));
   }
+  q = q.where(and(...conditions));
 
   const limit = query.data.limit ?? 100;
   const logs = await q.orderBy(nutritionLogsTable.createdAt).limit(limit);
@@ -109,13 +115,18 @@ router.post("/nutrition/logs", async (req, res): Promise<void> => {
     return;
   }
 
-  const [food] = await db.select().from(foodsTable).where(eq(foodsTable.id, parsed.data.foodId));
+  const userId = req.appUser!.clerkUserId;
+  const [food] = await db.select().from(foodsTable).where(and(
+    eq(foodsTable.id, parsed.data.foodId),
+    or(isNull(foodsTable.userId), eq(foodsTable.userId, userId)),
+  ));
   if (!food) {
     res.status(404).json({ error: "Food not found" });
     return;
   }
 
   const [log] = await db.insert(nutritionLogsTable).values({
+    userId,
     foodId: parsed.data.foodId,
     date: (parsed.data.date ?? new Date().toISOString()).split("T")[0],
     meal: parsed.data.meal,
@@ -154,7 +165,10 @@ router.patch("/nutrition/logs/:id", async (req, res): Promise<void> => {
   if (parsed.data.meal !== undefined) updateData.meal = parsed.data.meal;
   if (parsed.data.servings !== undefined) updateData.servings = parsed.data.servings;
 
-  const [log] = await db.update(nutritionLogsTable).set(updateData).where(eq(nutritionLogsTable.id, params.data.id)).returning();
+  const [log] = await db.update(nutritionLogsTable).set(updateData).where(and(
+    eq(nutritionLogsTable.id, params.data.id),
+    eq(nutritionLogsTable.userId, req.appUser!.clerkUserId),
+  )).returning();
   if (!log) {
     res.status(404).json({ error: "Log not found" });
     return;
@@ -184,7 +198,10 @@ router.delete("/nutrition/logs/:id", async (req, res): Promise<void> => {
     return;
   }
 
-  const [log] = await db.delete(nutritionLogsTable).where(eq(nutritionLogsTable.id, params.data.id)).returning();
+  const [log] = await db.delete(nutritionLogsTable).where(and(
+    eq(nutritionLogsTable.id, params.data.id),
+    eq(nutritionLogsTable.userId, req.appUser!.clerkUserId),
+  )).returning();
   if (!log) {
     res.status(404).json({ error: "Log not found" });
     return;
@@ -197,7 +214,8 @@ router.get("/nutrition/daily-summary", async (req, res): Promise<void> => {
   const dateParam = req.query.date as string | undefined;
   const date = dateParam ? dateParam.split("T")[0] : new Date().toISOString().split("T")[0];
 
-  const [profile] = await db.select().from(profileTable).limit(1);
+  const userId = req.appUser!.clerkUserId;
+  const [profile] = await db.select().from(profileTable).where(eq(profileTable.userId, userId)).limit(1);
   const calorieGoal = profile?.dailyCalorieGoal ?? 2000;
   const proteinGoal = profile?.proteinGoal ?? 150;
   const carbsGoal = profile?.carbsGoal ?? 200;
@@ -206,7 +224,7 @@ router.get("/nutrition/daily-summary", async (req, res): Promise<void> => {
   const logs = await db.select({ log: nutritionLogsTable, food: foodsTable })
     .from(nutritionLogsTable)
     .innerJoin(foodsTable, eq(nutritionLogsTable.foodId, foodsTable.id))
-    .where(eq(nutritionLogsTable.date, date))
+    .where(and(eq(nutritionLogsTable.date, date), eq(nutritionLogsTable.userId, userId)))
     .orderBy(nutritionLogsTable.createdAt);
 
   const logItems = logs.map(({ log, food }) => ({

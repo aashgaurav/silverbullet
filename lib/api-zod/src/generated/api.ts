@@ -17,6 +17,106 @@ export const HealthCheckResponse = zod.object({
 
 
 /**
+ * @summary Get the signed-in account's FitTrack access
+ */
+export const GetCurrentAccountResponse = zod.object({
+  "userId": zod.string(),
+  "email": zod.string().nullable(),
+  "role": zod.union([zod.literal('user'),zod.literal('admin'),zod.literal(null)]).nullable(),
+  "allowed": zod.boolean()
+})
+
+
+/**
+ * @summary List accounts managed by the administrator
+ */
+export const ListManagedUsersResponseItem = zod.object({
+  "clerkUserId": zod.string(),
+  "email": zod.string(),
+  "role": zod.enum(['user', 'admin']),
+  "active": zod.boolean(),
+  "createdAt": zod.coerce.date()
+})
+export const ListManagedUsersResponse = zod.array(ListManagedUsersResponseItem)
+
+
+/**
+ * @summary Grant access to an existing Clerk user ID
+ */
+
+
+
+export const AddManagedUserBody = zod.object({
+  "clerkUserId": zod.string().min(1)
+})
+
+
+/**
+ * @summary Revoke an account's access
+ */
+export const RevokeManagedUserParams = zod.object({
+  "clerkUserId": zod.coerce.string()
+})
+
+
+/**
+ * @summary List the signed-in user's body progress photos
+ */
+export const ListBodyPhotosResponseItem = zod.object({
+  "id": zod.number(),
+  "takenAt": zod.coerce.date(),
+  "place": zod.string().nullable(),
+  "comments": zod.string().nullable(),
+  "contentType": zod.string(),
+  "sizeBytes": zod.number(),
+  "imageUrl": zod.string(),
+  "createdAt": zod.coerce.date()
+})
+export const ListBodyPhotosResponse = zod.array(ListBodyPhotosResponseItem)
+
+
+/**
+ * @summary Request a short-lived private photo upload URL
+ */
+export const requestBodyPhotoUploadBodySizeBytesMax = 10485760;
+
+
+
+export const RequestBodyPhotoUploadBody = zod.object({
+  "contentType": zod.enum(['image/jpeg', 'image/png', 'image/webp']),
+  "sizeBytes": zod.number().min(1).max(requestBodyPhotoUploadBodySizeBytesMax)
+})
+
+
+/**
+ * @summary Finish uploading and save private photo metadata
+ */
+export const CompleteBodyPhotoUploadParams = zod.object({
+  "uploadId": zod.coerce.string().uuid()
+})
+
+export const completeBodyPhotoUploadBodyPlaceMax = 160;
+
+export const completeBodyPhotoUploadBodyCommentsMax = 2000;
+
+
+
+export const CompleteBodyPhotoUploadBody = zod.object({
+  "takenAt": zod.coerce.date(),
+  "place": zod.string().max(completeBodyPhotoUploadBodyPlaceMax).nullish(),
+  "comments": zod.string().max(completeBodyPhotoUploadBodyCommentsMax).nullish()
+})
+
+
+/**
+ * @summary Stream a photo owned by the signed-in user
+ */
+export const GetBodyPhotoImageParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+
+/**
  * @summary Get dashboard summary stats
  */
 export const GetDashboardSummaryResponse = zod.object({

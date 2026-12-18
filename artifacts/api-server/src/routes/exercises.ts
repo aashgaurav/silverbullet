@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { eq, ilike, and, or } from "drizzle-orm";
+import { eq, ilike, and, or, isNull } from "drizzle-orm";
 import { db, exercisesTable } from "@workspace/db";
 import {
   CreateExerciseBody,
@@ -38,9 +38,10 @@ router.get("/exercises", async (req, res): Promise<void> => {
   }
 
   const equipmentParam = req.query.equipment as string | undefined;
+  const userId = req.appUser!.clerkUserId;
 
   let q = db.select().from(exercisesTable).$dynamic();
-  const conditions = [];
+  const conditions = [or(isNull(exercisesTable.userId), eq(exercisesTable.userId, userId))!];
   if (query.data.muscleGroup) {
     conditions.push(ilike(exercisesTable.muscleGroup, query.data.muscleGroup));
   }
@@ -71,6 +72,7 @@ router.post("/exercises", async (req, res): Promise<void> => {
   }
 
   const [exercise] = await db.insert(exercisesTable).values({
+    userId: req.appUser!.clerkUserId,
     name: parsed.data.name,
     muscleGroup: parsed.data.muscleGroup,
     category: parsed.data.category,
@@ -92,7 +94,10 @@ router.get("/exercises/:id", async (req, res): Promise<void> => {
     return;
   }
 
-  const [exercise] = await db.select().from(exercisesTable).where(eq(exercisesTable.id, params.data.id));
+  const [exercise] = await db.select().from(exercisesTable).where(and(
+    eq(exercisesTable.id, params.data.id),
+    or(isNull(exercisesTable.userId), eq(exercisesTable.userId, req.appUser!.clerkUserId)),
+  ));
   if (!exercise) {
     res.status(404).json({ error: "Exercise not found" });
     return;
@@ -125,7 +130,11 @@ router.patch("/exercises/:id", async (req, res): Promise<void> => {
   if (parsed.data.notes !== undefined) updateData.notes = parsed.data.notes;
   if ((parsed.data as any).videoUrl !== undefined) updateData.videoUrl = (parsed.data as any).videoUrl;
 
-  const [exercise] = await db.update(exercisesTable).set(updateData).where(eq(exercisesTable.id, params.data.id)).returning();
+  const [exercise] = await db.update(exercisesTable).set(updateData).where(and(
+    eq(exercisesTable.id, params.data.id),
+    eq(exercisesTable.userId, req.appUser!.clerkUserId),
+    eq(exercisesTable.isCustom, true),
+  )).returning();
   if (!exercise) {
     res.status(404).json({ error: "Exercise not found" });
     return;
@@ -141,7 +150,11 @@ router.delete("/exercises/:id", async (req, res): Promise<void> => {
     return;
   }
 
-  const [exercise] = await db.delete(exercisesTable).where(eq(exercisesTable.id, params.data.id)).returning();
+  const [exercise] = await db.delete(exercisesTable).where(and(
+    eq(exercisesTable.id, params.data.id),
+    eq(exercisesTable.userId, req.appUser!.clerkUserId),
+    eq(exercisesTable.isCustom, true),
+  )).returning();
   if (!exercise) {
     res.status(404).json({ error: "Exercise not found" });
     return;

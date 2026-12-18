@@ -5,6 +5,7 @@ import { programsTable } from "./programs";
 
 export const bodyMetricsTable = pgTable("body_metrics", {
   id: serial("id").primaryKey(),
+  userId: text("user_id"),
   date: text("date").notNull(),
   programId: integer("program_id").references(() => programsTable.id, { onDelete: "set null" }),
   weight: real("weight"),

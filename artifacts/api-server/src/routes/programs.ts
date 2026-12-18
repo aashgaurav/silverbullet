@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { eq, inArray, count } from "drizzle-orm";
+import { and, eq, inArray, count, isNull, or } from "drizzle-orm";
 import { db, exercisesTable, programsTable, routinesTable } from "@workspace/db";
 import {
   CreateProgramBody,
@@ -24,7 +24,7 @@ import type { RoutineExercise } from "./types";
 
 const router: IRouter = Router();
 
-async function normalizeRoutineExercises<T extends { exercises: unknown }>(routines: T[]) {
+async function normalizeRoutineExercises<T extends { exercises: unknown }>(routines: T[], userId: string) {
   const exerciseItems = routines.flatMap((routine) => Array.isArray(routine.exercises) ? routine.exercises : [])
     .filter((item): item is Record<string, unknown> => typeof item === "object" && item !== null);
   const exerciseIds = [...new Set(exerciseItems
@@ -33,7 +33,10 @@ async function normalizeRoutineExercises<T extends { exercises: unknown }>(routi
   const exercises = exerciseIds.length
     ? await db.select({ id: exercisesTable.id, name: exercisesTable.name })
       .from(exercisesTable)
-      .where(inArray(exercisesTable.id, exerciseIds))
+      .where(and(
+        inArray(exercisesTable.id, exerciseIds),
+        or(isNull(exercisesTable.userId), eq(exercisesTable.userId, userId)),
+      ))
     : [];
   const exerciseNames = new Map(exercises.map((exercise) => [exercise.id, exercise.name]));
 
@@ -67,9 +70,12 @@ async function normalizeRoutineExercises<T extends { exercises: unknown }>(routi
   }));
 }
 
-router.get("/programs", async (_req, res): Promise<void> => {
-  const programs = await db.select().from(programsTable).orderBy(programsTable.createdAt);
-  const routineCounts = await db.select({ programId: routinesTable.programId, count: count() }).from(routinesTable).groupBy(routinesTable.programId);
+router.get("/programs", async (req, res): Promise<void> => {
+  const userId = req.appUser!.clerkUserId;
+  const programs = await db.select().from(programsTable)
+    .where(eq(programsTable.userId, userId)).orderBy(programsTable.createdAt);
+  const routineCounts = await db.select({ programId: routinesTable.programId, count: count() }).from(routinesTable)
+    .where(eq(routinesTable.userId, userId)).groupBy(routinesTable.programId);
 
   const countMap = new Map(routineCounts.map(r => [r.programId, Number(r.count)]));
 
@@ -92,6 +98,7 @@ router.post("/programs", async (req, res): Promise<void> => {
   }
 
   const [program] = await db.insert(programsTable).values({
+    userId: req.appUser!.clerkUserId,
     name: parsed.data.name,
     description: parsed.data.description ?? null,
     daysPerWeek: parsed.data.daysPerWeek,
@@ -113,13 +120,20 @@ router.get("/programs/:id", async (req, res): Promise<void> => {
     return;
   }
 
-  const [program] = await db.select().from(programsTable).where(eq(programsTable.id, params.data.id));
+  const userId = req.appUser!.clerkUserId;
+  const [program] = await db.select().from(programsTable).where(and(
+    eq(programsTable.id, params.data.id),
+    eq(programsTable.userId, userId),
+  ));
   if (!program) {
     res.status(404).json({ error: "Program not found" });
     return;
   }
 
-  const routines = await db.select().from(routinesTable).where(eq(routinesTable.programId, params.data.id));
+  const routines = await db.select().from(routinesTable).where(and(
+    eq(routinesTable.programId, params.data.id),
+    eq(routinesTable.userId, userId),
+  ));
 
   res.json(GetProgramResponse.parse({
     ...program,
@@ -148,18 +162,25 @@ router.patch("/programs/:id", async (req, res): Promise<void> => {
   if (parsed.data.daysPerWeek !== undefined) updateData.daysPerWeek = parsed.data.daysPerWeek;
   if (parsed.data.isActive !== undefined) updateData.isActive = parsed.data.isActive;
 
+  const userId = req.appUser!.clerkUserId;
   const [program] = await db.transaction(async (tx) => {
     if (parsed.data.isActive === true) {
-      await tx.update(programsTable).set({ isActive: false });
+      await tx.update(programsTable).set({ isActive: false }).where(eq(programsTable.userId, userId));
     }
-    return tx.update(programsTable).set(updateData).where(eq(programsTable.id, params.data.id)).returning();
+    return tx.update(programsTable).set(updateData).where(and(
+      eq(programsTable.id, params.data.id),
+      eq(programsTable.userId, userId),
+    )).returning();
   });
   if (!program) {
     res.status(404).json({ error: "Program not found" });
     return;
   }
 
-  const routines = await db.select().from(routinesTable).where(eq(routinesTable.programId, params.data.id));
+  const routines = await db.select().from(routinesTable).where(and(
+    eq(routinesTable.programId, params.data.id),
+    eq(routinesTable.userId, userId),
+  ));
 
   res.json(UpdateProgramResponse.parse({
     ...program,
@@ -176,7 +197,10 @@ router.delete("/programs/:id", async (req, res): Promise<void> => {
     return;
   }
 
-  const [program] = await db.delete(programsTable).where(eq(programsTable.id, params.data.id)).returning();
+  const [program] = await db.delete(programsTable).where(and(
+    eq(programsTable.id, params.data.id),
+    eq(programsTable.userId, req.appUser!.clerkUserId),
+  )).returning();
   if (!program) {
     res.status(404).json({ error: "Program not found" });
     return;
@@ -193,14 +217,14 @@ router.get("/routines", async (req, res): Promise<void> => {
     return;
   }
 
-  let q = db.select().from(routinesTable).$dynamic();
+  let q = db.select().from(routinesTable).where(eq(routinesTable.userId, req.appUser!.clerkUserId)).$dynamic();
   if (query.data.programId) {
     q = q.where(eq(routinesTable.programId, query.data.programId));
   }
 
   const routines = await q.orderBy(routinesTable.createdAt);
 
-  const normalizedRoutines = await normalizeRoutineExercises(routines);
+  const normalizedRoutines = await normalizeRoutineExercises(routines, req.appUser!.clerkUserId);
   res.json(ListRoutinesResponse.parse(normalizedRoutines.map(r => ({
     id: r.id,
     programId: r.programId ?? null,
@@ -218,14 +242,39 @@ router.post("/routines", async (req, res): Promise<void> => {
     return;
   }
 
+  const userId = req.appUser!.clerkUserId;
+  if (parsed.data.programId != null) {
+    const [program] = await db.select({ id: programsTable.id }).from(programsTable).where(and(
+      eq(programsTable.id, parsed.data.programId),
+      eq(programsTable.userId, userId),
+    ));
+    if (!program) {
+      res.status(404).json({ error: "Program not found" });
+      return;
+    }
+  }
+
+  const exerciseIds = [...new Set((parsed.data.exercises ?? []).map((exercise) => exercise.exerciseId))];
+  if (exerciseIds.length) {
+    const available = await db.select({ id: exercisesTable.id }).from(exercisesTable).where(and(
+      inArray(exercisesTable.id, exerciseIds),
+      or(isNull(exercisesTable.userId), eq(exercisesTable.userId, userId)),
+    ));
+    if (available.length !== exerciseIds.length) {
+      res.status(400).json({ error: "Routine contains an unavailable exercise" });
+      return;
+    }
+  }
+
   const [routine] = await db.insert(routinesTable).values({
+    userId,
     programId: parsed.data.programId ?? null,
     name: parsed.data.name,
     dayOfWeek: parsed.data.dayOfWeek ?? null,
     exercises: (parsed.data.exercises as unknown[]) ?? [],
   }).returning();
 
-  const [normalizedRoutine] = await normalizeRoutineExercises([routine]);
+  const [normalizedRoutine] = await normalizeRoutineExercises([routine], userId);
   res.status(201).json(GetRoutineResponse.parse({
     ...normalizedRoutine,
     programId: normalizedRoutine.programId ?? null,
@@ -241,13 +290,17 @@ router.get("/routines/:id", async (req, res): Promise<void> => {
     return;
   }
 
-  const [routine] = await db.select().from(routinesTable).where(eq(routinesTable.id, params.data.id));
+  const userId = req.appUser!.clerkUserId;
+  const [routine] = await db.select().from(routinesTable).where(and(
+    eq(routinesTable.id, params.data.id),
+    eq(routinesTable.userId, userId),
+  ));
   if (!routine) {
     res.status(404).json({ error: "Routine not found" });
     return;
   }
 
-  const [normalizedRoutine] = await normalizeRoutineExercises([routine]);
+  const [normalizedRoutine] = await normalizeRoutineExercises([routine], userId);
   res.json(GetRoutineResponse.parse({
     ...normalizedRoutine,
     programId: normalizedRoutine.programId ?? null,
@@ -274,13 +327,31 @@ router.patch("/routines/:id", async (req, res): Promise<void> => {
   if (parsed.data.dayOfWeek !== undefined) updateData.dayOfWeek = parsed.data.dayOfWeek;
   if (parsed.data.exercises !== undefined) updateData.exercises = parsed.data.exercises;
 
-  const [routine] = await db.update(routinesTable).set(updateData).where(eq(routinesTable.id, params.data.id)).returning();
+  const userId = req.appUser!.clerkUserId;
+  if (parsed.data.exercises !== undefined) {
+    const exerciseIds = [...new Set(parsed.data.exercises.map((exercise) => exercise.exerciseId))];
+    if (exerciseIds.length) {
+      const available = await db.select({ id: exercisesTable.id }).from(exercisesTable).where(and(
+        inArray(exercisesTable.id, exerciseIds),
+        or(isNull(exercisesTable.userId), eq(exercisesTable.userId, userId)),
+      ));
+      if (available.length !== exerciseIds.length) {
+        res.status(400).json({ error: "Routine contains an unavailable exercise" });
+        return;
+      }
+    }
+  }
+
+  const [routine] = await db.update(routinesTable).set(updateData).where(and(
+    eq(routinesTable.id, params.data.id),
+    eq(routinesTable.userId, userId),
+  )).returning();
   if (!routine) {
     res.status(404).json({ error: "Routine not found" });
     return;
   }
 
-  const [normalizedRoutine] = await normalizeRoutineExercises([routine]);
+  const [normalizedRoutine] = await normalizeRoutineExercises([routine], userId);
   res.json(UpdateRoutineResponse.parse({
     ...normalizedRoutine,
     programId: normalizedRoutine.programId ?? null,
@@ -296,7 +367,10 @@ router.delete("/routines/:id", async (req, res): Promise<void> => {
     return;
   }
 
-  const [routine] = await db.delete(routinesTable).where(eq(routinesTable.id, params.data.id)).returning();
+  const [routine] = await db.delete(routinesTable).where(and(
+    eq(routinesTable.id, params.data.id),
+    eq(routinesTable.userId, req.appUser!.clerkUserId),
+  )).returning();
   if (!routine) {
     res.status(404).json({ error: "Routine not found" });
     return;

@@ -7,10 +7,18 @@ import nutritionRouter from "./nutrition";
 import bodyMetricsRouter from "./body-metrics";
 import dashboardRouter from "./dashboard";
 import profileRouter from "./profile";
+import authRouter from "./auth";
+import adminRouter from "./admin";
+import { requireAppAccess } from "../middlewares/access";
+import bodyPhotosRouter from "./body-photos";
 
 const router: IRouter = Router();
 
 router.use(healthRouter);
+router.use(authRouter);
+router.use(requireAppAccess);
+router.use(adminRouter);
+router.use(bodyPhotosRouter);
 router.use(dashboardRouter);
 router.use(exercisesRouter);
 router.use(programsRouter);

@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
-import { eq, asc } from "drizzle-orm";
-import { db, bodyMetricsTable } from "@workspace/db";
+import { and, eq, asc } from "drizzle-orm";
+import { db, bodyMetricsTable, programsTable } from "@workspace/db";
 import {
   CreateBodyMetricBody,
   UpdateBodyMetricBody,
@@ -42,8 +42,10 @@ function mapMetric(m: typeof bodyMetricsTable.$inferSelect) {
   };
 }
 
-router.get("/body-metrics/progress", async (_req, res): Promise<void> => {
-  const metrics = await db.select().from(bodyMetricsTable).orderBy(asc(bodyMetricsTable.date));
+router.get("/body-metrics/progress", async (req, res): Promise<void> => {
+  const metrics = await db.select().from(bodyMetricsTable)
+    .where(eq(bodyMetricsTable.userId, req.appUser!.clerkUserId))
+    .orderBy(asc(bodyMetricsTable.date));
 
   const weightHistory = metrics.filter(m => m.weight != null).map(m => ({ date: m.date, value: m.weight! }));
   const bodyFatHistory = metrics.filter(m => m.bodyFat != null).map(m => ({ date: m.date, value: m.bodyFat! }));
@@ -80,7 +82,9 @@ router.get("/body-metrics", async (req, res): Promise<void> => {
   }
 
   const limit = query.data.limit ?? 50;
-  const metrics = await db.select().from(bodyMetricsTable).orderBy(asc(bodyMetricsTable.date)).limit(limit);
+  const metrics = await db.select().from(bodyMetricsTable)
+    .where(eq(bodyMetricsTable.userId, req.appUser!.clerkUserId))
+    .orderBy(asc(bodyMetricsTable.date)).limit(limit);
 
   res.json(ListBodyMetricsResponse.parse(metrics.map(mapMetric)));
 });
@@ -92,7 +96,20 @@ router.post("/body-metrics", async (req, res): Promise<void> => {
     return;
   }
 
+  const userId = req.appUser!.clerkUserId;
+  if (parsed.data.programId != null) {
+    const [program] = await db.select({ id: programsTable.id }).from(programsTable).where(and(
+      eq(programsTable.id, parsed.data.programId),
+      eq(programsTable.userId, userId),
+    ));
+    if (!program) {
+      res.status(404).json({ error: "Program not found" });
+      return;
+    }
+  }
+
   const [metric] = await db.insert(bodyMetricsTable).values({
+    userId,
     date: (parsed.data.date ?? new Date().toISOString()).split("T")[0],
     programId: parsed.data.programId ?? null,
     weight: parsed.data.weight ?? null,
@@ -133,6 +150,17 @@ router.patch("/body-metrics/:id", async (req, res): Promise<void> => {
     return;
   }
 
+  if (parsed.data.programId != null) {
+    const [program] = await db.select({ id: programsTable.id }).from(programsTable).where(and(
+      eq(programsTable.id, parsed.data.programId),
+      eq(programsTable.userId, req.appUser!.clerkUserId),
+    ));
+    if (!program) {
+      res.status(404).json({ error: "Program not found" });
+      return;
+    }
+  }
+
   const updateData: Record<string, unknown> = {};
   const fields = ["programId", "weight", "bodyFat", "chest", "neck", "waist", "hips", "shoulders", "leftBiceps", "rightBiceps", "leftTriceps", "rightTriceps", "leftForearm", "rightForearm", "leftArm", "rightArm", "leftThigh", "rightThigh", "leftCalf", "rightCalf", "notes"] as const;
   for (const field of fields) {
@@ -141,7 +169,10 @@ router.patch("/body-metrics/:id", async (req, res): Promise<void> => {
     }
   }
 
-  const [metric] = await db.update(bodyMetricsTable).set(updateData).where(eq(bodyMetricsTable.id, params.data.id)).returning();
+  const [metric] = await db.update(bodyMetricsTable).set(updateData).where(and(
+    eq(bodyMetricsTable.id, params.data.id),
+    eq(bodyMetricsTable.userId, req.appUser!.clerkUserId),
+  )).returning();
   if (!metric) {
     res.status(404).json({ error: "Body metric not found" });
     return;
@@ -157,7 +188,10 @@ router.delete("/body-metrics/:id", async (req, res): Promise<void> => {
     return;
   }
 
-  const [metric] = await db.delete(bodyMetricsTable).where(eq(bodyMetricsTable.id, params.data.id)).returning();
+  const [metric] = await db.delete(bodyMetricsTable).where(and(
+    eq(bodyMetricsTable.id, params.data.id),
+    eq(bodyMetricsTable.userId, req.appUser!.clerkUserId),
+  )).returning();
   if (!metric) {
     res.status(404).json({ error: "Body metric not found" });
     return;

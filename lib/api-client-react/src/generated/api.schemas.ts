@@ -9,6 +9,98 @@ export interface HealthStatus {
   status: string;
 }
 
+/**
+ * @nullable
+ */
+export type AccountSessionRole = typeof AccountSessionRole[keyof typeof AccountSessionRole] | null;
+
+
+export const AccountSessionRole = {
+  user: 'user',
+  admin: 'admin',
+} as const;
+
+export interface AccountSession {
+  userId: string;
+  /** @nullable */
+  email: string | null;
+  /** @nullable */
+  role: AccountSessionRole;
+  allowed: boolean;
+}
+
+export type ManagedUserRole = typeof ManagedUserRole[keyof typeof ManagedUserRole];
+
+
+export const ManagedUserRole = {
+  user: 'user',
+  admin: 'admin',
+} as const;
+
+export interface ManagedUser {
+  clerkUserId: string;
+  email: string;
+  role: ManagedUserRole;
+  active: boolean;
+  createdAt: string;
+}
+
+export interface AddManagedUserInput {
+  /** @minLength 1 */
+  clerkUserId: string;
+}
+
+export type BodyPhotoUploadRequestContentType = typeof BodyPhotoUploadRequestContentType[keyof typeof BodyPhotoUploadRequestContentType];
+
+
+export const BodyPhotoUploadRequestContentType = {
+  'image/jpeg': 'image/jpeg',
+  'image/png': 'image/png',
+  'image/webp': 'image/webp',
+} as const;
+
+export interface BodyPhotoUploadRequest {
+  contentType: BodyPhotoUploadRequestContentType;
+  /**
+     * @minimum 1
+     * @maximum 10485760
+     */
+  sizeBytes: number;
+}
+
+export interface BodyPhotoUploadUrl {
+  uploadId: string;
+  uploadUrl: string;
+  expiresAt: string;
+}
+
+export interface BodyPhotoMetadataInput {
+  takenAt: string;
+  /**
+     * @maxLength 160
+     * @nullable
+     */
+  place?: string | null;
+  /**
+     * @maxLength 2000
+     * @nullable
+     */
+  comments?: string | null;
+}
+
+export interface BodyPhoto {
+  id: number;
+  takenAt: string;
+  /** @nullable */
+  place: string | null;
+  /** @nullable */
+  comments: string | null;
+  contentType: string;
+  sizeBytes: number;
+  imageUrl: string;
+  createdAt: string;
+}
+
 export interface DashboardSummary {
   totalWorkouts: number;
   workoutsThisWeek: number;

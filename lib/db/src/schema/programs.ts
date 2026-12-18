@@ -4,6 +4,7 @@ import { z } from "zod/v4";
 
 export const programsTable = pgTable("programs", {
   id: serial("id").primaryKey(),
+  userId: text("user_id"),
   name: text("name").notNull(),
   description: text("description"),
   daysPerWeek: integer("days_per_week").notNull().default(3),
@@ -13,6 +14,7 @@ export const programsTable = pgTable("programs", {
 
 export const routinesTable = pgTable("routines", {
   id: serial("id").primaryKey(),
+  userId: text("user_id"),
   programId: integer("program_id").references(() => programsTable.id, { onDelete: "set null" }),
   name: text("name").notNull(),
   dayOfWeek: text("day_of_week"),

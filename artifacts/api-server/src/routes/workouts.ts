@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { eq, desc, sql, inArray } from "drizzle-orm";
+import { and, eq, desc, inArray, isNull, or } from "drizzle-orm";
 import { db, exercisesTable, workoutsTable, routinesTable } from "@workspace/db";
 import {
   CreateWorkoutBody,
@@ -21,7 +21,7 @@ function calcVolume(sets: WorkoutSet[]): number {
   return sets.reduce((acc, s) => acc + ((s.reps ?? 0) * (s.weight ?? 0)), 0);
 }
 
-async function enrichWorkoutSetGroups(groups: WorkoutSet[][]): Promise<WorkoutSet[][]> {
+async function enrichWorkoutSetGroups(groups: WorkoutSet[][], userId: string): Promise<WorkoutSet[][]> {
   const exerciseIds = [...new Set(groups.flat()
     .map((set) => set.exerciseId)
     .filter((id) => Number.isInteger(id) && id > 0))];
@@ -31,7 +31,10 @@ async function enrichWorkoutSetGroups(groups: WorkoutSet[][]): Promise<WorkoutSe
         name: exercisesTable.name,
         category: exercisesTable.category,
         modality: exercisesTable.modality,
-      }).from(exercisesTable).where(inArray(exercisesTable.id, exerciseIds))
+      }).from(exercisesTable).where(and(
+        inArray(exercisesTable.id, exerciseIds),
+        or(isNull(exercisesTable.userId), eq(exercisesTable.userId, userId)),
+      ))
     : [];
   const exercises = new Map(exerciseRows.map((exercise) => [
     exercise.id,
@@ -53,8 +56,19 @@ async function enrichWorkoutSetGroups(groups: WorkoutSet[][]): Promise<WorkoutSe
   }));
 }
 
-router.get("/workouts/stats/weekly", async (_req, res): Promise<void> => {
-  const workouts = await db.select({ date: workoutsTable.date, totalVolume: workoutsTable.totalVolume }).from(workoutsTable).orderBy(workoutsTable.date);
+async function ownsExerciseIds(ids: number[], userId: string): Promise<boolean> {
+  const exerciseIds = [...new Set(ids)];
+  if (!exerciseIds.length) return true;
+  const available = await db.select({ id: exercisesTable.id }).from(exercisesTable).where(and(
+    inArray(exercisesTable.id, exerciseIds),
+    or(isNull(exercisesTable.userId), eq(exercisesTable.userId, userId)),
+  ));
+  return available.length === exerciseIds.length;
+}
+
+router.get("/workouts/stats/weekly", async (req, res): Promise<void> => {
+  const workouts = await db.select({ date: workoutsTable.date, totalVolume: workoutsTable.totalVolume }).from(workoutsTable)
+    .where(eq(workoutsTable.userId, req.appUser!.clerkUserId)).orderBy(workoutsTable.date);
 
   const weekMap = new Map<string, { count: number; totalVolume: number }>();
   for (const w of workouts) {
@@ -84,16 +98,22 @@ router.get("/workouts", async (req, res): Promise<void> => {
 
   const limit = query.data.limit ?? 50;
   const offset = query.data.offset ?? 0;
+  const userId = req.appUser!.clerkUserId;
 
-  const workouts = await db.select().from(workoutsTable).orderBy(desc(workoutsTable.date)).limit(limit).offset(offset);
+  const workouts = await db.select().from(workoutsTable).where(eq(workoutsTable.userId, userId))
+    .orderBy(desc(workoutsTable.date)).limit(limit).offset(offset);
   const normalizedSets = await enrichWorkoutSetGroups(
     workouts.map((workout) => (workout.sets as WorkoutSet[]) || []),
+    userId,
   );
 
   const routineIds = workouts.map(w => w.routineId).filter(Boolean) as number[];
   const routineMap = new Map<number, string>();
   if (routineIds.length > 0) {
-    const routines = await db.select({ id: routinesTable.id, name: routinesTable.name }).from(routinesTable).where(sql`${routinesTable.id} = ANY(${routineIds})`);
+    const routines = await db.select({ id: routinesTable.id, name: routinesTable.name }).from(routinesTable).where(and(
+      inArray(routinesTable.id, routineIds),
+      eq(routinesTable.userId, userId),
+    ));
     routines.forEach(r => routineMap.set(r.id, r.name));
   }
 
@@ -118,10 +138,26 @@ router.post("/workouts", async (req, res): Promise<void> => {
   }
 
   const rawSets = (parsed.data.sets as WorkoutSet[]) || [];
-  const [sets] = await enrichWorkoutSetGroups([rawSets]);
+  const userId = req.appUser!.clerkUserId;
+  if (!await ownsExerciseIds(rawSets.map((set) => set.exerciseId), userId)) {
+    res.status(400).json({ error: "Workout contains an unavailable exercise" });
+    return;
+  }
+  if (parsed.data.routineId != null) {
+    const [routine] = await db.select({ id: routinesTable.id }).from(routinesTable).where(and(
+      eq(routinesTable.id, parsed.data.routineId),
+      eq(routinesTable.userId, userId),
+    ));
+    if (!routine) {
+      res.status(404).json({ error: "Routine not found" });
+      return;
+    }
+  }
+  const [sets] = await enrichWorkoutSetGroups([rawSets], userId);
   const totalVolume = calcVolume(sets);
 
   const [workout] = await db.insert(workoutsTable).values({
+    userId,
     routineId: parsed.data.routineId ?? null,
     date: (parsed.data.date ?? new Date().toISOString()).split("T")[0],
     durationMinutes: parsed.data.durationMinutes ?? null,
@@ -130,7 +166,10 @@ router.post("/workouts", async (req, res): Promise<void> => {
     totalVolume,
   }).returning();
 
-  const routineName = workout.routineId ? (await db.select({ name: routinesTable.name }).from(routinesTable).where(eq(routinesTable.id, workout.routineId)))[0]?.name ?? null : null;
+  const routineName = workout.routineId ? (await db.select({ name: routinesTable.name }).from(routinesTable).where(and(
+    eq(routinesTable.id, workout.routineId),
+    eq(routinesTable.userId, userId),
+  )))[0]?.name ?? null : null;
 
   res.status(201).json(GetWorkoutResponse.parse({
     ...workout,
@@ -151,14 +190,21 @@ router.get("/workouts/:id", async (req, res): Promise<void> => {
     return;
   }
 
-  const [workout] = await db.select().from(workoutsTable).where(eq(workoutsTable.id, params.data.id));
+  const userId = req.appUser!.clerkUserId;
+  const [workout] = await db.select().from(workoutsTable).where(and(
+    eq(workoutsTable.id, params.data.id),
+    eq(workoutsTable.userId, userId),
+  ));
   if (!workout) {
     res.status(404).json({ error: "Workout not found" });
     return;
   }
 
-  const routineName = workout.routineId ? (await db.select({ name: routinesTable.name }).from(routinesTable).where(eq(routinesTable.id, workout.routineId)))[0]?.name ?? null : null;
-  const [sets] = await enrichWorkoutSetGroups([(workout.sets as WorkoutSet[]) || []]);
+  const routineName = workout.routineId ? (await db.select({ name: routinesTable.name }).from(routinesTable).where(and(
+    eq(routinesTable.id, workout.routineId),
+    eq(routinesTable.userId, userId),
+  )))[0]?.name ?? null : null;
+  const [sets] = await enrichWorkoutSetGroups([(workout.sets as WorkoutSet[]) || []], userId);
 
   res.json(GetWorkoutResponse.parse({
     ...workout,
@@ -190,19 +236,31 @@ router.patch("/workouts/:id", async (req, res): Promise<void> => {
   if (parsed.data.durationMinutes !== undefined) updateData.durationMinutes = parsed.data.durationMinutes;
   if (parsed.data.notes !== undefined) updateData.notes = parsed.data.notes;
   if (parsed.data.sets !== undefined) {
-    const [sets] = await enrichWorkoutSetGroups([parsed.data.sets as WorkoutSet[]]);
+    const userId = req.appUser!.clerkUserId;
+    if (!await ownsExerciseIds(parsed.data.sets.map((set) => set.exerciseId), userId)) {
+      res.status(400).json({ error: "Workout contains an unavailable exercise" });
+      return;
+    }
+    const [sets] = await enrichWorkoutSetGroups([parsed.data.sets as WorkoutSet[]], userId);
     updateData.sets = sets;
     updateData.totalVolume = calcVolume(sets);
   }
 
-  const [workout] = await db.update(workoutsTable).set(updateData).where(eq(workoutsTable.id, params.data.id)).returning();
+  const userId = req.appUser!.clerkUserId;
+  const [workout] = await db.update(workoutsTable).set(updateData).where(and(
+    eq(workoutsTable.id, params.data.id),
+    eq(workoutsTable.userId, userId),
+  )).returning();
   if (!workout) {
     res.status(404).json({ error: "Workout not found" });
     return;
   }
 
-  const routineName = workout.routineId ? (await db.select({ name: routinesTable.name }).from(routinesTable).where(eq(routinesTable.id, workout.routineId)))[0]?.name ?? null : null;
-  const [sets] = await enrichWorkoutSetGroups([(workout.sets as WorkoutSet[]) || []]);
+  const routineName = workout.routineId ? (await db.select({ name: routinesTable.name }).from(routinesTable).where(and(
+    eq(routinesTable.id, workout.routineId),
+    eq(routinesTable.userId, userId),
+  )))[0]?.name ?? null : null;
+  const [sets] = await enrichWorkoutSetGroups([(workout.sets as WorkoutSet[]) || []], userId);
 
   res.json(UpdateWorkoutResponse.parse({
     ...workout,
@@ -223,7 +281,10 @@ router.delete("/workouts/:id", async (req, res): Promise<void> => {
     return;
   }
 
-  const [workout] = await db.delete(workoutsTable).where(eq(workoutsTable.id, params.data.id)).returning();
+  const [workout] = await db.delete(workoutsTable).where(and(
+    eq(workoutsTable.id, params.data.id),
+    eq(workoutsTable.userId, req.appUser!.clerkUserId),
+  )).returning();
   if (!workout) {
     res.status(404).json({ error: "Workout not found" });
     return;

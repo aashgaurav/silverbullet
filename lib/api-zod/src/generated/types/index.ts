@@ -6,12 +6,20 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from './accountSession';
+export * from './accountSessionRole';
 export * from './activityItem';
 export * from './activityItemMetadata';
 export * from './activityItemType';
+export * from './addManagedUserInput';
 export * from './bodyMetric';
 export * from './bodyMetricInput';
 export * from './bodyMetricUpdate';
+export * from './bodyPhoto';
+export * from './bodyPhotoMetadataInput';
+export * from './bodyPhotoUploadRequest';
+export * from './bodyPhotoUploadRequestContentType';
+export * from './bodyPhotoUploadUrl';
 export * from './bodyProgress';
 export * from './bodyProgressMeasurements';
 export * from './dailyNutritionSummary';
@@ -33,6 +41,8 @@ export * from './listFoodsParams';
 export * from './listNutritionLogsParams';
 export * from './listRoutinesParams';
 export * from './listWorkoutsParams';
+export * from './managedUser';
+export * from './managedUserRole';
 export * from './metricDataPoint';
 export * from './nutritionLog';
 export * from './nutritionLogInput';
