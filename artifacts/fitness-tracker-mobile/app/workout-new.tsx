@@ -6,7 +6,8 @@ import {
 } from "@workspace/api-client-react";
 import { Feather, MaterialCommunityIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
-import { router, useLocalSearchParams } from "expo-router";
+import { setAudioModeAsync, useAudioPlayer } from "expo-audio";
+import { router, Stack, useLocalSearchParams } from "expo-router";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -50,6 +51,10 @@ function SetRow({
   onUpdate,
   onRemove,
   onToggleDone,
+  onMoveUp,
+  onMoveDown,
+  canMoveUp,
+  canMoveDown,
   colors,
 }: {
   setIndex: number;
@@ -57,6 +62,10 @@ function SetRow({
   onUpdate: (f: "weight" | "reps", v: string) => void;
   onRemove: () => void;
   onToggleDone: () => void;
+  onMoveUp: () => void;
+  onMoveDown: () => void;
+  canMoveUp: boolean;
+  canMoveDown: boolean;
   colors: ReturnType<typeof useColors>;
 }) {
   return (
@@ -99,9 +108,17 @@ function SetRow({
           color={set.done ? "#fff" : colors.mutedForeground}
         />
       </Pressable>
-      <Pressable onPress={onRemove}>
-        <Feather name="trash-2" size={14} color={colors.mutedForeground} />
-      </Pressable>
+      <View style={styles.setActions}>
+        <Pressable testID={`move-set-${setIndex + 1}-up`} onPress={onMoveUp} disabled={!canMoveUp} accessibilityLabel={`Move set ${setIndex + 1} up`}>
+          <Feather name="arrow-up" size={13} color={canMoveUp ? colors.mutedForeground : colors.border} />
+        </Pressable>
+        <Pressable testID={`move-set-${setIndex + 1}-down`} onPress={onMoveDown} disabled={!canMoveDown} accessibilityLabel={`Move set ${setIndex + 1} down`}>
+          <Feather name="arrow-down" size={13} color={canMoveDown ? colors.mutedForeground : colors.border} />
+        </Pressable>
+        <Pressable testID={`remove-set-${setIndex + 1}`} onPress={onRemove} accessibilityLabel={`Remove set ${setIndex + 1}`}>
+          <Feather name="trash-2" size={14} color={colors.mutedForeground} />
+        </Pressable>
+      </View>
     </View>
   );
 }
@@ -109,24 +126,31 @@ function SetRow({
 export default function WorkoutNewScreen() {
   const colors = useColors();
   const queryClient = useQueryClient();
-  const { routineId } = useLocalSearchParams<{ routineId?: string }>();
+  const { routineId, programName } = useLocalSearchParams<{ routineId?: string; programName?: string }>();
   const { seconds, display: timerDisplay } = useTimer();
+  const bellPlayer = useAudioPlayer(require("../assets/sounds/boxing-bell.wav"));
 
   const { data: profile } = useGetProfile();
   const { data: allExercises } = useListExercises({});
   const { data: routines } = useListRoutines();
   const createWorkout = useCreateWorkout();
+  const selectedRoutine = (routines as any[] | undefined)?.find((routine) => String(routine.id) === routineId);
 
   const defaultSets = (profile as any)?.defaultSets ?? 3;
   const defaultReps = (profile as any)?.defaultReps ?? 10;
+  const defaultRestSeconds = (profile as any)?.defaultRestSeconds ?? 90;
 
   const [blocks, setBlocks] = useState<ExerciseBlock[]>([]);
   const [search, setSearch] = useState("");
   const [showSearch, setShowSearch] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [restOpen, setRestOpen] = useState(false);
+  const [restRemaining, setRestRemaining] = useState(0);
+  const restDeadline = useRef<number | null>(null);
+  const routineLoaded = useRef(false);
 
   useEffect(() => {
-    if (routineId && routines && allExercises) {
+    if (routineId && routines && allExercises && !routineLoaded.current) {
       const routine = (routines as any[]).find(
         (r: any) => String(r.id) === routineId
       );
@@ -148,8 +172,40 @@ export default function WorkoutNewScreen() {
         };
       });
       setBlocks(preloaded);
+      routineLoaded.current = true;
     }
-  }, [routineId, routines, allExercises]);
+  }, [routineId, routines, allExercises, defaultSets, defaultReps]);
+
+  useEffect(() => {
+    void setAudioModeAsync({ playsInSilentMode: true }).catch(() => undefined);
+  }, []);
+
+  useEffect(() => {
+    if (!restOpen || restDeadline.current === null) return;
+    const interval = setInterval(() => {
+      const remaining = Math.max(0, Math.ceil((restDeadline.current! - Date.now()) / 1000));
+      setRestRemaining(remaining);
+      if (remaining === 0 && restDeadline.current !== null) {
+        restDeadline.current = null;
+        void bellPlayer.seekTo(0).then(() => bellPlayer.play()).catch(() => undefined);
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      }
+    }, 200);
+    return () => clearInterval(interval);
+  }, [restOpen, bellPlayer]);
+
+  const startRestTimer = () => {
+    setRestRemaining(defaultRestSeconds);
+    restDeadline.current = Date.now() + defaultRestSeconds * 1000;
+    setRestOpen(true);
+  };
+
+  const adjustRestTimer = (delta: number) => {
+    const next = Math.max(15, restRemaining + delta);
+    setRestRemaining(next);
+    restDeadline.current = Date.now() + next * 1000;
+    setRestOpen(true);
+  };
 
   const addSet = (blockIdx: number) => {
     setBlocks((prev) => {
@@ -191,6 +247,7 @@ export default function WorkoutNewScreen() {
 
   const toggleDone = (blockIdx: number, setIdx: number) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    const wasDone = blocks[blockIdx]?.sets[setIdx]?.done ?? false;
     setBlocks((prev) => {
       const updated = [...prev];
       updated[blockIdx] = {
@@ -199,6 +256,19 @@ export default function WorkoutNewScreen() {
           i === setIdx ? { ...s, done: !s.done } : s
         ),
       };
+      return updated;
+    });
+    if (!wasDone) startRestTimer();
+  };
+
+  const moveSet = (blockIdx: number, setIdx: number, direction: -1 | 1) => {
+    setBlocks((prev) => {
+      const updated = [...prev];
+      const sets = [...updated[blockIdx].sets];
+      const destination = setIdx + direction;
+      if (destination < 0 || destination >= sets.length) return prev;
+      [sets[setIdx], sets[destination]] = [sets[destination], sets[setIdx]];
+      updated[blockIdx] = { ...updated[blockIdx], sets };
       return updated;
     });
   };
@@ -236,11 +306,12 @@ export default function WorkoutNewScreen() {
     const doneSets = blocks.flatMap((block) =>
       block.sets
         .filter((s) => s.done)
-        .map((s) => ({
+        .map((s, index) => ({
           exerciseId: block.exerciseId,
-          exerciseName: block.exerciseName,
-          weight: parseFloat(s.weight) || 0,
+          setNumber: index + 1,
           reps: parseInt(s.reps) || 0,
+          ...(s.weight.trim() ? { weight: parseFloat(s.weight) } : {}),
+          completed: true,
         }))
     );
 
@@ -256,12 +327,16 @@ export default function WorkoutNewScreen() {
     try {
       await createWorkout.mutateAsync({
         data: {
-          name: "Workout",
-          durationSeconds: seconds,
+          date: new Date().toISOString().slice(0, 10),
+          routineId: routineId ? Number(routineId) : undefined,
+          durationMinutes: Math.max(1, Math.round(seconds / 60)),
+          notes: !routineId && programName ? `Program: ${programName}` : undefined,
           sets: doneSets,
-        } as any,
+        },
       });
       queryClient.invalidateQueries({ queryKey: ["/api/workouts"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/dashboard/summary"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/dashboard/recent-activity"] });
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       router.back();
     } catch {
@@ -282,6 +357,7 @@ export default function WorkoutNewScreen() {
 
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
+      <Stack.Screen options={{ title: selectedRoutine?.name ?? (programName ? `${programName} Workout` : "New Workout") }} />
       <View
         style={[
           styles.toolbar,
@@ -403,6 +479,10 @@ export default function WorkoutNewScreen() {
                 onUpdate={(f, v) => updateSet(blockIdx, setIdx, f, v)}
                 onRemove={() => removeSet(blockIdx, setIdx)}
                 onToggleDone={() => toggleDone(blockIdx, setIdx)}
+                onMoveUp={() => moveSet(blockIdx, setIdx, -1)}
+                onMoveDown={() => moveSet(blockIdx, setIdx, 1)}
+                canMoveUp={setIdx > 0}
+                canMoveDown={setIdx < block.sets.length - 1}
                 colors={colors}
               />
             ))}
@@ -503,6 +583,36 @@ export default function WorkoutNewScreen() {
           />
         </View>
       )}
+
+      {restOpen && (
+        <View style={styles.restOverlay}>
+          <View style={[styles.restCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <MaterialCommunityIcons name="bell-ring-outline" size={28} color={colors.primary} />
+            <Text style={[styles.restTitle, { color: colors.foreground }]}>
+              {restRemaining === 0 ? "REST COMPLETE" : "REST TIMER"}
+            </Text>
+            <Text style={[styles.restClock, { color: colors.foreground }]}>
+              {String(Math.floor(restRemaining / 60)).padStart(2, "0")}:{String(restRemaining % 60).padStart(2, "0")}
+            </Text>
+            <Text style={[styles.restHint, { color: colors.mutedForeground }]}>
+              {restRemaining === 0 ? "Ready for your next set." : "Started when you completed a set."}
+            </Text>
+            <View style={styles.restActions}>
+              <Pressable testID="reduce-rest-15" style={[styles.restAction, { borderColor: colors.border }]} onPress={() => adjustRestTimer(-15)}>
+                <Feather name="minus" size={16} color={colors.foreground} />
+                <Text style={[styles.restActionText, { color: colors.foreground }]}>15s</Text>
+              </Pressable>
+              <Pressable testID="skip-rest" style={[styles.restAction, { borderColor: colors.border }]} onPress={() => { restDeadline.current = null; setRestOpen(false); }}>
+                <Text style={[styles.restActionText, { color: colors.foreground }]}>Skip</Text>
+              </Pressable>
+              <Pressable testID="add-rest-15" style={[styles.restAction, { borderColor: colors.border }]} onPress={() => adjustRestTimer(15)}>
+                <Feather name="plus" size={16} color={colors.foreground} />
+                <Text style={[styles.restActionText, { color: colors.foreground }]}>15s</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      )}
     </View>
   );
 }
@@ -558,6 +668,7 @@ const styles = StyleSheet.create({
     gap: 8,
     paddingVertical: 4,
   },
+  setActions: { flexDirection: "row", alignItems: "center", gap: 8 },
   setNum: {
     width: 24,
     fontSize: 13,
@@ -627,4 +738,28 @@ const styles = StyleSheet.create({
     marginTop: 2,
     textTransform: "capitalize",
   },
+  restOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    zIndex: 20,
+    backgroundColor: "rgba(0,0,0,0.55)",
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 20,
+  },
+  restCard: {
+    width: "100%",
+    maxWidth: 360,
+    borderWidth: 1,
+    borderRadius: 20,
+    padding: 24,
+    alignItems: "center",
+    gap: 12,
+    elevation: 12,
+  },
+  restTitle: { fontSize: 15, fontFamily: "Inter_700Bold", letterSpacing: 1.2 },
+  restClock: { fontSize: 52, fontFamily: "Inter_700Bold", fontVariant: ["tabular-nums"] },
+  restHint: { fontSize: 13, fontFamily: "Inter_400Regular", textAlign: "center" },
+  restActions: { width: "100%", flexDirection: "row", justifyContent: "space-between", gap: 8, marginTop: 8 },
+  restAction: { minHeight: 42, flex: 1, borderWidth: 1, borderRadius: 10, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 4 },
+  restActionText: { fontSize: 14, fontFamily: "Inter_600SemiBold" },
 });

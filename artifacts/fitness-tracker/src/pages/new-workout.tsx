@@ -4,8 +4,9 @@ import { useLocation, useSearch } from "wouter";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Dumbbell, Plus, Save, Trash2, X, Check, ChevronLeft, Clock, Search, Timer } from "lucide-react";
+import { Dumbbell, Plus, Save, Trash2, X, Check, ChevronLeft, Clock, Search, Timer, ArrowDown, ArrowUp, Bell, Minus } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 type SetRow = {
   weight: number | "";
@@ -23,11 +24,15 @@ function SetTable({
   group,
   groupIndex,
   onUpdate,
+  onToggleSet,
+  onMoveSet,
   onRemoveGroup,
 }: {
   group: ExerciseGroup;
   groupIndex: number;
   onUpdate: (gi: number, sets: SetRow[]) => void;
+  onToggleSet: (gi: number, si: number) => void;
+  onMoveSet: (gi: number, si: number, direction: -1 | 1) => void;
   onRemoveGroup: (gi: number) => void;
 }) {
   const updateSet = (si: number, field: keyof SetRow, value: SetRow[typeof field]) => {
@@ -83,7 +88,7 @@ function SetTable({
 
       <CardContent className="p-0">
         {/* Column header */}
-        <div className="grid grid-cols-[32px_1fr_1fr_48px_32px] gap-2 px-4 py-2 text-[10px] font-black uppercase tracking-widest text-muted-foreground border-b border-border/30">
+        <div className="grid grid-cols-[32px_1fr_1fr_48px_68px] gap-2 px-4 py-2 text-[10px] font-black uppercase tracking-widest text-muted-foreground border-b border-border/30">
           <span className="text-center">#</span>
           <span className="text-center">kg</span>
           <span className="text-center">reps</span>
@@ -95,7 +100,7 @@ function SetTable({
           {group.sets.map((set, si) => (
             <div
               key={si}
-              className={`grid grid-cols-[32px_1fr_1fr_48px_32px] gap-2 items-center px-4 py-2.5 transition-colors ${set.completed ? "bg-primary/5" : ""}`}
+              className={`grid grid-cols-[32px_1fr_1fr_48px_68px] gap-2 items-center px-4 py-2.5 transition-colors ${set.completed ? "bg-primary/5" : ""}`}
             >
               <span className={`text-center text-xs font-black ${set.completed ? "text-primary" : "text-muted-foreground"}`}>
                 {si + 1}
@@ -123,18 +128,27 @@ function SetTable({
                 variant={set.completed ? "default" : "outline"}
                 size="sm"
                 className={`h-8 w-full p-0 font-bold ${set.completed ? "bg-primary text-primary-foreground" : ""}`}
-                onClick={() => updateSet(si, "completed", !set.completed)}
+                onClick={() => onToggleSet(groupIndex, si)}
               >
                 {set.completed ? <Check className="h-3.5 w-3.5" /> : <span className="text-[10px] font-black">GO</span>}
               </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-8 w-8 text-destructive/40 hover:text-destructive hover:bg-destructive/10"
-                onClick={() => removeSet(si)}
-              >
-                <Trash2 className="h-3 w-3" />
-              </Button>
+              <div className="flex items-center justify-end gap-0.5">
+                <Button variant="ghost" size="icon" aria-label={`Move set ${si + 1} up`} disabled={si === 0} className="h-7 w-7" onClick={() => onMoveSet(groupIndex, si, -1)}>
+                  <ArrowUp className="h-3 w-3" />
+                </Button>
+                <Button variant="ghost" size="icon" aria-label={`Move set ${si + 1} down`} disabled={si === group.sets.length - 1} className="h-7 w-7" onClick={() => onMoveSet(groupIndex, si, 1)}>
+                  <ArrowDown className="h-3 w-3" />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label={`Remove set ${si + 1}`}
+                  className="h-7 w-7 text-destructive/40 hover:text-destructive hover:bg-destructive/10"
+                  onClick={() => removeSet(si)}
+                >
+                  <Trash2 className="h-3 w-3" />
+                </Button>
+              </div>
             </div>
           ))}
         </div>
@@ -224,6 +238,7 @@ export default function NewWorkout() {
   const search = useSearch();
   const params = new URLSearchParams(search);
   const routineId = params.get("routineId") ? parseInt(params.get("routineId")!) : null;
+  const programName = params.get("programName");
 
   const queryClient = useQueryClient();
   const createWorkout = useCreateWorkout();
@@ -231,12 +246,13 @@ export default function NewWorkout() {
   const { data: exercises } = useListExercises();
   const { data: profile } = useGetProfile();
   const { data: routine } = useGetRoutine(
-    { id: routineId! },
+    routineId ?? 0,
     { query: { enabled: !!routineId } } as any
   );
 
   const defaultSets = profile?.defaultSets ?? 3;
   const defaultReps = profile?.defaultReps ?? 10;
+  const defaultRestSeconds = profile?.defaultRestSeconds ?? 90;
 
   const [date, setDate] = useState(new Date().toISOString().split("T")[0]);
   const [duration, setDuration] = useState("");
@@ -244,6 +260,10 @@ export default function NewWorkout() {
   const [initialized, setInitialized] = useState(false);
   const [startTime] = useState(Date.now());
   const [elapsedSec, setElapsedSec] = useState(0);
+  const [restOpen, setRestOpen] = useState(false);
+  const [restRemaining, setRestRemaining] = useState(0);
+  const restDeadline = useRef<number | null>(null);
+  const bellAudio = useRef<HTMLAudioElement | null>(null);
 
   // Timer tick
   useEffect(() => {
@@ -252,6 +272,63 @@ export default function NewWorkout() {
     }, 1000);
     return () => clearInterval(interval);
   }, [startTime]);
+
+  useEffect(() => {
+    const audio = new Audio("/boxing-bell.wav");
+    audio.preload = "auto";
+    bellAudio.current = audio;
+    return () => {
+      bellAudio.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!restOpen || restDeadline.current === null) return;
+    const interval = setInterval(() => {
+      const remaining = Math.max(0, Math.ceil((restDeadline.current! - Date.now()) / 1000));
+      setRestRemaining(remaining);
+      if (remaining === 0 && restDeadline.current !== null) {
+        restDeadline.current = null;
+        const bell = bellAudio.current;
+        if (bell) {
+          bell.currentTime = 0;
+          void bell.play().catch(() => playRestBell());
+        } else {
+          playRestBell();
+        }
+      }
+    }, 200);
+    return () => clearInterval(interval);
+  }, [restOpen]);
+
+  const startRestTimer = () => {
+    setRestRemaining(defaultRestSeconds);
+    restDeadline.current = Date.now() + defaultRestSeconds * 1000;
+    setRestOpen(true);
+  };
+
+  const adjustRestTimer = (delta: number) => {
+    const next = Math.max(15, restRemaining + delta);
+    setRestRemaining(next);
+    restDeadline.current = Date.now() + next * 1000;
+    setRestOpen(true);
+  };
+
+  const toggleSetDone = (gi: number, si: number) => {
+    const isCompleted = groups[gi]?.sets[si]?.completed ?? false;
+    updateGroupSets(gi, groups[gi].sets.map((set, i) =>
+      i === si ? { ...set, completed: !set.completed } : set
+    ));
+    if (!isCompleted) startRestTimer();
+  };
+
+  const moveSet = (gi: number, si: number, direction: -1 | 1) => {
+    const sets = [...groups[gi].sets];
+    const target = si + direction;
+    if (target < 0 || target >= sets.length) return;
+    [sets[si], sets[target]] = [sets[target], sets[si]];
+    updateGroupSets(gi, sets);
+  };
 
   const formatElapsed = (secs: number) => {
     const m = Math.floor(secs / 60).toString().padStart(2, "0");
@@ -322,7 +399,7 @@ export default function NewWorkout() {
           exerciseName: g.exerciseName,
           setNumber: i + 1,
           reps: Number(s.reps) || 0,
-          weight: s.weight === "" ? null : Number(s.weight),
+          ...(s.weight === "" ? {} : { weight: Number(s.weight) }),
           completed: true,
         });
       });
@@ -332,6 +409,7 @@ export default function NewWorkout() {
       {
         data: {
           routineId: routineId ?? undefined,
+          notes: !routineId && programName ? `Program: ${programName}` : undefined,
           date,
           durationMinutes: parseInt(duration) || Math.round(elapsedSec / 60) || undefined,
           sets: flatSets,
@@ -348,7 +426,7 @@ export default function NewWorkout() {
     );
   };
 
-  const workoutName = routine ? routine.name : "Custom Workout";
+  const workoutName = routine ? routine.name : programName || "Custom Workout";
 
   return (
     <div className="space-y-6 animate-in fade-in duration-500 max-w-2xl mx-auto">
@@ -430,6 +508,8 @@ export default function NewWorkout() {
               group={group}
               groupIndex={gi}
               onUpdate={updateGroupSets}
+              onToggleSet={toggleSetDone}
+              onMoveSet={moveSet}
               onRemoveGroup={removeGroup}
             />
           ))}
@@ -455,6 +535,59 @@ export default function NewWorkout() {
           </Button>
         </div>
       )}
+
+      <Dialog open={restOpen} onOpenChange={(open) => {
+        setRestOpen(open);
+        if (!open) restDeadline.current = null;
+      }}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader className="items-center text-center">
+            <div className="mb-2 rounded-full bg-primary/10 p-3 text-primary"><Bell className="h-6 w-6" /></div>
+            <DialogTitle className="font-black uppercase tracking-tight">{restRemaining === 0 ? "Rest Complete" : "Rest Timer"}</DialogTitle>
+            <DialogDescription>
+              {restRemaining === 0 ? "Ready for your next set." : "Your timer started when you completed a set."}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="py-3 text-center text-5xl font-black tabular-nums">
+            {formatElapsed(restRemaining)}
+          </div>
+          <div className="grid grid-cols-3 gap-2">
+            <Button variant="outline" onClick={() => adjustRestTimer(-15)} aria-label="Reduce rest by 15 seconds">
+              <Minus className="mr-1 h-4 w-4" /> 15s
+            </Button>
+            <Button variant="outline" onClick={() => {
+              restDeadline.current = null;
+              setRestOpen(false);
+            }}>Skip</Button>
+            <Button variant="outline" onClick={() => adjustRestTimer(15)} aria-label="Add 15 seconds to rest">
+              <Plus className="mr-1 h-4 w-4" /> 15s
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
+}
+
+function playRestBell() {
+  if (typeof window === "undefined") return;
+  const AudioContextConstructor = window.AudioContext
+    || (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  if (!AudioContextConstructor) return;
+  const context = new AudioContextConstructor();
+  const now = context.currentTime;
+  [392, 523, 659].forEach((frequency, index) => {
+    const oscillator = context.createOscillator();
+    const gain = context.createGain();
+    oscillator.type = index === 0 ? "triangle" : "sine";
+    oscillator.frequency.value = frequency;
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(index === 0 ? 0.22 : 0.12, now + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.8);
+    oscillator.connect(gain);
+    gain.connect(context.destination);
+    oscillator.start(now);
+    oscillator.stop(now + 1.85);
+  });
+  window.setTimeout(() => void context.close(), 2200);
 }

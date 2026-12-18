@@ -20,7 +20,10 @@ export default function Profile() {
     dailyCalorieGoal: "",
     proteinGoal: "",
     carbsGoal: "",
-    fatGoal: ""
+    fatGoal: "",
+    defaultSets: "3",
+    defaultReps: "10",
+    defaultRestSeconds: "90",
   });
 
   useEffect(() => {
@@ -32,7 +35,10 @@ export default function Profile() {
         dailyCalorieGoal: profile.dailyCalorieGoal?.toString() || "",
         proteinGoal: profile.proteinGoal?.toString() || "",
         carbsGoal: profile.carbsGoal?.toString() || "",
-        fatGoal: profile.fatGoal?.toString() || ""
+        fatGoal: profile.fatGoal?.toString() || "",
+        defaultSets: profile.defaultSets?.toString() || "3",
+        defaultReps: profile.defaultReps?.toString() || "10",
+        defaultRestSeconds: profile.defaultRestSeconds?.toString() || "90",
       });
     }
   }, [profile]);
@@ -47,6 +53,9 @@ export default function Profile() {
         proteinGoal: parseInt(formData.proteinGoal) || undefined,
         carbsGoal: parseInt(formData.carbsGoal) || undefined,
         fatGoal: parseInt(formData.fatGoal) || undefined,
+        defaultSets: Math.max(1, Math.min(20, parseInt(formData.defaultSets) || 3)),
+        defaultReps: Math.max(1, Math.min(100, parseInt(formData.defaultReps) || 10)),
+        defaultRestSeconds: Math.max(15, Math.min(900, parseInt(formData.defaultRestSeconds) || 90)),
       }
     }, {
       onSuccess: () => {
@@ -91,6 +100,33 @@ export default function Profile() {
               <div className="space-y-2">
                 <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Age</label>
                 <Input type="number" value={formData.age} onChange={e => setFormData({...formData, age: e.target.value})} className="bg-secondary/50 border-0" />
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="border-border/50 shadow-sm">
+          <CardHeader className="border-b border-border/50 bg-secondary/20">
+            <CardTitle className="flex items-center gap-2 uppercase tracking-tight font-black">
+              <Target className="h-5 w-5 text-primary" /> Workout Defaults
+            </CardTitle>
+            <CardDescription>
+              New exercises start with these values. Adjust the rest timer in 15-second steps during a workout.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="p-6">
+            <div className="grid sm:grid-cols-3 gap-4">
+              <div className="space-y-2">
+                <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Default Sets</label>
+                <Input type="number" min="1" max="20" value={formData.defaultSets} onChange={e => setFormData({...formData, defaultSets: e.target.value})} className="bg-secondary/50 border-0" />
+              </div>
+              <div className="space-y-2">
+                <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Default Reps</label>
+                <Input type="number" min="1" max="100" value={formData.defaultReps} onChange={e => setFormData({...formData, defaultReps: e.target.value})} className="bg-secondary/50 border-0" />
+              </div>
+              <div className="space-y-2">
+                <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Rest Timer (seconds)</label>
+                <Input type="number" min="15" max="900" step="15" value={formData.defaultRestSeconds} onChange={e => setFormData({...formData, defaultRestSeconds: e.target.value})} className="bg-secondary/50 border-0" />
               </div>
             </div>
           </CardContent>

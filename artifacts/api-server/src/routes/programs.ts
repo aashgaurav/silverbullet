@@ -106,7 +106,12 @@ router.patch("/programs/:id", async (req, res): Promise<void> => {
   if (parsed.data.daysPerWeek !== undefined) updateData.daysPerWeek = parsed.data.daysPerWeek;
   if (parsed.data.isActive !== undefined) updateData.isActive = parsed.data.isActive;
 
-  const [program] = await db.update(programsTable).set(updateData).where(eq(programsTable.id, params.data.id)).returning();
+  const [program] = await db.transaction(async (tx) => {
+    if (parsed.data.isActive === true) {
+      await tx.update(programsTable).set({ isActive: false });
+    }
+    return tx.update(programsTable).set(updateData).where(eq(programsTable.id, params.data.id)).returning();
+  });
   if (!program) {
     res.status(404).json({ error: "Program not found" });
     return;

@@ -1,6 +1,8 @@
-import { useListPrograms } from "@workspace/api-client-react";
+import { useListPrograms, useListRoutines, useUpdateProgram } from "@workspace/api-client-react";
 import { Feather, MaterialCommunityIcons } from "@expo/vector-icons";
+import { router } from "expo-router";
 import React, { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   ActivityIndicator,
   FlatList,
@@ -17,11 +19,15 @@ function ProgramCard({
   program,
   isExpanded,
   onToggle,
+  onStart,
+  isStarting,
   colors,
 }: {
   program: any;
   isExpanded: boolean;
   onToggle: () => void;
+  onStart: () => void;
+  isStarting: boolean;
   colors: ReturnType<typeof useColors>;
 }) {
   return (
@@ -109,6 +115,16 @@ function ProgramCard({
           ))}
         </View>
       )}
+      <Pressable
+        testID={`start-program-${program.id}`}
+        accessibilityLabel={`Start ${program.name}`}
+        onPress={onStart}
+        disabled={isStarting}
+        style={[styles.startButton, { backgroundColor: colors.primary, opacity: isStarting ? 0.65 : 1 }]}
+      >
+        <Feather name="play" size={15} color="#fff" />
+        <Text style={styles.startText}>{isStarting ? "Starting…" : "Start workout"}</Text>
+      </Pressable>
     </View>
   );
 }
@@ -116,10 +132,28 @@ function ProgramCard({
 export default function ProgramsScreen() {
   const colors = useColors();
   const { data: programs, isLoading } = useListPrograms();
+  const { data: routines, isLoading: routinesLoading, isError: routinesError } = useListRoutines({});
+  const updateProgram = useUpdateProgram();
+  const queryClient = useQueryClient();
   const [expanded, setExpanded] = useState<number | null>(null);
 
   const bottomPad = Platform.OS === "web" ? 34 : 16;
   const list = (programs as any[]) ?? [];
+
+  const startProgram = (programId: number) => {
+    updateProgram.mutate({ id: programId, data: { isActive: true } }, {
+      onSuccess: () => {
+        queryClient.invalidateQueries({ queryKey: ["/api/programs"] });
+        const firstRoutine = routines?.find((routine) => routine.programId === programId);
+        if (firstRoutine) {
+          router.push({ pathname: "/workout-new", params: { routineId: String(firstRoutine.id) } });
+        } else {
+          const program = list.find((item) => item.id === programId);
+          router.push({ pathname: "/workout-new", params: { programName: program?.name ?? "Training Program" } });
+        }
+      },
+    });
+  };
 
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
@@ -143,6 +177,12 @@ export default function ProgramsScreen() {
           </Text>
         </View>
       ) : (
+        <>
+        {routinesError && (
+          <Text style={[styles.loadError, { color: colors.destructive }]}>
+            Programs could not be started because their routines could not be loaded. Check your connection and try again.
+          </Text>
+        )}
         <FlatList
           data={list}
           keyExtractor={(item) => String(item.id)}
@@ -150,6 +190,8 @@ export default function ProgramsScreen() {
             <ProgramCard
               program={item}
               isExpanded={expanded === item.id}
+              isStarting={updateProgram.isPending || routinesLoading || routinesError}
+              onStart={() => startProgram(item.id)}
               onToggle={() =>
                 setExpanded(expanded === item.id ? null : item.id)
               }
@@ -163,6 +205,7 @@ export default function ProgramsScreen() {
           }}
           showsVerticalScrollIndicator={false}
         />
+        </>
       )}
     </View>
   );
@@ -194,6 +237,9 @@ const styles = StyleSheet.create({
   cardDesc: { fontSize: 13, fontFamily: "Inter_400Regular", marginTop: 4 },
   cardMeta: { fontSize: 12, fontFamily: "Inter_400Regular", marginTop: 4 },
   routineList: { borderTopWidth: 1, paddingHorizontal: 16, paddingBottom: 8 },
+  startButton: { minHeight: 44, margin: 12, marginTop: 8, borderRadius: 10, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 },
+  startText: { color: "#fff", fontSize: 14, fontFamily: "Inter_600SemiBold" },
+  loadError: { paddingHorizontal: 16, paddingTop: 12, fontSize: 13, fontFamily: "Inter_500Medium" },
   routineRow: {
     flexDirection: "row",
     alignItems: "center",

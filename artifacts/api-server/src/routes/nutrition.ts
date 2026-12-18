@@ -81,7 +81,7 @@ router.get("/nutrition/logs", async (req, res): Promise<void> => {
     .$dynamic();
 
   if (query.data.date) {
-    q = q.where(eq(nutritionLogsTable.date, query.data.date));
+    q = q.where(eq(nutritionLogsTable.date, query.data.date.toISOString().slice(0, 10)));
   }
 
   const limit = query.data.limit ?? 100;

@@ -418,6 +418,11 @@ export interface Profile {
   theme: ProfileTheme;
   defaultSets: number;
   defaultReps: number;
+  /**
+     * @minimum 15
+     * @maximum 900
+     */
+  defaultRestSeconds: number;
 }
 
 export type ProfileUpdateUnitSystem = typeof ProfileUpdateUnitSystem[keyof typeof ProfileUpdateUnitSystem];
@@ -451,6 +456,11 @@ export interface ProfileUpdate {
   theme?: ProfileUpdateTheme;
   defaultSets?: number;
   defaultReps?: number;
+  /**
+     * @minimum 15
+     * @maximum 900
+     */
+  defaultRestSeconds?: number;
 }
 
 export type ListExercisesParams = {

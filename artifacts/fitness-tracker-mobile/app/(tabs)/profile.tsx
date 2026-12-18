@@ -1,7 +1,7 @@
-import { useGetProfile } from "@workspace/api-client-react";
+import { useGetProfile, useUpdateProfile } from "@workspace/api-client-react";
 import { Feather, MaterialCommunityIcons } from "@expo/vector-icons";
 import { router } from "expo-router";
-import React from "react";
+import React, { useState } from "react";
 import {
   ActivityIndicator,
   Platform,
@@ -9,9 +9,11 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useQueryClient } from "@tanstack/react-query";
 
 import { useColors } from "@/hooks/useColors";
 
@@ -51,6 +53,74 @@ function NavRow({
       </View>
       <Feather name="chevron-right" size={18} color={colors.mutedForeground} />
     </Pressable>
+  );
+}
+
+function WorkoutDefaults({
+  profile,
+  colors,
+}: {
+  profile: { defaultSets?: number | null; defaultReps?: number | null; defaultRestSeconds?: number | null };
+  colors: ReturnType<typeof useColors>;
+}) {
+  const queryClient = useQueryClient();
+  const updateProfile = useUpdateProfile();
+  const [sets, setSets] = useState(String(profile.defaultSets ?? 3));
+  const [reps, setReps] = useState(String(profile.defaultReps ?? 10));
+  const [restSeconds, setRestSeconds] = useState(String(profile.defaultRestSeconds ?? 90));
+  const [saved, setSaved] = useState(false);
+
+  const save = () => {
+    updateProfile.mutate({
+      data: {
+        defaultSets: Math.max(1, Math.min(20, parseInt(sets, 10) || 3)),
+        defaultReps: Math.max(1, Math.min(100, parseInt(reps, 10) || 10)),
+        defaultRestSeconds: Math.max(15, Math.min(900, parseInt(restSeconds, 10) || 90)),
+      },
+    }, {
+      onSuccess: () => {
+        queryClient.invalidateQueries({ queryKey: ["/api/profile"] });
+        setSaved(true);
+        setTimeout(() => setSaved(false), 1200);
+      },
+    });
+  };
+
+  return (
+    <View style={[styles.defaultsCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+      <Text style={[styles.sectionTitle, { color: colors.foreground }]}>Workout Defaults</Text>
+      <Text style={[styles.defaultsHint, { color: colors.mutedForeground }]}>
+        New exercises use these values. Rest changes by 15 seconds during workouts.
+      </Text>
+      <View style={styles.defaultsGrid}>
+        {[
+          { label: "Sets", value: sets, setValue: setSets },
+          { label: "Reps", value: reps, setValue: setReps },
+          { label: "Rest · sec", value: restSeconds, setValue: setRestSeconds },
+        ].map((field) => (
+          <View key={field.label} style={styles.defaultField}>
+            <Text style={[styles.defaultLabel, { color: colors.mutedForeground }]}>{field.label}</Text>
+            <TextInput
+              testID={`default-${field.label.toLowerCase().replaceAll(" · ", "-")}`}
+              accessibilityLabel={`Default ${field.label}`}
+              style={[styles.defaultInput, { backgroundColor: colors.muted, color: colors.foreground }]}
+              value={field.value}
+              onChangeText={field.setValue}
+              keyboardType="number-pad"
+              selectTextOnFocus
+            />
+          </View>
+        ))}
+      </View>
+      <Pressable
+        testID="save-workout-defaults"
+        style={[styles.saveDefaults, { backgroundColor: colors.primary, opacity: updateProfile.isPending ? 0.65 : 1 }]}
+        onPress={save}
+        disabled={updateProfile.isPending}
+      >
+        <Text style={styles.saveDefaultsText}>{saved ? "Saved" : updateProfile.isPending ? "Saving…" : "Save defaults"}</Text>
+      </Pressable>
+    </View>
   );
 }
 
@@ -174,6 +244,8 @@ export default function ProfileScreen() {
             </View>
           </View>
 
+          <WorkoutDefaults profile={p} colors={colors} />
+
           <View
             style={[
               styles.navCard,
@@ -249,6 +321,14 @@ const styles = StyleSheet.create({
     padding: 16,
     marginBottom: 14,
   },
+  defaultsCard: { borderRadius: 12, borderWidth: 1, padding: 16, marginBottom: 14 },
+  defaultsHint: { fontSize: 12, lineHeight: 18, fontFamily: "Inter_400Regular", marginTop: -4, marginBottom: 14 },
+  defaultsGrid: { flexDirection: "row", gap: 8 },
+  defaultField: { flex: 1, gap: 6 },
+  defaultLabel: { fontSize: 10, fontFamily: "Inter_600SemiBold", textAlign: "center" },
+  defaultInput: { minHeight: 42, borderRadius: 9, paddingHorizontal: 8, textAlign: "center", fontSize: 16, fontFamily: "Inter_600SemiBold" },
+  saveDefaults: { minHeight: 42, borderRadius: 10, alignItems: "center", justifyContent: "center", marginTop: 14 },
+  saveDefaultsText: { color: "#fff", fontSize: 14, fontFamily: "Inter_600SemiBold" },
   sectionTitle: {
     fontSize: 14,
     fontFamily: "Inter_600SemiBold",

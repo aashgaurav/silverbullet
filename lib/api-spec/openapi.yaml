@@ -1305,7 +1305,11 @@ components:
           type: integer
         defaultReps:
           type: integer
-      required: [id, name, dailyCalorieGoal, proteinGoal, carbsGoal, fatGoal, unitSystem, theme, defaultSets, defaultReps]
+        defaultRestSeconds:
+          type: integer
+          minimum: 15
+          maximum: 900
+      required: [id, name, dailyCalorieGoal, proteinGoal, carbsGoal, fatGoal, unitSystem, theme, defaultSets, defaultReps, defaultRestSeconds]
 
     ProfileUpdate:
       type: object
@@ -1338,3 +1342,7 @@ components:
           type: integer
         defaultReps:
           type: integer
+        defaultRestSeconds:
+          type: integer
+          minimum: 15
+          maximum: 900

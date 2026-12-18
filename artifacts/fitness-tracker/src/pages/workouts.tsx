@@ -274,7 +274,7 @@ export default function Workouts() {
                 <div className="p-5 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 bg-card">
                   <div>
                     <h3 className="text-base font-black uppercase tracking-tight">
-                      {workout.routineName || "Custom Workout"}
+                      {workout.routineName || (workout.notes?.startsWith("Program: ") ? workout.notes.slice(9) : "Custom Workout")}
                     </h3>
                     <div className="flex items-center flex-wrap gap-3 mt-1.5 text-xs text-muted-foreground font-medium">
                       <span className="flex items-center gap-1">

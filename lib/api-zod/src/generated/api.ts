@@ -687,6 +687,11 @@ export const GetBodyProgressResponse = zod.object({
 /**
  * @summary Get user profile and goals
  */
+export const getProfileResponseDefaultRestSecondsMin = 15;
+export const getProfileResponseDefaultRestSecondsMax = 900;
+
+
+
 export const GetProfileResponse = zod.object({
   "id": zod.number(),
   "name": zod.string(),
@@ -701,8 +706,14 @@ export const GetProfileResponse = zod.object({
   "unitSystem": zod.enum(['metric', 'imperial']),
   "theme": zod.enum(['light', 'dark', 'system']),
   "defaultSets": zod.number(),
-  "defaultReps": zod.number()
+  "defaultReps": zod.number(),
+  "defaultRestSeconds": zod.number().min(getProfileResponseDefaultRestSecondsMin).max(getProfileResponseDefaultRestSecondsMax)
 })
+
+
+export const updateProfileBodyDefaultRestSecondsMin = 15;
+export const updateProfileBodyDefaultRestSecondsMax = 900;
+
 
 
 export const UpdateProfileBody = zod.object({
@@ -718,8 +729,14 @@ export const UpdateProfileBody = zod.object({
   "unitSystem": zod.enum(['metric', 'imperial']).optional(),
   "theme": zod.enum(['light', 'dark', 'system']).optional(),
   "defaultSets": zod.number().optional(),
-  "defaultReps": zod.number().optional()
+  "defaultReps": zod.number().optional(),
+  "defaultRestSeconds": zod.number().min(updateProfileBodyDefaultRestSecondsMin).max(updateProfileBodyDefaultRestSecondsMax).optional()
 })
+
+export const updateProfileResponseDefaultRestSecondsMin = 15;
+export const updateProfileResponseDefaultRestSecondsMax = 900;
+
+
 
 export const UpdateProfileResponse = zod.object({
   "id": zod.number(),
@@ -735,7 +752,8 @@ export const UpdateProfileResponse = zod.object({
   "unitSystem": zod.enum(['metric', 'imperial']),
   "theme": zod.enum(['light', 'dark', 'system']),
   "defaultSets": zod.number(),
-  "defaultReps": zod.number()
+  "defaultReps": zod.number(),
+  "defaultRestSeconds": zod.number().min(updateProfileResponseDefaultRestSecondsMin).max(updateProfileResponseDefaultRestSecondsMax)
 })
 
 

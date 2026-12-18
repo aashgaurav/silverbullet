@@ -1,21 +1,62 @@
 import { useState } from "react";
-import { useListPrograms, useCreateProgram, useDeleteProgram } from "@workspace/api-client-react";
+import {
+  useListPrograms,
+  useCreateProgram,
+  useDeleteProgram,
+  useUpdateProgram,
+  useListRoutines,
+  useCreateRoutine,
+  useUpdateRoutine,
+  useDeleteRoutine,
+  useListExercises,
+  useGetProfile,
+} from "@workspace/api-client-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Plus, Trash2, CalendarDays, Dumbbell, Play } from "lucide-react";
+import { Plus, Trash2, CalendarDays, Dumbbell, Play, Pencil, Search, X } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogDescription } from "@/components/ui/dialog";
+import { useLocation } from "wouter";
+
+type RoutineExerciseDraft = {
+  exerciseId: number;
+  exerciseName: string;
+  sets: number;
+  reps: string;
+  weight: number | null;
+};
+
+type RoutineDraft = {
+  id: number | null;
+  programId: number;
+  name: string;
+  dayOfWeek: string;
+  exercises: RoutineExerciseDraft[];
+};
 
 export default function Programs() {
   const { data: programs, isLoading } = useListPrograms();
   const createProgram = useCreateProgram();
   const deleteProgram = useDeleteProgram();
+  const updateProgram = useUpdateProgram();
+  const createRoutine = useCreateRoutine();
+  const updateRoutine = useUpdateRoutine();
+  const deleteRoutine = useDeleteRoutine();
+  const { data: routines, isLoading: routinesLoading, isError: routinesError } = useListRoutines({});
+  const { data: exercises } = useListExercises({});
+  const { data: profile } = useGetProfile();
   const queryClient = useQueryClient();
+  const [, setLocation] = useLocation();
 
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [newProgram, setNewProgram] = useState({ name: "", description: "", daysPerWeek: "3" });
+  const [editingProgram, setEditingProgram] = useState<{ id: number; name: string; description: string; daysPerWeek: string } | null>(null);
+  const [routineForm, setRoutineForm] = useState<RoutineDraft | null>(null);
+  const [exerciseSearch, setExerciseSearch] = useState("");
+  const [routineError, setRoutineError] = useState("");
+  const [startError, setStartError] = useState("");
 
   const handleCreate = () => {
     if (!newProgram.name) return;
@@ -41,6 +82,122 @@ export default function Programs() {
         onSuccess: () => queryClient.invalidateQueries({ queryKey: ["/api/programs"] })
       });
     }
+  };
+
+  const handleUpdate = () => {
+    if (!editingProgram?.name.trim()) return;
+    updateProgram.mutate({
+      id: editingProgram.id,
+      data: {
+        name: editingProgram.name.trim(),
+        description: editingProgram.description,
+        daysPerWeek: Math.max(1, Math.min(7, parseInt(editingProgram.daysPerWeek) || 3)),
+      },
+    }, {
+      onSuccess: () => {
+        queryClient.invalidateQueries({ queryKey: ["/api/programs"] });
+        setEditingProgram(null);
+      },
+    });
+  };
+
+  const handleStart = (programId: number) => {
+    setStartError("");
+    updateProgram.mutate({ id: programId, data: { isActive: true } }, {
+      onSuccess: () => {
+        queryClient.invalidateQueries({ queryKey: ["/api/programs"] });
+        const firstRoutine = routines?.find(routine => routine.programId === programId);
+        setLocation(firstRoutine
+          ? `/workouts/new?routineId=${firstRoutine.id}`
+          : `/workouts/new?programName=${encodeURIComponent(programs?.find(program => program.id === programId)?.name ?? "Training Program")}`);
+      },
+      onError: () => setStartError("Could not start this program. Please try again."),
+    });
+  };
+
+  const openRoutineEditor = (programId: number, routine?: NonNullable<typeof routines>[number]) => {
+    setRoutineError("");
+    setExerciseSearch("");
+    setRoutineForm({
+      id: routine?.id ?? null,
+      programId,
+      name: routine?.name ?? "",
+      dayOfWeek: routine?.dayOfWeek ?? "",
+      exercises: (routine?.exercises ?? []).map((exercise) => ({
+        exerciseId: exercise.exerciseId,
+        exerciseName: exercise.exerciseName,
+        sets: exercise.sets ?? profile?.defaultSets ?? 3,
+        reps: exercise.reps ?? String(profile?.defaultReps ?? 10),
+        weight: exercise.weight ?? null,
+      })),
+    });
+  };
+
+  const addRoutineExercise = (exercise: NonNullable<typeof exercises>[number]) => {
+    setRoutineForm((current) => {
+      if (!current || current.exercises.some((item) => item.exerciseId === exercise.id)) return current;
+      return {
+        ...current,
+        exercises: [...current.exercises, {
+          exerciseId: exercise.id,
+          exerciseName: exercise.name,
+          sets: profile?.defaultSets ?? 3,
+          reps: String(profile?.defaultReps ?? 10),
+          weight: null,
+        }],
+      };
+    });
+    setExerciseSearch("");
+  };
+
+  const updateRoutineExercise = (index: number, patch: Partial<RoutineExerciseDraft>) => {
+    setRoutineForm((current) => current ? ({
+      ...current,
+      exercises: current.exercises.map((exercise, i) => i === index ? { ...exercise, ...patch } : exercise),
+    }) : current);
+  };
+
+  const handleSaveRoutine = () => {
+    if (!routineForm?.name.trim()) return;
+    const data = {
+      name: routineForm.name.trim(),
+      ...(routineForm.dayOfWeek.trim() ? { dayOfWeek: routineForm.dayOfWeek.trim() } : {}),
+      exercises: routineForm.exercises.map((exercise, order) => ({
+        exerciseId: exercise.exerciseId,
+        sets: Math.max(1, Math.min(20, exercise.sets || 3)),
+        reps: exercise.reps || String(profile?.defaultReps ?? 10),
+        ...(exercise.weight === null ? {} : { weight: exercise.weight }),
+        order,
+      })),
+    };
+
+    const onSuccess = () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/routines"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/programs"] });
+      setRoutineForm(null);
+    };
+
+    if (routineForm.id !== null) {
+      updateRoutine.mutate({ id: routineForm.id, data }, {
+        onSuccess,
+        onError: () => setRoutineError("Could not save this routine. Please try again."),
+      });
+    } else {
+      createRoutine.mutate({ data: { ...data, programId: routineForm.programId } }, {
+        onSuccess,
+        onError: () => setRoutineError("Could not save this routine. Please try again."),
+      });
+    }
+  };
+
+  const handleDeleteRoutine = (routineId: number) => {
+    if (!confirm("Delete this routine?")) return;
+    deleteRoutine.mutate({ id: routineId }, {
+      onSuccess: () => {
+        queryClient.invalidateQueries({ queryKey: ["/api/routines"] });
+        queryClient.invalidateQueries({ queryKey: ["/api/programs"] });
+      },
+    });
   };
 
   return (
@@ -81,6 +238,9 @@ export default function Programs() {
         </Dialog>
       </div>
 
+      {startError && <p role="alert" className="text-sm font-semibold text-destructive">{startError}</p>}
+      {routinesError && <p role="alert" className="text-sm text-destructive">Program routines could not be loaded. Check your connection and try again.</p>}
+
       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
         {isLoading ? (
           [1, 2, 3].map(i => <div key={i} className="h-64 bg-card rounded-xl animate-pulse"></div>)
@@ -119,11 +279,44 @@ export default function Programs() {
                     <p className="font-black flex items-center gap-2"><Dumbbell className="h-4 w-4 text-primary" /> {program.routineCount}</p>
                   </div>
                 </div>
-                <div className="flex gap-2">
-                  <Button className="flex-1 font-bold uppercase tracking-wider" variant="default">
-                    <Play className="mr-2 h-4 w-4" /> Start
+                <div className="mb-5 space-y-2">
+                  {(routines ?? []).filter(routine => routine.programId === program.id).map(routine => (
+                    <div key={routine.id} className="flex items-center gap-2 rounded-lg border border-border/50 bg-secondary/20 p-2">
+                      <Dumbbell className="h-4 w-4 shrink-0 text-primary" />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-bold">{routine.name}</p>
+                        <p className="text-xs text-muted-foreground">
+                          {[routine.dayOfWeek, `${routine.exercises.length} exercises`].filter(Boolean).join(" · ")}
+                        </p>
+                      </div>
+                      <Button variant="ghost" size="icon" aria-label={`Start ${routine.name}`} title={`Start ${routine.name}`} onClick={() => setLocation(`/workouts/new?routineId=${routine.id}`)}>
+                        <Play className="h-4 w-4 text-primary" />
+                      </Button>
+                      <Button variant="ghost" size="icon" aria-label={`Edit ${routine.name}`} title={`Edit ${routine.name}`} onClick={() => openRoutineEditor(program.id, routine)}>
+                        <Pencil className="h-4 w-4" />
+                      </Button>
+                      <Button variant="ghost" size="icon" aria-label={`Delete ${routine.name}`} title={`Delete ${routine.name}`} onClick={() => handleDeleteRoutine(routine.id)}>
+                        <Trash2 className="h-4 w-4 text-destructive" />
+                      </Button>
+                    </div>
+                  ))}
+                  {!(routines ?? []).some(routine => routine.programId === program.id) && (
+                    <p className="text-xs text-muted-foreground">No routines yet. Add the workout days for this program.</p>
+                  )}
+                  <Button variant="ghost" size="sm" className="w-full justify-start text-xs font-bold uppercase tracking-wider text-primary" onClick={() => openRoutineEditor(program.id)}>
+                    <Plus className="mr-2 h-3.5 w-3.5" /> Add Routine
                   </Button>
-                  <Button variant="outline" className="font-bold uppercase tracking-wider">
+                </div>
+                <div className="flex gap-2">
+                  <Button className="flex-1 font-bold uppercase tracking-wider" variant="default" disabled={updateProgram.isPending || routinesLoading || routinesError} onClick={() => handleStart(program.id)}>
+                    <Play className="mr-2 h-4 w-4" /> {updateProgram.isPending ? "Starting..." : "Start"}
+                  </Button>
+                  <Button variant="outline" className="font-bold uppercase tracking-wider" onClick={() => setEditingProgram({
+                    id: program.id,
+                    name: program.name,
+                    description: program.description ?? "",
+                    daysPerWeek: String(program.daysPerWeek),
+                  })}>
                     Edit
                   </Button>
                 </div>
@@ -132,6 +325,105 @@ export default function Programs() {
           ))
         )}
       </div>
+
+      <Dialog open={routineForm !== null} onOpenChange={(open) => { if (!open) setRoutineForm(null); }}>
+        <DialogContent className="max-h-[88vh] max-w-2xl overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="uppercase font-black tracking-tight">
+              {routineForm?.id === null ? "Add Routine" : "Edit Routine"}
+            </DialogTitle>
+            <DialogDescription>
+              Set up a reusable workout day. New exercises use your profile defaults.
+            </DialogDescription>
+          </DialogHeader>
+          {routineForm && (
+            <div className="space-y-5 pt-2">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Routine name</label>
+                  <Input value={routineForm.name} onChange={e => setRoutineForm({ ...routineForm, name: e.target.value })} placeholder="Push, Pull, or Legs" />
+                </div>
+                <div className="space-y-2">
+                  <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Training day</label>
+                  <Input value={routineForm.dayOfWeek} onChange={e => setRoutineForm({ ...routineForm, dayOfWeek: e.target.value })} placeholder="Monday" />
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Add exercises</label>
+                <div className="relative">
+                  <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                  <Input value={exerciseSearch} onChange={e => setExerciseSearch(e.target.value)} placeholder="Search the exercise library..." className="pl-9" />
+                </div>
+                {exerciseSearch.trim() && (
+                  <div className="max-h-44 overflow-y-auto rounded-lg border border-border/50">
+                    {(exercises ?? []).filter(exercise =>
+                      exercise.name.toLowerCase().includes(exerciseSearch.toLowerCase())
+                      && !routineForm.exercises.some(item => item.exerciseId === exercise.id)
+                    ).slice(0, 8).map(exercise => (
+                      <button key={exercise.id} type="button" className="flex w-full items-center justify-between border-b border-border/40 px-3 py-2 text-left text-sm last:border-0 hover:bg-secondary/60" onClick={() => addRoutineExercise(exercise)}>
+                        <span className="font-semibold">{exercise.name}</span>
+                        <span className="text-xs text-muted-foreground">{exercise.muscleGroup}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="space-y-2">
+                <div className="grid grid-cols-[1fr_72px_72px_36px] gap-2 px-2 text-[10px] font-black uppercase tracking-wider text-muted-foreground">
+                  <span>Exercise</span><span className="text-center">Sets</span><span className="text-center">Reps</span><span />
+                </div>
+                {routineForm.exercises.map((exercise, index) => (
+                  <div key={exercise.exerciseId} className="grid grid-cols-[1fr_72px_72px_36px] items-center gap-2 rounded-lg bg-secondary/40 p-2">
+                    <span className="truncate text-sm font-semibold">{exercise.exerciseName}</span>
+                    <Input type="number" min="1" max="20" aria-label={`${exercise.exerciseName} sets`} value={exercise.sets} onChange={e => updateRoutineExercise(index, { sets: parseInt(e.target.value, 10) || 1 })} className="h-9 px-2 text-center" />
+                    <Input type="number" min="1" max="100" aria-label={`${exercise.exerciseName} reps`} value={exercise.reps} onChange={e => updateRoutineExercise(index, { reps: e.target.value })} className="h-9 px-2 text-center" />
+                    <Button variant="ghost" size="icon" aria-label={`Remove ${exercise.exerciseName}`} onClick={() => setRoutineForm({ ...routineForm, exercises: routineForm.exercises.filter((_, i) => i !== index) })}>
+                      <X className="h-4 w-4 text-muted-foreground" />
+                    </Button>
+                  </div>
+                ))}
+                {routineForm.exercises.length === 0 && (
+                  <p className="rounded-lg border border-dashed border-border p-4 text-center text-sm text-muted-foreground">Search above to add exercises to this workout day.</p>
+                )}
+              </div>
+
+              {routineError && <p role="alert" className="text-sm text-destructive">{routineError}</p>}
+              <Button onClick={handleSaveRoutine} className="w-full font-bold uppercase tracking-widest" disabled={!routineForm.name.trim() || createRoutine.isPending || updateRoutine.isPending}>
+                {createRoutine.isPending || updateRoutine.isPending ? "Saving..." : "Save Routine"}
+              </Button>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={editingProgram !== null} onOpenChange={(open) => { if (!open) setEditingProgram(null); }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="uppercase font-black tracking-tight">Edit Program</DialogTitle>
+          </DialogHeader>
+          {editingProgram && (
+            <div className="space-y-4 pt-2">
+              <div className="space-y-2">
+                <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Name</label>
+                <Input value={editingProgram.name} onChange={e => setEditingProgram({ ...editingProgram, name: e.target.value })} />
+              </div>
+              <div className="space-y-2">
+                <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Description</label>
+                <Textarea value={editingProgram.description} onChange={e => setEditingProgram({ ...editingProgram, description: e.target.value })} />
+              </div>
+              <div className="space-y-2">
+                <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Days per week</label>
+                <Input type="number" min="1" max="7" value={editingProgram.daysPerWeek} onChange={e => setEditingProgram({ ...editingProgram, daysPerWeek: e.target.value })} />
+              </div>
+              <Button onClick={handleUpdate} className="w-full font-bold uppercase tracking-widest" disabled={updateProgram.isPending || !editingProgram.name.trim()}>
+                {updateProgram.isPending ? "Saving..." : "Save Program"}
+              </Button>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

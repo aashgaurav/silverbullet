@@ -21,6 +21,7 @@ async function ensureProfile() {
     theme: "system",
     defaultSets: 3,
     defaultReps: 10,
+    defaultRestSeconds: 90,
   }).returning();
   return created;
 }
@@ -41,6 +42,7 @@ function serializeProfile(profile: typeof profileTable.$inferSelect) {
     theme: profile.theme as "light" | "dark" | "system",
     defaultSets: profile.defaultSets ?? 3,
     defaultReps: profile.defaultReps ?? 10,
+    defaultRestSeconds: profile.defaultRestSeconds ?? 90,
   };
 }
 
@@ -58,7 +60,7 @@ router.patch("/profile", async (req, res): Promise<void> => {
 
   const existing = await ensureProfile();
   const updateData: Record<string, unknown> = { updatedAt: new Date() };
-  const fields = ["name", "age", "gender", "heightCm", "weightGoal", "dailyCalorieGoal", "proteinGoal", "carbsGoal", "fatGoal", "unitSystem", "theme", "defaultSets", "defaultReps"] as const;
+  const fields = ["name", "age", "gender", "heightCm", "weightGoal", "dailyCalorieGoal", "proteinGoal", "carbsGoal", "fatGoal", "unitSystem", "theme", "defaultSets", "defaultReps", "defaultRestSeconds"] as const;
   for (const field of fields) {
     if ((parsed.data as Record<string, unknown>)[field] !== undefined) {
       updateData[field] = (parsed.data as Record<string, unknown>)[field];

@@ -22,4 +22,9 @@ export interface ProfileUpdate {
   theme?: ProfileUpdateTheme;
   defaultSets?: number;
   defaultReps?: number;
+  /**
+     * @minimum 15
+     * @maximum 900
+     */
+  defaultRestSeconds?: number;
 }

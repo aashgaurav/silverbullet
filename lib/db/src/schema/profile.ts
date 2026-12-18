@@ -17,6 +17,7 @@ export const profileTable = pgTable("profile", {
   theme: text("theme").notNull().default("system"),
   defaultSets: integer("default_sets").notNull().default(3),
   defaultReps: integer("default_reps").notNull().default(10),
+  defaultRestSeconds: integer("default_rest_seconds").notNull().default(90),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
 

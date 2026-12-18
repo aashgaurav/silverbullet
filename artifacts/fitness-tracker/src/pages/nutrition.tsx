@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Apple, Plus, Trash2, PieChart, Info, Search } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
-import { NutritionLogInputMeal, NutritionLogMeal } from "@workspace/api-client-react/src/generated/api.schemas";
+import { NutritionLogInputMeal, NutritionLogMeal } from "@workspace/api-client-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 
 export default function Nutrition() {
