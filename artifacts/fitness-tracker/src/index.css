@@ -1,3 +1,5 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap');
+@layer theme, base, clerk, components, utilities;
 @import "tailwindcss";
 @import "tw-animate-css";
 @plugin "@tailwindcss/typography";
@@ -67,91 +69,95 @@
 }
 
 :root {
-  --background: 0 0% 98%;
-  --foreground: 240 10% 10%;
-  --border: 240 5% 90%;
-  --card: 0 0% 100%;
-  --card-foreground: 240 10% 10%;
-  --card-border: 240 5% 90%;
-  --popover: 0 0% 100%;
-  --popover-foreground: 240 10% 10%;
-  --popover-border: 240 5% 90%;
-  
-  /* Bold Electric Orange */
-  --primary: 16 100% 55%;
-  --primary-foreground: 0 0% 100%;
-  
-  --secondary: 240 5% 94%;
-  --secondary-foreground: 240 10% 10%;
-  --muted: 240 5% 94%;
-  --muted-foreground: 240 5% 40%;
-  --accent: 240 5% 94%;
-  --accent-foreground: 240 10% 10%;
-  --destructive: 0 84% 60%;
+  --background: 38 30% 96%;
+  --foreground: 216 25% 17%;
+  --border: 35 16% 85%;
+  --card: 38 28% 99%;
+  --card-foreground: 216 25% 17%;
+  --card-border: 35 16% 85%;
+  --popover: 38 28% 99%;
+  --popover-foreground: 216 25% 17%;
+  --popover-border: 35 16% 85%;
+  --primary: 151 34% 34%;
+  --primary-foreground: 38 30% 97%;
+  --primary-border: 151 34% 34%;
+  --secondary: 35 28% 90%;
+  --secondary-foreground: 216 25% 17%;
+  --secondary-border: 35 20% 83%;
+  --muted: 35 22% 92%;
+  --muted-foreground: 216 11% 45%;
+  --muted-border: 35 17% 86%;
+  --accent: 11 64% 91%;
+  --accent-foreground: 12 53% 34%;
+  --accent-border: 11 46% 82%;
+  --destructive: 2 58% 48%;
   --destructive-foreground: 0 0% 100%;
-  --input: 240 5% 90%;
-  --ring: 16 100% 55%;
-
-  --chart-1: 16 100% 55%;
-  --chart-2: 240 10% 20%;
-  --chart-3: 16 80% 40%;
-  --chart-4: 240 5% 70%;
-  --chart-5: 0 0% 10%;
-
-  --sidebar: 0 0% 98%;
-  --sidebar-foreground: 240 10% 10%;
-  --sidebar-border: 240 5% 90%;
-  --sidebar-primary: 16 100% 55%;
-  --sidebar-primary-foreground: 0 0% 100%;
-  --sidebar-accent: 240 5% 94%;
-  --sidebar-accent-foreground: 240 10% 10%;
-  --sidebar-ring: 16 100% 55%;
-
-  --app-font-sans: 'Inter', system-ui, sans-serif;
-  --app-font-serif: Georgia, serif;
-  --app-font-mono: Menlo, monospace;
+  --destructive-border: 2 58% 48%;
+  --input: 35 16% 85%;
+  --ring: 151 34% 34%;
+  --chart-1: 151 34% 34%;
+  --chart-2: 11 64% 55%;
+  --chart-3: 43 62% 56%;
+  --chart-4: 198 30% 45%;
+  --chart-5: 216 25% 28%;
+  --sidebar: 34 31% 93%;
+  --sidebar-foreground: 216 25% 17%;
+  --sidebar-border: 35 16% 84%;
+  --sidebar-primary: 151 34% 34%;
+  --sidebar-primary-foreground: 38 30% 97%;
+  --sidebar-primary-border: 151 34% 34%;
+  --sidebar-accent: 35 27% 88%;
+  --sidebar-accent-foreground: 216 25% 17%;
+  --sidebar-accent-border: 35 20% 83%;
+  --sidebar-ring: 151 34% 34%;
+  --app-font-sans: 'DM Sans', system-ui, sans-serif;
+  --app-font-serif: 'Space Grotesk', sans-serif;
+  --app-font-mono: 'Space Mono', monospace;
   --radius: 0.75rem;
 }
 
 .dark {
-  --background: 240 10% 4%;
-  --foreground: 0 0% 98%;
-  --border: 240 10% 15%;
-  --card: 240 10% 8%;
-  --card-foreground: 0 0% 98%;
-  --card-border: 240 10% 15%;
-  --popover: 240 10% 8%;
-  --popover-foreground: 0 0% 98%;
-  --popover-border: 240 10% 15%;
-  
-  --primary: 16 100% 55%;
-  --primary-foreground: 0 0% 100%;
-  
-  --secondary: 240 10% 15%;
-  --secondary-foreground: 0 0% 98%;
-  --muted: 240 10% 15%;
-  --muted-foreground: 240 5% 65%;
-  --accent: 240 10% 15%;
-  --accent-foreground: 0 0% 98%;
-  --destructive: 0 84% 60%;
+  --background: 216 22% 12%;
+  --foreground: 38 25% 93%;
+  --border: 216 14% 25%;
+  --card: 216 20% 16%;
+  --card-foreground: 38 25% 93%;
+  --card-border: 216 14% 25%;
+  --popover: 216 20% 16%;
+  --popover-foreground: 38 25% 93%;
+  --popover-border: 216 14% 25%;
+  --primary: 151 38% 48%;
+  --primary-foreground: 216 22% 12%;
+  --primary-border: 151 38% 48%;
+  --secondary: 216 15% 23%;
+  --secondary-foreground: 38 25% 93%;
+  --secondary-border: 216 14% 29%;
+  --muted: 216 15% 23%;
+  --muted-foreground: 35 12% 68%;
+  --muted-border: 216 14% 29%;
+  --accent: 12 36% 25%;
+  --accent-foreground: 14 65% 83%;
+  --accent-border: 12 30% 34%;
+  --destructive: 2 58% 53%;
   --destructive-foreground: 0 0% 100%;
-  --input: 240 10% 15%;
-  --ring: 16 100% 55%;
-
-  --chart-1: 16 100% 55%;
-  --chart-2: 0 0% 90%;
-  --chart-3: 16 80% 40%;
-  --chart-4: 240 10% 30%;
-  --chart-5: 0 0% 50%;
-
-  --sidebar: 240 10% 4%;
-  --sidebar-foreground: 0 0% 98%;
-  --sidebar-border: 240 10% 15%;
-  --sidebar-primary: 16 100% 55%;
-  --sidebar-primary-foreground: 0 0% 100%;
-  --sidebar-accent: 240 10% 15%;
-  --sidebar-accent-foreground: 0 0% 98%;
-  --sidebar-ring: 16 100% 55%;
+  --destructive-border: 2 58% 53%;
+  --input: 216 14% 29%;
+  --ring: 151 38% 48%;
+  --chart-1: 151 38% 48%;
+  --chart-2: 11 64% 62%;
+  --chart-3: 43 62% 62%;
+  --chart-4: 198 35% 60%;
+  --chart-5: 38 25% 78%;
+  --sidebar: 216 24% 10%;
+  --sidebar-foreground: 38 25% 93%;
+  --sidebar-border: 216 14% 23%;
+  --sidebar-primary: 151 38% 48%;
+  --sidebar-primary-foreground: 216 22% 12%;
+  --sidebar-primary-border: 151 38% 48%;
+  --sidebar-accent: 216 16% 20%;
+  --sidebar-accent-foreground: 38 25% 93%;
+  --sidebar-accent-border: 216 14% 29%;
+  --sidebar-ring: 151 38% 48%;
 }
 
 @layer base {
@@ -162,3 +168,8 @@
     @apply font-sans antialiased bg-background text-foreground;
   }
 }
+
+@layer clerk, components;
+
+.cl-formFieldInput::placeholder { color: hsl(216 10% 54%); opacity: 1; }
+.cl-rootBox { width: 100%; }

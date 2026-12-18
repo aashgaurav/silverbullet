@@ -82,15 +82,24 @@ router.get("/auth/me", async (req: Request, res): Promise<void> => {
     return;
   }
 
-  let [account] = await db
+  const accountRows = await db
     .select()
     .from(appUsersTable)
     .where(eq(appUsersTable.clerkUserId, userId))
     .limit(1);
+  let account: typeof appUsersTable.$inferSelect | undefined = accountRows[0];
 
   if (!account) {
     account = (await bootstrapInitialAdmin(userId)) ?? undefined;
-  } else if (account.active && account.role === "admin") {
+  } else if (
+    account.active &&
+    account.role !== "admin" &&
+    account.email?.trim().toLowerCase() === process.env.INITIAL_ADMIN_EMAIL?.trim().toLowerCase()
+  ) {
+    account = (await bootstrapInitialAdmin(userId)) ?? account;
+  }
+
+  if (account?.active && account.role === "admin") {
     await claimLegacyRecords(userId);
   }
 

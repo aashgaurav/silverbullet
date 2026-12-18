@@ -1,10 +1,10 @@
 import { Router, type IRouter } from "express";
 import { and, asc, eq, gt, lte } from "drizzle-orm";
 import {
-  BodyPhoto,
   CompleteBodyPhotoUploadBody,
   CompleteBodyPhotoUploadParams,
   ListBodyPhotosResponse,
+  ListBodyPhotosResponseItem,
   RequestBodyPhotoUploadBody,
 } from "@workspace/api-zod";
 import {
@@ -20,8 +20,16 @@ const storage = new ObjectStorageService();
 const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
 const ALLOWED_CONTENT_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 
+router.use((req, res, next) => {
+  if (req.appUser?.role !== "user") {
+    res.status(403).json({ error: "Body photos are not available to administrators" });
+    return;
+  }
+  next();
+});
+
 function serializePhoto(photo: typeof bodyPhotosTable.$inferSelect) {
-  return BodyPhoto.parse({
+  return ListBodyPhotosResponseItem.parse({
     id: photo.id,
     takenAt: photo.takenAt.toISOString(),
     place: photo.place ?? null,

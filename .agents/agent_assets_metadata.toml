@@ -1,8 +1,35 @@
 uploads = []
-outputs = []
 
 [[generated]]
 id = "TU_d2ol4FCyBa4HSsz_yS"
 uri = "file://artifacts/fitness-tracker-mobile/assets/images/icon.png"
 type = "image"
 title = "generated_image"
+
+[[outputs]]
+id = "MPhu-KFQHmj3Lp5mi6EJk"
+uri = "file://generated-artifacts/male-body-heatmap.jpg"
+type = "image"
+title = "Male muscle heatmap snapshot"
+description = "Illustrative before-and-after measurement heatmap using the male body map."
+logical_id = "008bbc5d-5900-49e2-b5bc-36d174fc61fd"
+content_hash = "sha256:11fa32d30ea60bf80542cfb6141a3bf39b2e99bb0bf3dd7800f8cec24078fc60"
+size = 59899
+mtime_ms = 1797601396034
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:726c8390-4971-4ad6-a767-9f07037cd346/008bbc5d-5900-49e2-b5bc-36d174fc61fd/21f28599-65b2-4e97-81fa-32140f887d1e"
+storage_version_token = "1797601523620309"
+content_type = "image/jpeg"
+
+[[outputs]]
+id = "RGKz-DE8bALL4Gy73lbkx"
+uri = "file://generated-artifacts/female-body-heatmap.jpg"
+type = "image"
+title = "Female muscle heatmap snapshot"
+description = "Illustrative before-and-after measurement heatmap using the female body map."
+logical_id = "addeaf05-ccc1-449d-b0b7-f264c7a21500"
+content_hash = "sha256:b632c07c19946d84d61fe324fa83c1dbefd150198d55cc27f0fde2c9d450547a"
+size = 60890
+mtime_ms = 1797601397926
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:726c8390-4971-4ad6-a767-9f07037cd346/addeaf05-ccc1-449d-b0b7-f264c7a21500/a69fbae8-1071-4456-8594-027e0b4ba5d8"
+storage_version_token = "1797601524934899"
+content_type = "image/jpeg"

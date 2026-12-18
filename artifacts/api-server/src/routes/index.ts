@@ -11,10 +11,12 @@ import authRouter from "./auth";
 import adminRouter from "./admin";
 import { requireAppAccess } from "../middlewares/access";
 import bodyPhotosRouter from "./body-photos";
+import publicStorageRouter from "./storage-public";
 
 const router: IRouter = Router();
 
 router.use(healthRouter);
+router.use(publicStorageRouter);
 router.use(authRouter);
 router.use(requireAppAccess);
 router.use(adminRouter);

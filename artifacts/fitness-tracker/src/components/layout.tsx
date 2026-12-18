@@ -6,9 +6,14 @@ import {
   CalendarDays,
   User,
   List,
-  Scale
+  Scale,
+  ShieldCheck,
+  LogOut
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useClerk } from "@clerk/react";
+import { useGetCurrentAccount, getGetCurrentAccountQueryKey } from "@workspace/api-client-react";
+import { Button } from "@/components/ui/button";
 
 const navItems = [
   { name: "Dashboard", href: "/", icon: Activity },
@@ -22,16 +27,24 @@ const navItems = [
 
 export function Layout({ children }: { children: React.ReactNode }) {
   const [location] = useLocation();
+  const { signOut } = useClerk();
+  const account = useGetCurrentAccount({ query: { queryKey: getGetCurrentAccountQueryKey() } });
+  const items = account.data?.role === "admin"
+    ? [...navItems, { name: "Accounts", href: "/admin/users", icon: ShieldCheck }]
+    : navItems;
 
   return (
-    <div className="min-h-screen bg-background flex flex-col md:flex-row w-full">
+    <div className="min-h-[100dvh] bg-background flex flex-col md:flex-row w-full">
       {/* Desktop Sidebar */}
-      <aside className="hidden md:flex flex-col w-64 border-r border-border bg-card h-screen sticky top-0">
+      <aside className="hidden md:flex flex-col w-64 border-r border-sidebar-border bg-sidebar h-screen sticky top-0">
         <div className="p-6">
-          <h1 className="text-2xl font-black text-primary uppercase tracking-tight">Silver Bullet</h1>
+          <Link href="/" className="flex items-center gap-3">
+            <span className="grid h-10 w-10 place-items-center rounded-xl bg-primary text-primary-foreground"><Activity className="h-5 w-5"/></span>
+            <span><span className="block font-serif text-xl font-bold tracking-tight">FitTrack</span><span className="text-[10px] font-bold uppercase tracking-[.18em] text-muted-foreground">Personal record</span></span>
+          </Link>
         </div>
         <nav className="flex-1 px-4 space-y-2">
-          {navItems.map((item) => {
+          {items.map((item) => {
             const Icon = item.icon;
             const isActive = location === item.href || (item.href !== "/" && location.startsWith(item.href));
             return (
@@ -42,7 +55,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                   "flex items-center gap-3 px-4 py-3 rounded-xl font-medium transition-all duration-200",
                   isActive
                     ? "bg-primary text-primary-foreground shadow-md shadow-primary/20"
-                    : "text-muted-foreground hover:bg-secondary hover:text-foreground"
+                    : "text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
                 )}
               >
                 <Icon className="w-5 h-5" />
@@ -51,17 +64,25 @@ export function Layout({ children }: { children: React.ReactNode }) {
             );
           })}
         </nav>
+        <div className="border-t border-sidebar-border p-4">
+          <p className="truncate px-3 text-xs text-muted-foreground" data-testid="text-account-email">{account.data?.email ?? "Your private account"}</p>
+          <Button variant="ghost" className="mt-2 w-full justify-start text-muted-foreground" onClick={() => signOut({ redirectUrl: import.meta.env.BASE_URL })} data-testid="button-sign-out"><LogOut className="mr-3 h-4 w-4"/>Sign out</Button>
+        </div>
       </aside>
       {/* Main Content */}
-      <main className="flex-1 w-full pb-20 md:pb-0 min-h-screen">
+      <main className="flex-1 w-full pb-20 md:pb-0 min-h-[100dvh]">
         <div className="max-w-5xl mx-auto p-4 md:p-8 w-full">
+          <div className="mb-7 flex items-center justify-between border-b border-border/70 pb-4 md:hidden">
+            <Link href="/" className="flex items-center gap-2 font-serif text-lg font-bold"><span className="grid h-8 w-8 place-items-center rounded-lg bg-primary text-primary-foreground"><Activity size={17}/></span>FitTrack</Link>
+            <Button variant="ghost" size="icon" aria-label="Sign out" onClick={() => signOut({ redirectUrl: import.meta.env.BASE_URL })} data-testid="button-sign-out-mobile"><LogOut size={18}/></Button>
+          </div>
           {children}
         </div>
       </main>
       {/* Mobile Bottom Nav */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 border-t border-border bg-card/80 backdrop-blur-xl z-50 px-2 pb-safe">
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 border-t border-border bg-card/90 backdrop-blur-xl z-50 px-2 pb-safe">
         <div className="flex items-center justify-around h-16">
-          {navItems.slice(0, 5).map((item) => {
+          {items.slice(0, account.data?.role === "admin" ? 6 : 5).map((item) => {
             const Icon = item.icon;
             const isActive = location === item.href || (item.href !== "/" && location.startsWith(item.href));
             return (
@@ -69,12 +90,12 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 key={item.href}
                 href={item.href}
                 className={cn(
-                  "flex flex-col items-center justify-center w-full h-full gap-1",
+                  "flex flex-col items-center justify-center min-w-0 flex-1 h-full gap-1",
                   isActive ? "text-primary" : "text-muted-foreground"
                 )}
               >
-                <Icon className="w-5 h-5" />
-                <span className="text-[10px] font-medium">{item.name}</span>
+                <Icon className="h-5 w-5 shrink-0" />
+                <span className="truncate text-[10px] font-medium">{item.name}</span>
               </Link>
             );
           })}

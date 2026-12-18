@@ -2,14 +2,14 @@ import { Router, type IRouter } from "express";
 import { clerkClient } from "@clerk/express";
 import { and, asc, eq } from "drizzle-orm";
 import { db, appUsersTable } from "@workspace/db";
-import { AddManagedUserInput, ManagedUser } from "@workspace/api-zod";
+import { AddManagedUserBody, ListManagedUsersResponseItem } from "@workspace/api-zod";
 import { requireAdmin } from "../middlewares/access";
 
 const router: IRouter = Router();
 router.use(requireAdmin);
 
 function serializeUser(user: typeof appUsersTable.$inferSelect) {
-  return ManagedUser.parse({
+  return ListManagedUsersResponseItem.parse({
     clerkUserId: user.clerkUserId,
     email: user.email,
     role: user.role,
@@ -24,7 +24,7 @@ router.get("/admin/users", async (_req, res): Promise<void> => {
 });
 
 router.post("/admin/users", async (req, res): Promise<void> => {
-  const parsed = AddManagedUserInput.safeParse(req.body);
+  const parsed = AddManagedUserBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });
     return;

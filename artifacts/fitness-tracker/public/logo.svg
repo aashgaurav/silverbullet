@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 176 48" role="img" aria-label="FitTrack">
+  <rect width="48" height="48" rx="14" fill="#386f56"/>
+  <path d="M12 26h6l4-10 7 18 5-11h4" fill="none" stroke="#fbf9f4" stroke-linecap="round" stroke-linejoin="round" stroke-width="3"/>
+  <text x="60" y="32" fill="#26342e" font-family="DM Sans,Arial,sans-serif" font-size="23" font-weight="700" letter-spacing="-1">FitTrack</text>
+</svg>

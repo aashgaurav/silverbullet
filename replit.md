@@ -35,7 +35,7 @@ A full-stack fitness tracking app for logging workouts, nutrition, body metrics,
 ## Architecture decisions
 
 - OpenAPI spec is the single source of truth; hooks + Zod schemas are auto-generated via Orval
-- Profile is a singleton (auto-created on first request, never deleted)
+- Profile and personal tracker records are scoped to the signed-in Clerk user ID; the first verified administrator claims legacy unowned records
 - `workouts/stats/weekly` route registered BEFORE `workouts/:id` to avoid Express route collision
 - Nutrition daily-summary accepts `date` as a plain string (YYYY-MM-DD); Zod query param validation bypassed for this endpoint because codegen produces `zod.date()` for date strings
 - Body metrics and nutrition logs use float arithmetic from the DB — round on the frontend before display
@@ -54,12 +54,15 @@ A full-stack fitness tracking app for logging workouts, nutrition, body metrics,
 
 _Populate as you build — explicit user instructions worth remembering across sessions._
 
+- Every account sees only its own tracker records. Administrators can add or revoke account access, but cannot view body progress photos or photo metadata.
+
 ## Gotchas
 
 - Always run `pnpm --filter @workspace/api-spec run codegen` after changing `openapi.yaml`
 - Always run `pnpm --filter @workspace/db run push` after changing DB schema files
 - Nutrition date query param: bypass Zod validation, parse `req.query.date` directly as string
 - React Query cache keys must match the exact URL path (e.g. `["/api/nutrition/daily-summary"]`)
+- Expo SDK 54 expects React 19.1.0, while the installed Clerk SDK peer range starts at 19.1.4; keep Expo's compatible pin and re-check the peer ranges when upgrading either SDK.
 
 ## Pointers
 

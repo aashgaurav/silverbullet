@@ -4,6 +4,10 @@
 
 - **Reports upload and export:** Allow users to import a data report from popular apps (Hevy, Strong, Fitbod, etc.) and map relevant fields to be input as entries on this app. Also allow users to export reports of workout, nutrition, body metrics as needed, with options to choose time durations for the export upto 2 years.
 - **Birthday training nudges:** When notification support is available, use the saved date of birth to offer age-aware encouragement such as “6 months to your 40th birthday, let’s get in shape.” Ask users to opt in and allow them to control reminder timing.
+- **Excercise list sorting**: Allow for a sorting of the exercise list so that frequently performed exercises and those added to programs/routines show up higher up in searches
+- **Home gym equipment setup:** Add a storage for a users's home gym setup - users can add equipment available with them, along with weights of any plates & dumbbells, machines, barbells, accessories (weighted vest, dipping belt, wrist cuffs, etc.). Allow custom profiles if that works better (e.g Homegym - Default, Homegym - In-laws place, Office gym, Gold's gym - Mysore, etc), allowing the user to add equipment and name the profile to their liking.
+- **Workout location setting:** Users can choose their workout location while starting a workout. If a user selects a location (say a Homegym), 
+- **Weight plate calculator:**
 - **Muscle heatmap display:** Users starting a workout that day should see a heatmap display of muscles last worked out - with muscles worked within 24 hrs in a darker gradient, 24-36 hours in a slightly less dark variant, more than 36 hours in plain color (same as rest of muscles). Better graphics on this - on the lines of a Fitbod muscle map.
 - **Improve Body metrics muscle heatmap display:** Not happy with the current model chosen, need a better display.
 - **Nutritional requirements:** Based on difference between current weight and target weight, BMI and goals set by user (muscle building, fat loss, endurance, etc.), the Nutrition page should show Calorie requirements for the day and suggested macro split to meet them.

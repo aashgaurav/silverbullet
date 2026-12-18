@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Line, LineChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { useLocation, useSearch } from "wouter";
+import BodyPhotos from "@/pages/body-photos";
 
 const fields = [
   ["weight", "Weight", "weight"], ["bodyFat", "Body fat", "percent"], ["neck", "Neck", "length"],
@@ -141,6 +142,23 @@ function MuscleMap({ biologicalSex, statuses }: { biologicalSex?: string | null;
     </svg>
     <figcaption className="mt-1 text-center text-xs text-muted-foreground">{title} proportions · muscle circumferences are training context, not a direct measure of muscle mass</figcaption>
   </figure>;
+}
+
+export function BodyHeatmapSnapshot({ biologicalSex }: { biologicalSex: "male" | "female" }) {
+  const statuses: MuscleStatuses = {
+    chest: "improvement",
+    shoulders: "improvement",
+    waist: "improvement",
+    hips: "improvement",
+    leftBiceps: "improvement",
+    rightBiceps: "improvement",
+    leftTriceps: "improvement",
+    rightTriceps: "improvement",
+    leftForearm: "improvement",
+    rightForearm: "improvement",
+    bodyFat: "improvement",
+  };
+  return <MuscleMap biologicalSex={biologicalSex} statuses={statuses}/>;
 }
 
 function FieldInput({ field, value, onChange, unitSystem }: { field: typeof fields[number]; value: string; onChange: (value: string) => void; unitSystem: string }) {
@@ -411,6 +429,7 @@ export default function Body() {
         {profile?.dateOfBirth && <p className="mt-4 text-xs text-background/60">Derived age: {calculateAge(profile.dateOfBirth) ?? "—"}</p>}
       </div>
     </section>}
+    <BodyPhotos/>
     {dialog && <div className="fixed inset-0 z-50 flex items-center justify-center bg-foreground/50 p-3 sm:p-6" role="presentation" onMouseDown={(e)=>{if(e.target===e.currentTarget)closeDialog();}}>
       <div role="dialog" aria-modal="true" aria-labelledby="measurement-dialog-title" className="max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-2xl border bg-card p-5 shadow-2xl sm:p-7">
         <div className="mb-5 flex items-start justify-between"><div><p className="text-xs font-bold uppercase tracking-[.16em] text-primary">{baselineProgramId !== null ? "Program baseline" : editingId?"Update log":"Training record"}</p><h2 id="measurement-dialog-title" className="mt-1 text-2xl font-black">{editingId?"Edit measurements":baselineProgramId !== null?"Record your baseline":"Log body measurements"}</h2><p className="mt-1 text-sm text-muted-foreground">{baselineProgramId !== null ? "This entry will be linked to your selected program." : "Leave fields blank when you did not measure them."}</p></div><Button variant="ghost" size="icon" onClick={closeDialog} data-testid="close-measurement-dialog"><X/></Button></div>
