@@ -4,19 +4,35 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { useGetProfile, useUpdateProfile } from "@workspace/api-client-react";
+import { getGetCurrentAccountQueryKey, useGetProfile, useUpdateProfile } from "@workspace/api-client-react";
 import { calculateAge, fromMetricLength, fromMetricWeight, toMetricLength, toMetricWeight } from "@workspace/body-composition";
 import { useQueryClient } from "@tanstack/react-query";
 import { Activity, Ruler, SunMoon, Target, UserRound } from "lucide-react";
 
 export default function Profile() {
   const { theme, setTheme } = useTheme();
-  const { data: profile, isLoading, isError, refetch } = useGetProfile();
+  const { data: profile, isLoading, isError, isFetching, error, refetch } = useGetProfile();
   const updateProfile = useUpdateProfile();
   const queryClient = useQueryClient();
   const [form, setForm] = useState({ name: "", dob: "", height: "", sex: "none", units: "metric", weightGoal: "", dailyCalorieGoal: "", proteinGoal: "", carbsGoal: "", fatGoal: "", defaultSets: "3", defaultReps: "10", defaultRestSeconds: "90" });
   const [saved, setSaved] = useState(false);
   const [formError, setFormError] = useState("");
+  const profileErrorStatus =
+    typeof error === "object" && error !== null && "status" in error
+      ? Number(error.status)
+      : undefined;
+  const recheckAccess = profileErrorStatus === 401 || profileErrorStatus === 403;
+  const retryProfile = async () => {
+    if (recheckAccess) {
+      await queryClient.invalidateQueries({ queryKey: getGetCurrentAccountQueryKey() });
+    }
+    await refetch();
+  };
+  const profileErrorMessage = profileErrorStatus === 401
+    ? "Your sign-in session could not be verified. Recheck your sign-in and retry."
+    : profileErrorStatus === 403
+      ? "Your account is signed in, but access to its saved profile was denied. Recheck account access or contact the administrator."
+      : "We could not load your saved training preferences. Check your connection and retry.";
   useEffect(() => {
     if (!profile) return;
     setForm({
@@ -63,7 +79,7 @@ export default function Profile() {
   const fieldClass = "bg-secondary/45";
 
   if (isLoading) return <div className="mx-auto max-w-4xl space-y-5 p-6"><div className="h-12 w-48 animate-pulse rounded-xl bg-muted"/><div className="h-52 animate-pulse rounded-2xl bg-muted"/><div className="h-64 animate-pulse rounded-2xl bg-muted"/></div>;
-  if (isError) return <div className="mx-auto max-w-3xl rounded-2xl border bg-card p-8"><h1 className="text-2xl font-black">Profile unavailable</h1><p className="mt-2 text-muted-foreground">We could not load your saved training preferences.</p><Button className="mt-5" onClick={() => refetch()} data-testid="profile-retry">Retry</Button></div>;
+  if (isError) return <div className="mx-auto max-w-3xl rounded-2xl border bg-card p-8"><h1 className="text-2xl font-black">Profile unavailable</h1><p role="alert" className="mt-2 text-muted-foreground">{profileErrorMessage}</p><Button className="mt-5" onClick={retryProfile} disabled={isFetching} data-testid="profile-retry">{isFetching ? "Retrying…" : recheckAccess ? "Recheck access and retry" : "Retry"}</Button></div>;
 
   return <main className="mx-auto max-w-4xl space-y-7 pb-10">
     <header className="flex flex-wrap items-end justify-between gap-4"><div><p className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-[.2em] text-primary"><Activity size={15}/>Your training setup</p><h1 className="text-4xl font-black tracking-tight sm:text-5xl">Profile</h1><p className="mt-2 text-muted-foreground">Keep the details behind your progress accurate.</p></div>
