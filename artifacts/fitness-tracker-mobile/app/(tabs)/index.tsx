@@ -115,7 +115,7 @@ export default function DashboardScreen() {
       showsVerticalScrollIndicator={false}
     >
       <Text style={[styles.heading, { color: colors.foreground }]}>
-        SILVER BULLET
+        SILVERBULLET
       </Text>
       <Text style={[styles.subheading, { color: colors.mutedForeground }]}>
         Your progress at a glance

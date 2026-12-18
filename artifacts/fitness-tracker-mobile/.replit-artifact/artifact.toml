@@ -1,6 +1,6 @@
 kind = "mobile"
 previewPath = "/mobile/"
-title = "FitTrack Mobile"
+title = "SilverBullet Mobile"
 version = "1.0.0"
 id = "artifacts/fitness-tracker-mobile"
 router = "expo-domain"

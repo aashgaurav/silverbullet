@@ -93,11 +93,11 @@ const clerkAppearance = {
 };
 
 function SignInPage() {
-  return <main className="flex min-h-[100dvh] items-center justify-center bg-background px-4 py-10"><div className="w-full max-w-[440px]"><div className="mb-5 text-center font-serif text-sm font-bold uppercase tracking-[.18em] text-primary">FitTrack · Personal training record</div><SignIn routing="path" path={`${basePath}/sign-in`} signUpUrl={`${basePath}/sign-up`}/></div></main>;
+  return <main className="flex min-h-[100dvh] items-center justify-center bg-background px-4 py-10"><div className="w-full max-w-[440px]"><div className="mb-5 text-center font-serif text-sm font-bold uppercase tracking-[.18em] text-primary">SilverBullet · Personal training record</div><SignIn routing="path" path={`${basePath}/sign-in`} signUpUrl={`${basePath}/sign-up`}/></div></main>;
 }
 
 function SignUpPage() {
-  return <main className="flex min-h-[100dvh] items-center justify-center bg-background px-4 py-10"><div className="w-full max-w-[440px]"><div className="mb-5 text-center font-serif text-sm font-bold uppercase tracking-[.18em] text-primary">FitTrack · Start your record</div><SignUp routing="path" path={`${basePath}/sign-up`} signInUrl={`${basePath}/sign-in`}/></div></main>;
+  return <main className="flex min-h-[100dvh] items-center justify-center bg-background px-4 py-10"><div className="w-full max-w-[440px]"><div className="mb-5 text-center font-serif text-sm font-bold uppercase tracking-[.18em] text-primary">SilverBullet · Start your record</div><SignUp routing="path" path={`${basePath}/sign-up`} signInUrl={`${basePath}/sign-in`}/></div></main>;
 }
 
 function ClerkQueryClientCacheInvalidator() {
@@ -120,7 +120,7 @@ function AccountLoading() {
 }
 
 function AccountError({ retry }: { retry: () => void }) {
-  return <main className="grid min-h-[100dvh] place-items-center px-5"><section className="max-w-md rounded-3xl border bg-card p-8 text-center"><h1 className="font-serif text-2xl font-bold">Account status unavailable</h1><p className="mt-2 text-sm text-muted-foreground">We couldn’t confirm FitTrack access. Your records remain private; retry the access check.</p><Button className="mt-5 rounded-full" onClick={retry}>Retry access check</Button></section></main>;
+  return <main className="grid min-h-[100dvh] place-items-center px-5"><section className="max-w-md rounded-3xl border bg-card p-8 text-center"><h1 className="font-serif text-2xl font-bold">Account status unavailable</h1><p className="mt-2 text-sm text-muted-foreground">We couldn’t confirm SilverBullet access. Your records remain private; retry the access check.</p><Button className="mt-5 rounded-full" onClick={retry}>Retry access check</Button></section></main>;
 }
 
 function ProtectedContent({ children, administrator = false }: { children: React.ReactNode; administrator?: boolean }) {

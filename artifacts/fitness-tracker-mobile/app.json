@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Silver Bullet",
+    "name": "SilverBullet",
     "slug": "fitness-tracker-mobile",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -37,7 +37,7 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Allow FitTrack to select progress photos for your private body gallery."
+          "photosPermission": "Allow SilverBullet to select progress photos for your private body gallery."
         }
       ]
     ],

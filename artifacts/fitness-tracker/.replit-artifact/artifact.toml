@@ -1,6 +1,6 @@
 kind = "web"
 previewPath = "/"
-title = "FitTrack - Fitness Tracker"
+title = "SilverBullet"
 version = "1.0.0"
 id = "artifacts/fitness-tracker"
 router = "path"

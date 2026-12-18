@@ -19,7 +19,7 @@ export function PublicHome() {
         <section className="relative z-10 max-w-2xl">
           <div className="mb-12 flex items-center gap-3">
             <span className="grid h-11 w-11 place-items-center rounded-2xl bg-primary text-primary-foreground"><Activity size={22}/></span>
-            <span className="font-serif text-xl font-bold tracking-tight">FitTrack</span>
+            <span className="font-serif text-xl font-bold tracking-tight">SilverBullet</span>
           </div>
           <p className="mb-5 flex items-center gap-2 text-xs font-bold uppercase tracking-[.2em] text-primary"><span className="h-px w-8 bg-primary"/>Your training, in perspective</p>
           <h1 className="font-serif text-5xl font-bold leading-[1.02] tracking-[-.055em] sm:text-7xl">Small steps.<br/><span className="text-primary">A stronger</span><br/>through-line.</h1>
@@ -61,7 +61,7 @@ export function PendingAccess() {
     <main className="grid min-h-[100dvh] place-items-center bg-background px-5">
       <section className="w-full max-w-lg rounded-[2rem] border bg-card p-7 text-center shadow-[0_24px_80px_-55px_hsl(216_25%_17%/.45)] sm:p-10" data-testid="status-pending-access">
         <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-accent text-accent-foreground"><Clock3 size={25}/></span>
-        <p className="mt-6 text-xs font-bold uppercase tracking-[.2em] text-primary">FitTrack access</p>
+        <p className="mt-6 text-xs font-bold uppercase tracking-[.2em] text-primary">SilverBullet access</p>
         <h1 className="mt-2 font-serif text-3xl font-bold tracking-tight">Your account is in the queue.</h1>
         <p className="mx-auto mt-4 max-w-sm leading-relaxed text-muted-foreground">You’re signed in, but access hasn’t been enabled yet. An administrator will need to add your account before your personal tracker opens.</p>
         {userId && <div className="mx-auto mt-5 max-w-sm rounded-xl bg-secondary/60 p-3 text-left"><p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Share this account ID with your administrator</p><code className="mt-2 block break-all text-xs">{userId}</code><Button variant="outline" size="sm" className="mt-3 rounded-full" onClick={() => void navigator.clipboard?.writeText(userId)}>Copy account ID</Button></div>}

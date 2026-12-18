@@ -61,7 +61,7 @@ export default function SignInScreen() {
   return (
     <ScrollView contentContainerStyle={[styles.page, { backgroundColor: colors.background }]}>
       <View style={[styles.panel, { backgroundColor: colors.card, borderColor: colors.border }]}>
-        <Text style={[styles.brand, { color: colors.primary }]}>SILVER BULLET</Text>
+        <Text style={[styles.brand, { color: colors.primary }]}>SILVERBULLET</Text>
         <Text style={[styles.title, { color: colors.foreground }]}>{needsCode ? "Verify this sign-in" : "Welcome back"}</Text>
         <Text style={[styles.subtitle, { color: colors.mutedForeground }]}>
           {needsCode ? "Enter the email code to finish signing in." : "Sign in to continue your private training log."}
@@ -116,7 +116,7 @@ export default function SignInScreen() {
               {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.submitText}>Sign in</Text>}
             </Pressable>
             <View style={styles.footer}>
-              <Text style={[styles.subtitle, { color: colors.mutedForeground }]}>New to FitTrack? </Text>
+              <Text style={[styles.subtitle, { color: colors.mutedForeground }]}>New to SilverBullet? </Text>
               <Link href={"/sign-up" as Href} asChild><Pressable><Text style={[styles.linkText, { color: colors.primary }]}>Create an account</Text></Pressable></Link>
             </View>
           </>

@@ -27,7 +27,7 @@ export default function AdminUsers() {
     });
   };
   const remove = (id: string, email: string) => {
-    if (!window.confirm(`Revoke FitTrack access for ${email}?`)) return;
+    if (!window.confirm(`Revoke SilverBullet access for ${email}?`)) return;
     revoke.mutate({ clerkUserId: id }, {
       onSuccess: () => { setMessage("Account access revoked."); refresh(); },
       onError: () => setMessage("Could not revoke access. Try again."),
@@ -38,7 +38,7 @@ export default function AdminUsers() {
       <header>
         <div className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-[.2em] text-primary"><ShieldCheck size={15}/>Administrator</div>
         <h1 className="font-serif text-4xl font-bold tracking-tight sm:text-5xl">Account access</h1>
-        <p className="mt-2 max-w-2xl text-muted-foreground">Grant or revoke access to FitTrack. Admin access is assigned outside this screen; new accounts enter as standard users.</p>
+        <p className="mt-2 max-w-2xl text-muted-foreground">Grant or revoke access to SilverBullet. Admin access is assigned outside this screen; new accounts enter as standard users.</p>
       </header>
       <section className="rounded-3xl border bg-card p-5 sm:p-7">
         <div className="mb-5 flex items-center gap-3"><span className="grid h-10 w-10 place-items-center rounded-xl bg-accent text-accent-foreground"><KeyRound size={18}/></span><div><h2 className="font-serif text-xl font-bold">Grant access</h2><p className="text-sm text-muted-foreground">Enter the existing Clerk user ID for the account.</p></div></div>

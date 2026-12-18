@@ -1,8 +1,8 @@
 openapi: 3.1.0
 info:
-  title: Api
+  title: SilverBullet API
   version: 0.1.0
-  description: FitTrack API specification
+  description: SilverBullet API specification
 servers:
   - url: /api
     description: Base API path
@@ -45,7 +45,7 @@ paths:
     get:
       operationId: getCurrentAccount
       tags: [auth]
-      summary: Get the signed-in account's FitTrack access
+      summary: Get the signed-in account's SilverBullet access
       responses:
         "200":
           description: Current account and access state

@@ -52,7 +52,7 @@ export default function SignUpScreen() {
   return (
     <ScrollView contentContainerStyle={[styles.page, { backgroundColor: colors.background }]}>
       <View style={[styles.panel, { backgroundColor: colors.card, borderColor: colors.border }]}>
-        <Text style={[styles.brand, { color: colors.primary }]}>SILVER BULLET</Text>
+        <Text style={[styles.brand, { color: colors.primary }]}>SILVERBULLET</Text>
         <Text style={[styles.title, { color: colors.foreground }]}>{codeSent ? "Verify your email" : "Create your account"}</Text>
         <Text style={[styles.subtitle, { color: colors.mutedForeground }]}>
           {codeSent ? "Enter the one-time code sent to your email." : "Your training and body progress stay private to your account."}

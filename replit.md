@@ -1,4 +1,4 @@
-# FitTrack — Fitness Tracker
+# SilverBullet — Fitness Tracker
 
 A full-stack fitness tracking app for logging workouts, nutrition, body metrics, and training programs.
 

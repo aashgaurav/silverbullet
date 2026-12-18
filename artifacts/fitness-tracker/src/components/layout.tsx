@@ -40,7 +40,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <div className="p-6">
           <Link href="/" className="flex items-center gap-3">
             <span className="grid h-10 w-10 place-items-center rounded-xl bg-primary text-primary-foreground"><Activity className="h-5 w-5"/></span>
-            <span><span className="block font-serif text-xl font-bold tracking-tight">FitTrack</span><span className="text-[10px] font-bold uppercase tracking-[.18em] text-muted-foreground">Personal record</span></span>
+            <span><span className="block font-serif text-xl font-bold tracking-tight">SilverBullet</span><span className="text-[10px] font-bold uppercase tracking-[.18em] text-muted-foreground">Personal record</span></span>
           </Link>
         </div>
         <nav className="flex-1 px-4 space-y-2">
@@ -73,7 +73,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
       <main className="flex-1 w-full pb-20 md:pb-0 min-h-[100dvh]">
         <div className="max-w-5xl mx-auto p-4 md:p-8 w-full">
           <div className="mb-7 flex items-center justify-between border-b border-border/70 pb-4 md:hidden">
-            <Link href="/" className="flex items-center gap-2 font-serif text-lg font-bold"><span className="grid h-8 w-8 place-items-center rounded-lg bg-primary text-primary-foreground"><Activity size={17}/></span>FitTrack</Link>
+            <Link href="/" className="flex items-center gap-2 font-serif text-lg font-bold"><span className="grid h-8 w-8 place-items-center rounded-lg bg-primary text-primary-foreground"><Activity size={17}/></span>SilverBullet</Link>
             <Button variant="ghost" size="icon" aria-label="Sign out" onClick={() => signOut({ redirectUrl: import.meta.env.BASE_URL })} data-testid="button-sign-out-mobile"><LogOut size={18}/></Button>
           </div>
           {children}
