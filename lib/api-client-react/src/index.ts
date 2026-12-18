@@ -2,3 +2,5 @@ export * from "./generated/api";
 export * from "./generated/api.schemas";
 export { setBaseUrl, setAuthTokenGetter } from "./custom-fetch";
 export type { AuthTokenGetter } from "./custom-fetch";
+export { matchesExerciseSearch } from "./exercise-search";
+export type { ExerciseSearchRecord } from "./exercise-search";

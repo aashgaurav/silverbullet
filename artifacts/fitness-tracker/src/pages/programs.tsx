@@ -1,5 +1,6 @@
 import { useState } from "react";
 import {
+  matchesExerciseSearch,
   useListPrograms,
   useCreateProgram,
   useDeleteProgram,
@@ -380,7 +381,7 @@ export default function Programs() {
                 {exerciseSearch.trim() && (
                   <div className="max-h-44 overflow-y-auto rounded-lg border border-border/50">
                     {(exercises ?? []).filter(exercise =>
-                      exercise.name.toLowerCase().includes(exerciseSearch.toLowerCase())
+                      matchesExerciseSearch(exercise, exerciseSearch)
                       && !routineForm.exercises.some(item => item.exerciseId === exercise.id)
                     ).slice(0, 8).map(exercise => (
                       <button data-testid={`button-add-routine-exercise-${exercise.id}`} key={exercise.id} type="button" className="flex w-full items-center justify-between border-b border-border/40 px-3 py-2 text-left text-sm last:border-0 hover:bg-secondary/60" onClick={() => addRoutineExercise(exercise)}>
@@ -388,7 +389,7 @@ export default function Programs() {
                         <span className="text-xs uppercase text-muted-foreground">{exercise.modality} · {exercise.muscleGroup}</span>
                       </button>
                     ))}
-                    {!((exercises ?? []).some(exercise => exercise.name.toLowerCase().includes(exerciseSearch.toLowerCase()) && !routineForm.exercises.some(item => item.exerciseId === exercise.id))) && (
+                    {!((exercises ?? []).some(exercise => matchesExerciseSearch(exercise, exerciseSearch) && !routineForm.exercises.some(item => item.exerciseId === exercise.id))) && (
                       <div className="p-3 text-sm text-muted-foreground">
                         Nothing in the library matches. <button data-testid="button-create-from-routine-search" className="font-bold text-primary underline underline-offset-2" type="button" onClick={() => setCreateExerciseOpen(true)}>Create “{exerciseSearch.trim()}”</button>
                       </div>

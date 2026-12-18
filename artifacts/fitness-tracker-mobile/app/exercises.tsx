@@ -1,4 +1,4 @@
-import { useListExercises } from "@workspace/api-client-react";
+import { matchesExerciseSearch, useListExercises } from "@workspace/api-client-react";
 import { Feather } from "@expo/vector-icons";
 import React, { useMemo, useState } from "react";
 import {
@@ -83,15 +83,7 @@ export default function ExercisesScreen() {
   const filtered = useMemo(() => {
     const list = (exercises as any[]) ?? [];
     if (!search) return list;
-    const q = search.toLowerCase();
-    return list.filter(
-      (e: any) =>
-        e.name?.toLowerCase().includes(q) ||
-        e.muscleGroup?.toLowerCase().includes(q) ||
-        e.targetMuscleGroup?.toLowerCase().includes(q) ||
-        e.primaryExerciseClassification?.toLowerCase().includes(q) ||
-        e.primaryEquipment?.toLowerCase().includes(q)
-    );
+    return list.filter((exercise: any) => matchesExerciseSearch(exercise, search));
   }, [exercises, search]);
 
   const bottomPad = Platform.OS === "web" ? 34 : 16;

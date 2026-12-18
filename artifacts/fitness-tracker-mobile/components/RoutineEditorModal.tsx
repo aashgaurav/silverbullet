@@ -1,5 +1,6 @@
 import {
   getListRoutinesQueryKey,
+  matchesExerciseSearch,
   useCreateRoutine,
   useListExercises,
   useUpdateRoutine,
@@ -95,9 +96,9 @@ export function RoutineEditorModal({
   }, [visible, routine, exercises]);
 
   const filteredExercises = useMemo(() => {
-    const query = search.trim().toLowerCase();
+    const query = search.trim();
     return ((exercises as any[]) ?? [])
-      .filter((exercise) => !query || exercise.name.toLowerCase().includes(query))
+      .filter((exercise) => matchesExerciseSearch(exercise, query))
       .slice(0, 8);
   }, [exercises, search]);
 

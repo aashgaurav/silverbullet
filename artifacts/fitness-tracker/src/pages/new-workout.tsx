@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { useCreateWorkout, useListExercises, useGetProfile, useGetRoutine, getGetRoutineQueryKey, getListExercisesQueryKey, getListWorkoutsQueryKey, getGetDashboardSummaryQueryKey, getGetRecentActivityQueryKey } from "@workspace/api-client-react";
+import { matchesExerciseSearch, useCreateWorkout, useListExercises, useGetProfile, useGetRoutine, getGetRoutineQueryKey, getListExercisesQueryKey, getListWorkoutsQueryKey, getGetDashboardSummaryQueryKey, getGetRecentActivityQueryKey } from "@workspace/api-client-react";
 import type { Exercise } from "@workspace/api-client-react";
 import { useLocation, useSearch } from "wouter";
 import { Card, CardContent } from "@/components/ui/card";
@@ -197,9 +197,7 @@ function ExercisePicker({
   const [search, setSearch] = useState("");
   const [open, setOpen] = useState(false);
 
-  const filtered = exercises.filter(e =>
-    e.name.toLowerCase().includes(search.toLowerCase())
-  ).slice(0, 12);
+  const filtered = exercises.filter(e => matchesExerciseSearch(e, search)).slice(0, 12);
 
   const handleAdd = (ex: Exercise) => {
     onAdd(ex);
@@ -223,7 +221,7 @@ function ExercisePicker({
               value={search}
               onChange={e => { setSearch(e.target.value); setOpen(true); }}
               onFocus={() => setOpen(true)}
-              placeholder="Search 511 exercises…"
+              placeholder="Search by name, muscle, or equipment…"
               className="pl-8 bg-secondary/50 border-0 focus-visible:ring-1 text-sm"
             />
           </div>

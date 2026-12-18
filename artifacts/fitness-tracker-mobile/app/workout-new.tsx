@@ -1,4 +1,5 @@
 import {
+  matchesExerciseSearch,
   useListExercises,
   useCreateWorkout,
   useListRoutines,
@@ -480,9 +481,8 @@ export default function WorkoutNewScreen() {
   const filteredExercises = useMemo(() => {
     const list = (allExercises as any[]) ?? [];
     if (!search) return list.slice(0, 20);
-    const q = search.toLowerCase();
     return list
-      .filter((e: any) => e.name?.toLowerCase().includes(q))
+      .filter((exercise: any) => matchesExerciseSearch(exercise, search))
       .slice(0, 20);
   }, [allExercises, search]);
 

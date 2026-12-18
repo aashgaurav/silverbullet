@@ -16,7 +16,11 @@ export default function Nutrition() {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
 
   const { data: summary, isLoading } = useGetDailyNutritionSummary({ date });
-  const { data: foods } = useListFoods({ search: search.length > 2 ? search : undefined });
+  const {
+    data: foods,
+    isLoading: foodsLoading,
+    isError: foodsError,
+  } = useListFoods({ search: search.trim().length > 2 ? search.trim() : undefined });
   
   const createLog = useCreateNutritionLog();
   const deleteLog = useDeleteNutritionLog();
@@ -106,6 +110,15 @@ export default function Nutrition() {
                   />
                 </div>
                 <div className="h-64 overflow-y-auto space-y-2 pr-2">
+                  {foodsError ? (
+                    <div role="alert" className="py-8 text-center text-sm text-destructive">
+                      Food search could not load. Please try again.
+                    </div>
+                  ) : foodsLoading ? (
+                    <div role="status" className="py-8 text-center text-sm text-muted-foreground">
+                      Loading foods…
+                    </div>
+                  ) : null}
                   {foods?.map(food => (
                     <div key={food.id} className="flex items-center justify-between p-3 rounded-lg border border-border/50 bg-secondary/30 hover:bg-secondary/50 transition-colors">
                       <div>
@@ -117,8 +130,12 @@ export default function Nutrition() {
                       </Button>
                     </div>
                   ))}
-                  {search.length > 2 && foods?.length === 0 && (
-                    <div className="text-center py-8 text-muted-foreground">No foods found.</div>
+                  {!foodsError && !foodsLoading && foods?.length === 0 && (
+                    <div role="status" className="text-center py-8 text-muted-foreground">
+                      {search.trim().length > 2
+                        ? `No foods match “${search.trim()}”.`
+                        : "No foods are available yet."}
+                    </div>
                   )}
                 </div>
               </div>

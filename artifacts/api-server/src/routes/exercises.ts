@@ -56,9 +56,17 @@ router.get("/exercises", async (req, res): Promise<void> => {
     )!);
   }
   if (query.data.search) {
+    const searchTerm = `%${query.data.search.trim()}%`;
     conditions.push(or(
-      ilike(exercisesTable.name, `%${query.data.search}%`),
-      ilike(exercisesTable.targetMuscleGroup, `%${query.data.search}%`),
+      ilike(exercisesTable.name, searchTerm),
+      ilike(exercisesTable.muscleGroup, searchTerm),
+      ilike(exercisesTable.targetMuscleGroup, searchTerm),
+      ilike(exercisesTable.category, searchTerm),
+      ilike(exercisesTable.primaryExerciseClassification, searchTerm),
+      ilike(exercisesTable.difficultyLevel, searchTerm),
+      ilike(exercisesTable.modality, searchTerm),
+      ilike(exercisesTable.equipment, searchTerm),
+      ilike(exercisesTable.primaryEquipment, searchTerm),
     )!);
   }
   if (query.data.modality) {
