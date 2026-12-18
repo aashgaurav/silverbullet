@@ -10,15 +10,33 @@ export interface BodyMetric {
   id: number;
   date: string;
   /** @nullable */
+  programId?: number | null;
+  /** @nullable */
   weight?: number | null;
   /** @nullable */
   bodyFat?: number | null;
   /** @nullable */
   chest?: number | null;
   /** @nullable */
+  neck?: number | null;
+  /** @nullable */
   waist?: number | null;
   /** @nullable */
   hips?: number | null;
+  /** @nullable */
+  shoulders?: number | null;
+  /** @nullable */
+  leftBiceps?: number | null;
+  /** @nullable */
+  rightBiceps?: number | null;
+  /** @nullable */
+  leftTriceps?: number | null;
+  /** @nullable */
+  rightTriceps?: number | null;
+  /** @nullable */
+  leftForearm?: number | null;
+  /** @nullable */
+  rightForearm?: number | null;
   /** @nullable */
   leftArm?: number | null;
   /** @nullable */
@@ -27,6 +45,10 @@ export interface BodyMetric {
   leftThigh?: number | null;
   /** @nullable */
   rightThigh?: number | null;
+  /** @nullable */
+  leftCalf?: number | null;
+  /** @nullable */
+  rightCalf?: number | null;
   /** @nullable */
   notes?: string | null;
   createdAt: string;

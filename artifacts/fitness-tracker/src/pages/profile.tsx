@@ -1,209 +1,89 @@
+import { useEffect, useState } from "react";
 import { useTheme } from "@/components/theme-provider";
 import { Button } from "@/components/ui/button";
-import { useGetProfile, useUpdateProfile } from "@workspace/api-client-react";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useGetProfile, useUpdateProfile } from "@workspace/api-client-react";
+import { calculateAge, fromMetricLength, fromMetricWeight, toMetricLength, toMetricWeight } from "@workspace/body-composition";
 import { useQueryClient } from "@tanstack/react-query";
-import { useState, useEffect } from "react";
-import { User, Target, SunMoon } from "lucide-react";
+import { Activity, Ruler, SunMoon, Target, UserRound } from "lucide-react";
 
-export default function Profile() { 
+export default function Profile() {
   const { theme, setTheme } = useTheme();
-  const { data: profile, isLoading } = useGetProfile();
+  const { data: profile, isLoading, isError, refetch } = useGetProfile();
   const updateProfile = useUpdateProfile();
   const queryClient = useQueryClient();
-
-  const [formData, setFormData] = useState({
-    name: "",
-    age: "",
-    weightGoal: "",
-    dailyCalorieGoal: "",
-    proteinGoal: "",
-    carbsGoal: "",
-    fatGoal: "",
-    defaultSets: "3",
-    defaultReps: "10",
-    defaultRestSeconds: "90",
-  });
-
+  const [form, setForm] = useState({ name: "", dob: "", height: "", sex: "none", units: "metric", weightGoal: "", dailyCalorieGoal: "", proteinGoal: "", carbsGoal: "", fatGoal: "", defaultSets: "3", defaultReps: "10", defaultRestSeconds: "90" });
+  const [saved, setSaved] = useState(false);
+  const [formError, setFormError] = useState("");
   useEffect(() => {
-    if (profile) {
-      setFormData({
-        name: profile.name || "",
-        age: profile.age?.toString() || "",
-        weightGoal: profile.weightGoal?.toString() || "",
-        dailyCalorieGoal: profile.dailyCalorieGoal?.toString() || "",
-        proteinGoal: profile.proteinGoal?.toString() || "",
-        carbsGoal: profile.carbsGoal?.toString() || "",
-        fatGoal: profile.fatGoal?.toString() || "",
-        defaultSets: profile.defaultSets?.toString() || "3",
-        defaultReps: profile.defaultReps?.toString() || "10",
-        defaultRestSeconds: profile.defaultRestSeconds?.toString() || "90",
-      });
-    }
-  }, [profile]);
-
-  const handleSave = () => {
-    updateProfile.mutate({
-      data: {
-        name: formData.name,
-        age: parseInt(formData.age) || undefined,
-        weightGoal: parseFloat(formData.weightGoal) || undefined,
-        dailyCalorieGoal: parseInt(formData.dailyCalorieGoal) || undefined,
-        proteinGoal: parseInt(formData.proteinGoal) || undefined,
-        carbsGoal: parseInt(formData.carbsGoal) || undefined,
-        fatGoal: parseInt(formData.fatGoal) || undefined,
-        defaultSets: Math.max(1, Math.min(20, parseInt(formData.defaultSets) || 3)),
-        defaultReps: Math.max(1, Math.min(100, parseInt(formData.defaultReps) || 10)),
-        defaultRestSeconds: Math.max(15, Math.min(900, parseInt(formData.defaultRestSeconds) || 90)),
-      }
-    }, {
-      onSuccess: () => {
-        queryClient.invalidateQueries({ queryKey: ["/api/profile"] });
-      }
+    if (!profile) return;
+    setForm({
+      name: profile.name || "", dob: profile.dateOfBirth?.slice(0, 10) || "",
+      height: profile.heightCm == null ? "" : String(fromMetricLength(profile.heightCm, profile.unitSystem)),
+      sex: profile.biologicalSex ?? "none", units: profile.unitSystem,
+      weightGoal: profile.weightGoal?.toString() || "", dailyCalorieGoal: profile.dailyCalorieGoal?.toString() || "",
+      proteinGoal: profile.proteinGoal?.toString() || "", carbsGoal: profile.carbsGoal?.toString() || "",
+      fatGoal: profile.fatGoal?.toString() || "", defaultSets: String(profile.defaultSets ?? 3),
+      defaultReps: String(profile.defaultReps ?? 10), defaultRestSeconds: String(profile.defaultRestSeconds ?? 90),
     });
+  }, [profile]);
+  const age = form.dob ? calculateAge(form.dob) : null;
+  const legacyAge = profile?.age ?? null;
+  const switchUnits = (next: "metric" | "imperial") => {
+    if (next === form.units) return;
+    setForm((current) => ({
+      ...current,
+      units: next,
+      height: current.height ? String(fromMetricLength(toMetricLength(Number(current.height), current.units as "metric" | "imperial"), next)) : "",
+      weightGoal: current.weightGoal ? String(fromMetricWeight(toMetricWeight(Number(current.weightGoal), current.units as "metric" | "imperial"), next)) : "",
+    }));
   };
+  const save = () => {
+    if (form.dob && age == null) { setFormError("Enter a valid date of birth that is not in the future."); return; }
+    setFormError("");
+    setSaved(false);
+    updateProfile.mutate({ data: {
+      name: form.name,
+      ...(form.dob ? { dateOfBirth: form.dob, age: age ?? undefined } : profile?.dateOfBirth ? { dateOfBirth: null } : {}),
+      ...(form.height ? { heightCm: toMetricLength(Number(form.height), form.units as "metric" | "imperial") } : {}),
+      biologicalSex: form.sex === "none" ? null : form.sex as "male" | "female",
+      unitSystem: form.units as "metric" | "imperial",
+      ...(form.weightGoal ? { weightGoal: Number(form.weightGoal) } : {}),
+      dailyCalorieGoal: Number(form.dailyCalorieGoal) || profile?.dailyCalorieGoal || 2000,
+      proteinGoal: Number(form.proteinGoal) || profile?.proteinGoal || 150,
+      carbsGoal: Number(form.carbsGoal) || profile?.carbsGoal || 200,
+      fatGoal: Number(form.fatGoal) || profile?.fatGoal || 65,
+      defaultSets: Math.max(1, Math.min(20, Number(form.defaultSets) || 3)),
+      defaultReps: Math.max(1, Math.min(100, Number(form.defaultReps) || 10)),
+      defaultRestSeconds: Math.max(15, Math.min(900, Number(form.defaultRestSeconds) || 90)),
+    } }, { onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["/api/profile"] }); setSaved(true); }, onError: () => setSaved(false) });
+  };
+  const fieldClass = "bg-secondary/45";
 
-  if (isLoading) {
-    return <div className="p-8 animate-pulse space-y-8 max-w-3xl mx-auto">
-      <div className="h-12 w-64 bg-card rounded-lg mb-8"></div>
-      <div className="h-64 bg-card rounded-xl"></div>
-      <div className="h-64 bg-card rounded-xl"></div>
-    </div>;
-  }
+  if (isLoading) return <div className="mx-auto max-w-4xl space-y-5 p-6"><div className="h-12 w-48 animate-pulse rounded-xl bg-muted"/><div className="h-52 animate-pulse rounded-2xl bg-muted"/><div className="h-64 animate-pulse rounded-2xl bg-muted"/></div>;
+  if (isError) return <div className="mx-auto max-w-3xl rounded-2xl border bg-card p-8"><h1 className="text-2xl font-black">Profile unavailable</h1><p className="mt-2 text-muted-foreground">We could not load your saved training preferences.</p><Button className="mt-5" onClick={() => refetch()} data-testid="profile-retry">Retry</Button></div>;
 
-  return (
-    <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500 max-w-3xl mx-auto">
-      <div className="flex justify-between items-center">
-        <div>
-          <h1 className="text-3xl font-black uppercase tracking-tight">Profile</h1>
-          <p className="text-muted-foreground mt-1">Manage your identity and goals.</p>
-        </div>
-        <Button onClick={handleSave} disabled={updateProfile.isPending} className="font-bold uppercase tracking-wider rounded-full px-8 shadow-lg shadow-primary/20">
-          {updateProfile.isPending ? "Saving..." : "Save Changes"}
-        </Button>
-      </div>
-
-      <div className="grid gap-8">
-        <Card className="border-border/50 shadow-sm">
-          <CardHeader className="border-b border-border/50 bg-secondary/20">
-            <CardTitle className="flex items-center gap-2 uppercase tracking-tight font-black">
-              <User className="h-5 w-5 text-primary" /> Personal Info
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="p-6 space-y-4">
-            <div className="grid sm:grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Name</label>
-                <Input value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} className="bg-secondary/50 border-0" />
-              </div>
-              <div className="space-y-2">
-                <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Age</label>
-                <Input type="number" value={formData.age} onChange={e => setFormData({...formData, age: e.target.value})} className="bg-secondary/50 border-0" />
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="border-border/50 shadow-sm">
-          <CardHeader className="border-b border-border/50 bg-secondary/20">
-            <CardTitle className="flex items-center gap-2 uppercase tracking-tight font-black">
-              <Target className="h-5 w-5 text-primary" /> Workout Defaults
-            </CardTitle>
-            <CardDescription>
-              New exercises start with these values. Adjust the rest timer in 15-second steps during a workout.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="p-6">
-            <div className="grid sm:grid-cols-3 gap-4">
-              <div className="space-y-2">
-                <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Default Sets</label>
-                <Input type="number" min="1" max="20" value={formData.defaultSets} onChange={e => setFormData({...formData, defaultSets: e.target.value})} className="bg-secondary/50 border-0" />
-              </div>
-              <div className="space-y-2">
-                <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Default Reps</label>
-                <Input type="number" min="1" max="100" value={formData.defaultReps} onChange={e => setFormData({...formData, defaultReps: e.target.value})} className="bg-secondary/50 border-0" />
-              </div>
-              <div className="space-y-2">
-                <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Rest Timer (seconds)</label>
-                <Input type="number" min="15" max="900" step="15" value={formData.defaultRestSeconds} onChange={e => setFormData({...formData, defaultRestSeconds: e.target.value})} className="bg-secondary/50 border-0" />
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="border-border/50 shadow-sm">
-          <CardHeader className="border-b border-border/50 bg-secondary/20">
-            <CardTitle className="flex items-center gap-2 uppercase tracking-tight font-black">
-              <Target className="h-5 w-5 text-primary" /> Nutrition & Body Goals
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="p-6 space-y-6">
-            <div className="grid sm:grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Target Weight (kg)</label>
-                <Input type="number" value={formData.weightGoal} onChange={e => setFormData({...formData, weightGoal: e.target.value})} className="bg-secondary/50 border-0" />
-              </div>
-              <div className="space-y-2">
-                <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Daily Calories (kcal)</label>
-                <Input type="number" value={formData.dailyCalorieGoal} onChange={e => setFormData({...formData, dailyCalorieGoal: e.target.value})} className="bg-secondary/50 border-0 border-primary/50 focus-visible:ring-primary" />
-              </div>
-            </div>
-
-            <div className="pt-4 border-t border-border/50">
-              <h3 className="text-sm font-bold uppercase tracking-widest text-muted-foreground mb-4">Macro Split (grams)</h3>
-              <div className="grid grid-cols-3 gap-4">
-                <div className="space-y-2">
-                  <label className="text-xs font-bold uppercase tracking-wider text-blue-500">Protein</label>
-                  <Input type="number" value={formData.proteinGoal} onChange={e => setFormData({...formData, proteinGoal: e.target.value})} className="bg-secondary/50 border-0" />
-                </div>
-                <div className="space-y-2">
-                  <label className="text-xs font-bold uppercase tracking-wider text-green-500">Carbs</label>
-                  <Input type="number" value={formData.carbsGoal} onChange={e => setFormData({...formData, carbsGoal: e.target.value})} className="bg-secondary/50 border-0" />
-                </div>
-                <div className="space-y-2">
-                  <label className="text-xs font-bold uppercase tracking-wider text-yellow-500">Fat</label>
-                  <Input type="number" value={formData.fatGoal} onChange={e => setFormData({...formData, fatGoal: e.target.value})} className="bg-secondary/50 border-0" />
-                </div>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="border-border/50 shadow-sm">
-          <CardHeader className="border-b border-border/50 bg-secondary/20">
-            <CardTitle className="flex items-center gap-2 uppercase tracking-tight font-black">
-              <SunMoon className="h-5 w-5 text-primary" /> Appearance
-            </CardTitle>
-            <CardDescription>Customize how the app looks.</CardDescription>
-          </CardHeader>
-          <CardContent className="p-6">
-            <div className="flex gap-4">
-              <Button 
-                variant={theme === 'light' ? 'default' : 'secondary'} 
-                onClick={() => setTheme('light')}
-                className={`flex-1 font-bold uppercase tracking-wider ${theme === 'light' ? 'shadow-md shadow-primary/20' : ''}`}
-              >
-                Light
-              </Button>
-              <Button 
-                variant={theme === 'dark' ? 'default' : 'secondary'} 
-                onClick={() => setTheme('dark')}
-                className={`flex-1 font-bold uppercase tracking-wider ${theme === 'dark' ? 'shadow-md shadow-primary/20' : ''}`}
-              >
-                Dark
-              </Button>
-              <Button 
-                variant={theme === 'system' ? 'default' : 'secondary'} 
-                onClick={() => setTheme('system')}
-                className={`flex-1 font-bold uppercase tracking-wider ${theme === 'system' ? 'shadow-md shadow-primary/20' : ''}`}
-              >
-                System
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-    </div>
-  ); 
+  return <main className="mx-auto max-w-4xl space-y-7 pb-10">
+    <header className="flex flex-wrap items-end justify-between gap-4"><div><p className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-[.2em] text-primary"><Activity size={15}/>Your training setup</p><h1 className="text-4xl font-black tracking-tight sm:text-5xl">Profile</h1><p className="mt-2 text-muted-foreground">Keep the details behind your progress accurate.</p></div>
+      <Button onClick={save} disabled={updateProfile.isPending} className="h-11 rounded-full px-6 font-bold" data-testid="save-profile">{updateProfile.isPending?"Saving…":saved?"Saved":"Save changes"}</Button>
+    </header>
+    <Card className="overflow-hidden border-border/70 shadow-sm"><CardHeader className="border-b bg-secondary/35"><CardTitle className="flex items-center gap-2 text-xl font-black"><UserRound className="h-5 w-5 text-primary"/>Personal details</CardTitle><CardDescription>Used for body-composition estimates and your personal record.</CardDescription></CardHeader>
+      <CardContent className="grid gap-5 p-5 sm:grid-cols-2 sm:p-7">
+        <label className="space-y-1.5 text-xs font-bold uppercase tracking-wider text-muted-foreground">Name<Input data-testid="profile-name" value={form.name} onChange={(e)=>setForm({...form,name:e.target.value})} className={`mt-1.5 h-11 text-sm font-normal normal-case tracking-normal ${fieldClass}`}/></label>
+        <label className="space-y-1.5 text-xs font-bold uppercase tracking-wider text-muted-foreground">Date of birth<Input data-testid="profile-dob" type="date" value={form.dob} max={new Date().toISOString().slice(0,10)} onChange={(e)=>setForm({...form,dob:e.target.value})} className={`mt-1.5 h-11 text-sm font-normal normal-case tracking-normal ${fieldClass}`}/><span className="block pt-1 text-xs font-normal normal-case tracking-normal text-muted-foreground">{age != null ? `Derived age: ${age}` : legacyAge != null && !profile?.dateOfBirth ? `Legacy age on file: ${legacyAge}. Add date of birth to calculate age accurately.` : "Age is calculated from your date of birth."}</span></label>
+        <label className="space-y-1.5 text-xs font-bold uppercase tracking-wider text-muted-foreground">Height ({form.units==="imperial"?"in":"cm"})<Input data-testid="profile-height" type="number" inputMode="decimal" value={form.height} onChange={(e)=>setForm({...form,height:e.target.value})} className={`mt-1.5 h-11 text-sm font-normal normal-case tracking-normal ${fieldClass}`}/></label>
+        <label className="space-y-1.5 text-xs font-bold uppercase tracking-wider text-muted-foreground">Biological sex for estimates<Select value={form.sex} onValueChange={(sex)=>setForm({...form,sex})}><SelectTrigger data-testid="profile-sex" className={`mt-1.5 h-11 text-sm font-normal normal-case tracking-normal ${fieldClass}`}><SelectValue/></SelectTrigger><SelectContent><SelectItem value="none">Not set</SelectItem><SelectItem value="male">Male</SelectItem><SelectItem value="female">Female</SelectItem></SelectContent></Select></label>
+        <div className="space-y-2 sm:col-span-2"><p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Measurement units</p><div className="grid grid-cols-2 gap-2">{(["metric","imperial"] as const).map((u)=><button key={u} data-testid={`profile-units-${u}`} aria-pressed={form.units===u} onClick={()=>switchUnits(u)} className={`rounded-xl border px-4 py-3 text-left transition-colors ${form.units===u?"border-primary bg-primary/10":"bg-background hover:bg-secondary"}`}><span className="block font-bold">{u==="metric"?"Metric":"US customary"}</span><span className="mt-0.5 block text-xs text-muted-foreground">{u==="metric"?"kg · cm":"lb · in"}</span></button>)}</div></div>
+      </CardContent></Card>
+    <Card className="border-border/70 shadow-sm"><CardHeader className="border-b bg-secondary/35"><CardTitle className="flex items-center gap-2 text-xl font-black"><Target className="h-5 w-5 text-primary"/>Goals & defaults</CardTitle><CardDescription>Keep your existing targets; tune them when your training week changes.</CardDescription></CardHeader><CardContent className="space-y-6 p-5 sm:p-7">
+      <div className="grid gap-4 sm:grid-cols-2"><label className="space-y-1.5 text-xs font-bold uppercase tracking-wider text-muted-foreground">Target weight ({form.units==="imperial"?"lb":"kg"})<Input data-testid="profile-weight-goal" type="number" value={form.weightGoal} onChange={(e)=>setForm({...form,weightGoal:e.target.value})} className={`mt-1.5 h-11 ${fieldClass}`}/></label><label className="space-y-1.5 text-xs font-bold uppercase tracking-wider text-muted-foreground">Daily calories<Input data-testid="profile-calorie-goal" type="number" value={form.dailyCalorieGoal} onChange={(e)=>setForm({...form,dailyCalorieGoal:e.target.value})} className={`mt-1.5 h-11 ${fieldClass}`}/></label></div>
+      <div><p className="mb-3 text-xs font-bold uppercase tracking-wider text-muted-foreground">Daily macro targets · grams</p><div className="grid grid-cols-3 gap-3">{[["Protein","proteinGoal"],["Carbs","carbsGoal"],["Fat","fatGoal"]].map(([label,key])=><label key={key} className="space-y-1.5 text-xs font-semibold text-muted-foreground">{label}<Input data-testid={`profile-${key}`} type="number" value={(form as any)[key]} onChange={(e)=>setForm({...form,[key]:e.target.value})} className={`h-11 ${fieldClass}`}/></label>)}</div></div>
+      <div className="border-t pt-5"><div className="mb-3"><h3 className="font-black">Workout defaults</h3><p className="text-sm text-muted-foreground">Starting values for a new exercise.</p></div><div className="grid grid-cols-3 gap-3">{[["Sets","defaultSets"],["Reps","defaultReps"],["Rest · sec","defaultRestSeconds"]].map(([label,key])=><label key={key} className="space-y-1.5 text-xs font-semibold text-muted-foreground">{label}<Input data-testid={`profile-${key}`} type="number" value={(form as any)[key]} onChange={(e)=>setForm({...form,[key]:e.target.value})} className={`h-11 ${fieldClass}`}/></label>)}</div></div>
+    </CardContent></Card>
+    <Card className="border-border/70 shadow-sm"><CardHeader className="border-b bg-secondary/35"><CardTitle className="flex items-center gap-2 text-xl font-black"><SunMoon className="h-5 w-5 text-primary"/>Appearance</CardTitle><CardDescription>Choose how Silver Bullet looks on this device.</CardDescription></CardHeader><CardContent className="grid gap-3 p-5 sm:grid-cols-3 sm:p-7">{(["light","dark","system"] as const).map((option)=><Button key={option} data-testid={`theme-${option}`} variant={theme===option?"default":"outline"} onClick={()=>setTheme(option)} className="h-11 capitalize">{option}</Button>)}</CardContent></Card>
+    {(formError || updateProfile.isError) && <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">{formError || "Your changes could not be saved. Check your connection and try again."}</p>}
+    <p className="flex items-center gap-2 text-xs text-muted-foreground"><Ruler size={14}/>Changes are stored in centimeters and kilograms so your history stays consistent across unit preferences.</p>
+  </main>;
 }

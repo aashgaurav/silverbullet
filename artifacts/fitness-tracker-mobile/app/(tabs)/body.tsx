@@ -1,340 +1,134 @@
-import {
-  useListBodyMetrics,
-  useGetBodyProgress,
-} from "@workspace/api-client-react";
+import { useCreateBodyMetric, useDeleteBodyMetric, useGetBodyProgress, useGetProfile, useListBodyMetrics, useListPrograms, useUpdateBodyMetric, useUpdateProfile } from "@workspace/api-client-react";
+import { calculateBodyComposition, fromMetricLength, fromMetricWeight, toMetricLength, toMetricWeight } from "@workspace/body-composition";
+import { useQueryClient } from "@tanstack/react-query";
 import { Feather } from "@expo/vector-icons";
-import React from "react";
-import {
-  ActivityIndicator,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import React, { useEffect, useMemo, useState } from "react";
+import { ActivityIndicator, Alert, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import Svg, { Circle, Line, Polyline } from "react-native-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-
 import { useColors } from "@/hooks/useColors";
+import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
 
-function MetricRow({
-  metric,
-  colors,
-}: {
-  metric: any;
-  colors: ReturnType<typeof useColors>;
-}) {
-  const date = new Date(
-    metric.date ?? metric.recordedAt ?? metric.createdAt
-  );
-  const label = date.toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-  });
-  return (
-    <View
-      style={[styles.metricRow, { borderTopColor: colors.border }]}
-    >
-      <Text style={[styles.metricDate, { color: colors.mutedForeground }]}>
-        {label}
-      </Text>
-      {metric.weight != null && (
-        <View style={styles.metricValue}>
-          <Text style={[styles.metricNum, { color: colors.foreground }]}>
-            {Number(metric.weight).toFixed(1)}
-          </Text>
-          <Text style={[styles.metricUnit, { color: colors.mutedForeground }]}>
-            kg
-          </Text>
-        </View>
-      )}
-      {metric.bodyFat != null && (
-        <View style={styles.metricValue}>
-          <Text style={[styles.metricNum, { color: colors.foreground }]}>
-            {Number(metric.bodyFat).toFixed(1)}
-          </Text>
-          <Text style={[styles.metricUnit, { color: colors.mutedForeground }]}>
-            %bf
-          </Text>
-        </View>
-      )}
-    </View>
-  );
+const fields = [
+  ["weight","Weight","weight"],["bodyFat","Body fat","percent"],["neck","Neck","length"],["chest","Chest","length"],["waist","Waist","length"],["hips","Hips","length"],["shoulders","Shoulders","length"],
+  ["leftBiceps","Left bicep","length"],["rightBiceps","Right bicep","length"],["leftTriceps","Left tricep","length"],["rightTriceps","Right tricep","length"],["leftForearm","Left forearm","length"],["rightForearm","Right forearm","length"],["leftArm","Legacy left arm","length"],["rightArm","Legacy right arm","length"],
+  ["leftThigh","Left thigh","length"],["rightThigh","Right thigh","length"],["leftCalf","Left calf","length"],["rightCalf","Right calf","length"],
+] as const;
+type FieldKey = typeof fields[number][0];
+type Draft = Record<FieldKey,string> & {date:string};
+const freshDraft = ():Draft => Object.fromEntries([["date",new Date().toISOString().slice(0,10)],...fields.map(([key])=>[key,""])]) as Draft;
+const options = [{key:"weight",label:"Weight",kind:"weight"},{key:"bodyFat",label:"Body fat",kind:"percent"},...fields.filter(f=>f[2]==="length").map(f=>({key:f[0],label:f[1],kind:"length"}))];
+type Colors = ReturnType<typeof useColors>;
+
+function NumericInput({label,value,onChange,unit,colors,testID,disabled=false,keyboardType="decimal-pad"}:{label:string;value:string;onChange:(v:string)=>void;unit:string;colors:Colors;testID:string;disabled?:boolean;keyboardType?:"decimal-pad"|"numbers-and-punctuation"}) {
+  return <View style={styles.inputWrap}><Text style={[styles.label,{color:colors.mutedForeground}]}>{label}{unit?` · ${unit}`:""}</Text><TextInput testID={testID} accessibilityLabel={`${label} ${unit}`} value={value} onChangeText={onChange} keyboardType={keyboardType} editable={!disabled} selectTextOnFocus placeholder="—" placeholderTextColor={colors.mutedForeground} style={[styles.input,{backgroundColor:colors.muted,color:colors.foreground,borderColor:colors.border,opacity:disabled?.65:1}]}/></View>;
 }
-
-function MiniChart({
-  data,
-  colors,
-}: {
-  data: number[];
-  colors: ReturnType<typeof useColors>;
-}) {
-  if (data.length < 2) return null;
-  const min = Math.min(...data);
-  const max = Math.max(...data);
-  const range = max - min || 1;
-  return (
-    <View style={styles.miniChart}>
-      {data.map((v, i) => {
-        const fill = range > 0 ? (v - min) / range : 0.5;
-        return (
-          <View
-            key={i}
-            style={[
-              styles.miniBar,
-              { backgroundColor: colors.muted, height: 48 },
-            ]}
-          >
-            <View
-              style={[
-                styles.miniBarFill,
-                {
-                  backgroundColor: colors.primary,
-                  height: `${fill * 100}%` as any,
-                },
-              ]}
-            />
-          </View>
-        );
-      })}
-    </View>
-  );
+function Chip({label,active,onPress,colors,testID}:{label:string;active:boolean;onPress:()=>void;colors:Colors;testID:string}) {
+  return <Pressable testID={testID} accessibilityRole="button" accessibilityState={{selected:active}} onPress={onPress} style={[styles.chip,{backgroundColor:active?colors.primary:colors.muted,borderColor:active?colors.primary:colors.border}]}><Text style={[styles.chipText,{color:active?colors.primaryForeground:colors.foreground}]}>{label}</Text></Pressable>;
+}
+function ProgramPicker({value,items,onChange,colors,testID}:{value:string;items:{value:string;label:string}[];onChange:(value:string)=>void;colors:Colors;testID:string}) {
+  const [open,setOpen]=useState(false);
+  const selected=items.find(item=>item.value===value)?.label??"Select program";
+  return <View style={styles.programPicker}><Pressable testID={testID} accessibilityRole="button" accessibilityState={{expanded:open}} onPress={()=>setOpen(!open)} style={[styles.metricDropdown,{borderColor:colors.border,backgroundColor:colors.muted}]}><Text style={[styles.dropdownText,{color:colors.foreground}]}>{selected}</Text><Feather name={open?"chevron-up":"chevron-down"} size={17} color={colors.mutedForeground}/></Pressable>{open&&<View style={[styles.programMenu,{borderColor:colors.border,backgroundColor:colors.card}]}>{items.map(item=><Pressable key={item.value} testID={`${testID}-option-${item.value}`} onPress={()=>{onChange(item.value);setOpen(false);}} style={[styles.programOption,{borderBottomColor:colors.border}]}><Text style={[styles.bodyText,{color:item.value===value?colors.primary:colors.foreground,marginTop:0}]}>{item.label}</Text></Pressable>)}</View>}</View>;
+}
+function TrendChart({data,colors}:{data:{date:string;value:number}[];colors:Colors}) {
+  if(data.length<2)return <View style={styles.chartEmpty}><Text style={{color:colors.mutedForeground}}>Log another reading to reveal your trend.</Text></View>;
+  const width=310,height=150,pad=16,min=Math.min(...data.map(d=>d.value)),max=Math.max(...data.map(d=>d.value)),range=max-min||1;
+  const coords=data.map((d,i)=>`${pad+i*(width-pad*2)/(data.length-1)},${height-pad-((d.value-min)/range)*(height-pad*2)}`).join(" ");
+  return <View><Svg width="100%" height={height} viewBox={`0 0 ${width} ${height}`}><Line x1={pad} y1={height/2} x2={width-pad} y2={height/2} stroke={colors.border} strokeDasharray="4 5"/><Polyline points={coords} fill="none" stroke={colors.primary} strokeWidth="3" strokeLinejoin="round" strokeLinecap="round"/>{data.map((d,i)=><Circle key={`${d.date}-${i}`} cx={pad+i*(width-pad*2)/(data.length-1)} cy={height-pad-((d.value-min)/range)*(height-pad*2)} r="4" fill={colors.card} stroke={colors.primary} strokeWidth="2"/>)}</Svg><View style={styles.chartFoot}><Text style={[styles.small,{color:colors.mutedForeground}]}>{new Date(`${data[0].date}T12:00:00`).toLocaleDateString(undefined,{month:"short",day:"numeric"})}</Text><Text style={[styles.small,{color:colors.mutedForeground}]}>{new Date(`${data[data.length-1].date}T12:00:00`).toLocaleDateString(undefined,{month:"short",day:"numeric"})}</Text></View></View>;
 }
 
 export default function BodyScreen() {
-  const colors = useColors();
-  const insets = useSafeAreaInsets();
-  const { data: metrics, isLoading } = useListBodyMetrics();
-  const { data: progress } = useGetBodyProgress();
-
-  const topPad = Platform.OS === "web" ? 67 : insets.top;
-  const bottomPad = Platform.OS === "web" ? 34 : 100;
-
-  const metricList = (metrics as any[]) ?? [];
-  const weights = metricList
-    .map((m: any) => Number(m.weight))
-    .filter((v) => !isNaN(v) && v > 0);
-  const latest = metricList[metricList.length - 1];
-  const oldest = metricList[0];
-  const delta =
-    latest && oldest && latest.weight && oldest.weight
-      ? Number(latest.weight) - Number(oldest.weight)
-      : null;
-
-  return (
-    <ScrollView
-      style={[styles.root, { backgroundColor: colors.background }]}
-      contentContainerStyle={{
-        paddingTop: topPad + 16,
-        paddingBottom: bottomPad,
-        paddingHorizontal: 16,
-      }}
-      showsVerticalScrollIndicator={false}
-    >
-      <Text style={[styles.heading, { color: colors.foreground }]}>BODY</Text>
-      <Text style={[styles.subheading, { color: colors.mutedForeground }]}>
-        Metrics & progress
-      </Text>
-
-      {isLoading ? (
-        <ActivityIndicator
-          color={colors.primary}
-          style={{ marginVertical: 24 }}
-        />
-      ) : (
-        <>
-          <View style={styles.statsRow}>
-            <View
-              style={[
-                styles.statCard,
-                { backgroundColor: colors.card, borderColor: colors.border },
-              ]}
-            >
-              <Text
-                style={[styles.statLabel, { color: colors.mutedForeground }]}
-              >
-                CURRENT
-              </Text>
-              <Text style={[styles.statNum, { color: colors.foreground }]}>
-                {latest?.weight
-                  ? `${Number(latest.weight).toFixed(1)} kg`
-                  : "—"}
-              </Text>
-            </View>
-            <View
-              style={[
-                styles.statCard,
-                { backgroundColor: colors.card, borderColor: colors.border },
-              ]}
-            >
-              <Text
-                style={[styles.statLabel, { color: colors.mutedForeground }]}
-              >
-                CHANGE
-              </Text>
-              <Text
-                style={[
-                  styles.statNum,
-                  {
-                    color:
-                      delta != null && delta < 0
-                        ? "#10b981"
-                        : delta != null && delta > 0
-                        ? colors.destructive
-                        : colors.foreground,
-                  },
-                ]}
-              >
-                {delta != null
-                  ? `${delta > 0 ? "+" : ""}${delta.toFixed(1)} kg`
-                  : "—"}
-              </Text>
-            </View>
-            <View
-              style={[
-                styles.statCard,
-                { backgroundColor: colors.card, borderColor: colors.border },
-              ]}
-            >
-              <Text
-                style={[styles.statLabel, { color: colors.mutedForeground }]}
-              >
-                ENTRIES
-              </Text>
-              <Text style={[styles.statNum, { color: colors.foreground }]}>
-                {metricList.length}
-              </Text>
-            </View>
-          </View>
-
-          {weights.length > 1 && (
-            <View
-              style={[
-                styles.chartCard,
-                { backgroundColor: colors.card, borderColor: colors.border },
-              ]}
-            >
-              <Text
-                style={[styles.sectionTitle, { color: colors.foreground }]}
-              >
-                Weight Trend
-              </Text>
-              <MiniChart data={weights.slice(-14)} colors={colors} />
-              <View style={styles.chartLabels}>
-                <Text
-                  style={[
-                    styles.chartLabel,
-                    { color: colors.mutedForeground },
-                  ]}
-                >
-                  {weights.length > 14 ? "14 days ago" : `${weights.length} entries`}
-                </Text>
-                <Text
-                  style={[
-                    styles.chartLabel,
-                    { color: colors.mutedForeground },
-                  ]}
-                >
-                  Today
-                </Text>
-              </View>
-            </View>
-          )}
-
-          <View
-            style={[
-              styles.historyCard,
-              { backgroundColor: colors.card, borderColor: colors.border },
-            ]}
-          >
-            <Text style={[styles.sectionTitle, { color: colors.foreground }]}>
-              History
-            </Text>
-            {metricList.length === 0 ? (
-              <View style={styles.emptyState}>
-                <Feather
-                  name="activity"
-                  size={32}
-                  color={colors.mutedForeground}
-                />
-                <Text
-                  style={[styles.emptyText, { color: colors.mutedForeground }]}
-                >
-                  No measurements yet
-                </Text>
-              </View>
-            ) : (
-              [...metricList].reverse().map((m: any, idx: number) => (
-                <MetricRow key={idx} metric={m} colors={colors} />
-              ))
-            )}
-          </View>
-        </>
-      )}
-    </ScrollView>
-  );
+  const colors=useColors(), insets=useSafeAreaInsets(), queryClient=useQueryClient();
+  const metricsQuery=useListBodyMetrics({limit:1000}), progressQuery=useGetBodyProgress(), profileQuery=useGetProfile(), programsQuery=useListPrograms();
+  const create=useCreateBodyMetric(), update=useUpdateBodyMetric(), remove=useDeleteBodyMetric(), updateProfile=useUpdateProfile();
+  const metrics=useMemo(()=>([...(metricsQuery.data??[])].sort((a,b)=>a.date.localeCompare(b.date))),[metricsQuery.data]);
+  const programs=programsQuery.data??[],activeProgram=programs.find(program=>program.isActive);
+  const entryProgramOptions=[{value:"none",label:"No program"},...programs.map(program=>({value:String(program.id),label:`${program.name}${program.isActive?" · Active":""}`}))];
+  const compareProgramOptions=[{value:"all",label:"All logs"},{value:"none",label:"Unassigned logs"},...programs.map(program=>({value:String(program.id),label:program.name}))];
+  const profile=profileQuery.data;
+  const [units,setUnits]=useState<"metric"|"imperial">(profile?.unitSystem??"metric");
+  const [tab,setTab]=useState<"trend"|"compare"|"calculator"|"log">("trend");
+  const [metricKey,setMetricKey]=useState("weight");
+  const [metricPickerOpen,setMetricPickerOpen]=useState(false);
+  const [entryProgramId,setEntryProgramId]=useState("unset");
+  const [comparisonProgramId,setComparisonProgramId]=useState("all");
+  const [draft,setDraft]=useState<Draft>(freshDraft);
+  const [editing,setEditing]=useState<number|null>(null);
+  const [calc,setCalc]=useState({height:"",weight:"",neck:"",waist:"",hips:"",sex:profile?.biologicalSex??""});
+  const [message,setMessage]=useState("");
+  useEffect(()=>{if(!profile)return;setUnits(profile.unitSystem);setCalc(previous=>({...previous,sex:previous.sex||profile.biologicalSex||"",height:previous.height||(profile.heightCm==null?"":String(fromMetricLength(profile.heightCm,profile.unitSystem)))}));},[profile]);
+  useEffect(()=>{if(entryProgramId==="unset"&&programsQuery.data)setEntryProgramId(activeProgram?String(activeProgram.id):"none");},[activeProgram,entryProgramId,programsQuery.data]);
+  const top=Platform.OS==="web"?67:insets.top;
+  const bottom=Platform.OS==="web"?34:100;
+  const current=metrics[metrics.length-1], earliest=metrics[0];
+  const compared=comparisonProgramId==="all"?metrics:metrics.filter(m=>comparisonProgramId==="none"?m.programId==null:String(m.programId)===comparisonProgramId);
+  const compareFirst=compared[0],compareLatest=compared[compared.length-1];
+  const selected=options.find(o=>o.key===metricKey)??options[0];
+  const chart=useMemo(()=>metrics.flatMap(m=>{const v=(m as any)[metricKey];return v==null?[]:[{date:m.date,value:selected.kind==="weight"?fromMetricWeight(Number(v),units):selected.kind==="length"?fromMetricLength(Number(v),units):Number(v)}]}),[metrics,metricKey,selected.kind,units]);
+  const comp=calculateBodyComposition({biologicalSex:calc.sex?calc.sex as "male"|"female":null,unitSystem:units,height:calc.height?Number(calc.height):null,weight:calc.weight?Number(calc.weight):null,neck:calc.neck?Number(calc.neck):null,waist:calc.waist?Number(calc.waist):null,hips:calc.hips?Number(calc.hips):null});
+  const invalidate=()=>{queryClient.invalidateQueries({queryKey:["/api/body-metrics"]});queryClient.invalidateQueries({queryKey:["/api/body-metrics/progress"]});};
+  const showEdit=(m:any)=>{const d=freshDraft();d.date=m.date.slice(0,10);setEntryProgramId(m.programId==null?"none":String(m.programId));fields.forEach(([k,,kind])=>{if(m[k]!=null)d[k]=String(kind==="weight"?fromMetricWeight(Number(m[k]),units):kind==="length"?fromMetricLength(Number(m[k]),units):m[k])});setDraft(d);setEditing(m.id);setMessage("");setTab("log");};
+  const saveLog=()=>{const data:any={date:draft.date,programId:entryProgramId==="none"?null:Number(entryProgramId)};fields.forEach(([k,,kind])=>{if(draft[k].trim())data[k]=kind==="weight"?toMetricWeight(Number(draft[k]),units):kind==="length"?toMetricLength(Number(draft[k]),units):Number(draft[k])});if(Object.keys(data).length===2){setMessage("Enter at least one measurement.");return;}const ok=()=>{invalidate();setDraft(freshDraft());setEditing(null);setMessage("Saved to your log.");};if(editing!=null)update.mutate({id:editing,data},{onSuccess:ok,onError:()=>setMessage("Save failed. Try again.")});else create.mutate({data},{onSuccess:ok,onError:()=>setMessage("Save failed. Try again.")});};
+  const saveCalc=()=>{if(!profile)return;updateProfile.mutate({data:{unitSystem:units,...(calc.height?{heightCm:toMetricLength(Number(calc.height),units)}:{}),...(calc.sex?{biologicalSex:calc.sex as "male"|"female"}:{})}},{onSuccess:()=>queryClient.invalidateQueries({queryKey:["/api/profile"]})});};
+  const switchUnits=(next:"metric"|"imperial")=>{if(next===units)return;setCalc(prev=>({...prev,height:prev.height?String(fromMetricLength(toMetricLength(Number(prev.height),units),next)):"",neck:prev.neck?String(fromMetricLength(toMetricLength(Number(prev.neck),units),next)):"",waist:prev.waist?String(fromMetricLength(toMetricLength(Number(prev.waist),units),next)):"",hips:prev.hips?String(fromMetricLength(toMetricLength(Number(prev.hips),units),next)):"",weight:prev.weight?String(fromMetricWeight(toMetricWeight(Number(prev.weight),units),next)):""}));setUnits(next);};
+  const lengthUnit=units==="imperial"?"in":"cm",weightUnit=units==="imperial"?"lb":"kg";
+  const display=(v:number|null|undefined,kind:string)=>v==null?"—":`${(kind==="weight"?fromMetricWeight(v,units):kind==="length"?fromMetricLength(v,units):v).toFixed(1)} ${kind==="weight"?weightUnit:kind==="length"?lengthUnit:"%"}`;
+  const changed=(keys:string[])=>!!compareFirst&&!!compareLatest&&keys.some(k=>(compareFirst as any)[k]!=null&&(compareLatest as any)[k]!=null&&Number((compareFirst as any)[k])!==Number((compareLatest as any)[k]));
+  const bmiMarker=comp.bmi==null?null:Math.max(0,Math.min(100,((comp.bmi-15)/20)*100));
+  const totalMass=(comp.leanMass??0)+(comp.fatMass??0),leanShare=totalMass>0?((comp.leanMass??0)/totalMass)*100:null;
+  useEffect(()=>{if(metricsQuery.isLoading||profileQuery.isLoading)return;const displayUnits=profile?.unitSystem??units;setCalc(previous=>({...previous,height:previous.height||(profile?.heightCm==null?"":String(fromMetricLength(profile.heightCm,displayUnits))),weight:previous.weight||(current?.weight==null?"":String(fromMetricWeight(current.weight,displayUnits))),neck:previous.neck||(current?.neck==null?"":String(fromMetricLength(current.neck,displayUnits))),waist:previous.waist||(current?.waist==null?"":String(fromMetricLength(current.waist,displayUnits))),hips:previous.hips||(current?.hips==null?"":String(fromMetricLength(current.hips,displayUnits))),sex:previous.sex||profile?.biologicalSex||""}));},[current,profile,units,metricsQuery.isLoading,profileQuery.isLoading]);
+  const card={backgroundColor:colors.card,borderColor:colors.border};
+  if(metricsQuery.isLoading||profileQuery.isLoading||programsQuery.isLoading)return <View style={[styles.center,{backgroundColor:colors.background,paddingTop:top}]}><View style={[styles.skeleton,{backgroundColor:colors.muted}]}/><View style={[styles.skeleton,{backgroundColor:colors.muted,height:180}]}/></View>;
+  if(metricsQuery.isError||profileQuery.isError||progressQuery.isError||programsQuery.isError)return <View style={[styles.center,{backgroundColor:colors.background,paddingTop:top}]}><Text style={[styles.title,{color:colors.foreground}]}>Body data unavailable</Text><Text style={[styles.bodyText,{color:colors.mutedForeground}]}>Your saved record could not be loaded.</Text><Pressable testID="body-retry" onPress={()=>{metricsQuery.refetch();profileQuery.refetch();progressQuery.refetch();programsQuery.refetch();}} style={[styles.primaryButton,{backgroundColor:colors.primary}]}><Text style={styles.primaryText}>Retry</Text></Pressable></View>;
+  return <KeyboardAwareScrollViewCompat style={{flex:1,backgroundColor:colors.background}} contentContainerStyle={{paddingTop:top+14,paddingBottom:bottom,paddingHorizontal:16}} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" bottomOffset={32} showsVerticalScrollIndicator={false}>
+    <View style={styles.header}><View style={styles.eyebrow}><Feather name="activity" size={14} color={colors.primary}/><Text style={[styles.eyebrowText,{color:colors.primary}]}>TRAINING RECORD</Text></View><Text style={[styles.title,{color:colors.foreground}]}>Body, measured.</Text><Text style={[styles.bodyText,{color:colors.mutedForeground}]}>Scale weight and tape measures, collected over time.</Text></View>
+    <View style={styles.statRow}>{[{label:"LATEST",value:display(current?.weight,"weight")},{label:"ENTRIES",value:String(metrics.length)}].map(item=><View key={item.label} style={[styles.stat,{...card}]}><Text style={[styles.label,{color:colors.mutedForeground}]}>{item.label}</Text><Text style={[styles.statValue,{color:colors.foreground}]}>{item.value}</Text></View>)}</View>
+    <View style={styles.tabWrap}>{([{key:"trend",label:"Trend"},{key:"compare",label:"Entire body"},{key:"calculator",label:"Navy estimate"},{key:"log",label:editing?"Edit log":"Add log"}] as const).map(t=><Chip key={t.key} label={t.label} active={tab===t.key} onPress={()=>{setTab(t.key);if(t.key==="log"&&!editing){setDraft(freshDraft());setEntryProgramId(activeProgram?String(activeProgram.id):"none");setMessage("");}}} colors={colors} testID={`body-tab-${t.key}`}/>)}</View>
+    {tab==="trend"&&<View style={[styles.card,card]}><Text style={[styles.sectionTitle,{color:colors.foreground}]}>Trend line</Text><Text style={[styles.bodyText,{color:colors.mutedForeground}]}>Choose a measure</Text><Pressable testID="trend-metric-dropdown" accessibilityRole="button" accessibilityLabel={`Selected metric: ${selected.label}`} accessibilityState={{expanded:metricPickerOpen}} onPress={()=>setMetricPickerOpen(!metricPickerOpen)} style={[styles.metricDropdown,{borderColor:colors.border,backgroundColor:colors.muted}]}><Text style={[styles.dropdownText,{color:colors.foreground}]}>{selected.label}</Text><Feather name={metricPickerOpen?"chevron-up":"chevron-down"} size={17} color={colors.mutedForeground}/></Pressable>{metricPickerOpen&&<View style={styles.optionWrap}>{options.map(o=><Chip key={o.key} label={o.label} active={metricKey===o.key} onPress={()=>{setMetricKey(o.key);setMetricPickerOpen(false);}} colors={colors} testID={`trend-${o.key}`}/>)}</View>}<TrendChart data={chart.slice(-20)} colors={colors}/>{chart.length<2&&<Text style={[styles.small,{color:colors.mutedForeground,marginTop:8}]}>{chart.length===1?"One reading logged":"No readings for this metric yet"}</Text>}
+      <View style={styles.subDivider}/><Text style={[styles.sectionTitle,{color:colors.foreground}]}>Recent logbook</Text>{metrics.length===0?<View style={styles.empty}><Feather name="book-open" size={23} color={colors.mutedForeground}/><Text style={[styles.bodyText,{color:colors.mutedForeground}]}>Your first log starts the history.</Text></View>:[...metrics].reverse().slice(0,12).map(m=><View key={m.id} style={[styles.historyRow,{borderTopColor:colors.border}]}><Pressable testID={`edit-log-${m.id}`} onPress={()=>showEdit(m)} style={{flex:1}}><Text style={[styles.historyDate,{color:colors.mutedForeground}]}>{new Date(`${m.date}T12:00:00`).toLocaleDateString()}</Text><Text style={[styles.historyValue,{color:colors.foreground}]}>{display(m.weight,"weight")} <Text style={{color:colors.mutedForeground,fontFamily:"Inter_400Regular"}}> · waist {display(m.waist,"length")}</Text></Text></Pressable><Pressable testID={`delete-log-${m.id}`} accessibilityLabel="Delete log" onPress={()=>Alert.alert("Delete log?","This measurement record will be removed.",[{text:"Cancel",style:"cancel"},{text:"Delete",style:"destructive",onPress:()=>remove.mutate({id:m.id},{onSuccess:invalidate})}])} style={styles.iconButton}><Feather name="trash-2" size={17} color={colors.destructive}/></Pressable></View>)}
+    </View>}
+    {tab==="compare"&&<View style={[styles.card,card]}>
+      <Text style={[styles.sectionTitle,{color:colors.foreground}]}>Entire body</Text>
+      <Text style={[styles.bodyText,{color:colors.mutedForeground}]}>Circumference change from earliest to latest. This is not a direct measure of muscle mass.</Text>
+      <Text style={[styles.label,{color:colors.mutedForeground,marginTop:13}]}>Compare records from</Text><ProgramPicker value={comparisonProgramId} items={compareProgramOptions} onChange={setComparisonProgramId} colors={colors} testID="comparison-program-select"/>
+      {!compareFirst||!compareLatest||compareFirst.id===compareLatest.id?<View style={styles.empty}><Text style={[styles.bodyText,{color:colors.mutedForeground}]}>{comparisonProgramId==="all"?"Log at least two dated measurements to compare.":"This selection needs at least two logs for a comparison."}</Text></View>:<>
+        <View style={[styles.figure,{flexDirection:"row",justifyContent:"center",gap:28}]}>
+          {(["Front","Back"] as const).map((face,index)=><View key={face} style={{alignItems:"center"}}>
+            <Text style={[styles.small,{color:colors.mutedForeground,marginBottom:7,fontFamily:"Inter_600SemiBold"}]}>{face}</Text>
+            <View style={[styles.head,{borderColor:colors.mutedForeground}]}/>
+            <View style={[styles.torso,{borderColor:changed(index===0?["chest","shoulders","waist","hips"]:["shoulders","leftBiceps","rightBiceps","leftTriceps","rightTriceps"])?colors.primary:colors.border,backgroundColor:changed(index===0?["chest","shoulders","waist","hips"]:["shoulders","leftBiceps","rightBiceps","leftTriceps","rightTriceps"])?colors.primary+"20":colors.muted}]}/>
+            <View style={styles.limbs}><View style={[styles.arm,{borderColor:changed(["leftBiceps","rightBiceps","leftTriceps","rightTriceps","leftForearm","rightForearm"])?colors.primary:colors.border,backgroundColor:changed(["leftBiceps","rightBiceps","leftTriceps","rightTriceps","leftForearm","rightForearm"])?colors.primary+"20":colors.muted}]}/><View style={[styles.arm,{borderColor:changed(["leftBiceps","rightBiceps","leftTriceps","rightTriceps","leftForearm","rightForearm"])?colors.primary:colors.border,backgroundColor:changed(["leftBiceps","rightBiceps","leftTriceps","rightTriceps","leftForearm","rightForearm"])?colors.primary+"20":colors.muted}]}/></View>
+            <View style={styles.limbs}><View style={[styles.leg,{borderColor:changed(["leftThigh","rightThigh","leftCalf","rightCalf"])?colors.primary:colors.border,backgroundColor:changed(["leftThigh","rightThigh","leftCalf","rightCalf"])?colors.primary+"20":colors.muted}]}/><View style={[styles.leg,{borderColor:changed(["leftThigh","rightThigh","leftCalf","rightCalf"])?colors.primary:colors.border,backgroundColor:changed(["leftThigh","rightThigh","leftCalf","rightCalf"])?colors.primary+"20":colors.muted}]}/></View>
+          </View>)}
+        </View>
+        <Text style={[styles.small,{color:colors.mutedForeground,marginBottom:3}]}>Front and back views · color marks changed groups</Text>
+        <Text style={[styles.small,{color:colors.mutedForeground,marginBottom:10}]}>Earlier {new Date(`${compareFirst.date}T12:00:00`).toLocaleDateString()}  →  Latest {new Date(`${compareLatest.date}T12:00:00`).toLocaleDateString()}</Text>
+        {[{title:"Torso",keys:["chest","shoulders","waist","hips"]},{title:"Arms",keys:["leftBiceps","rightBiceps","leftTriceps","rightTriceps","leftForearm","rightForearm","leftArm","rightArm"]},{title:"Legs",keys:["leftThigh","rightThigh","leftCalf","rightCalf"]}].map(g=>{const rows=g.keys.filter(k=>(compareFirst as any)[k]!=null&&(compareLatest as any)[k]!=null);const hasChanged=rows.some(k=>Number((compareLatest as any)[k])!==Number((compareFirst as any)[k]));return <View key={g.title} style={[styles.changeGroup,{borderColor:hasChanged?colors.primary:colors.border,backgroundColor:hasChanged?colors.primary+"10":colors.muted}]}><View style={styles.between}><Text style={[styles.groupTitle,{color:colors.foreground}]}>{g.title}</Text><Text style={[styles.small,{color:hasChanged?colors.primary:colors.mutedForeground}]}>{hasChanged?"Changed":"No change recorded"}</Text></View>{rows.length>0?<Text style={[styles.bodyText,{color:colors.mutedForeground,marginTop:6}]}>{rows.map(k=>`${k.replace(/([A-Z])/g," $1")}: ${fromMetricLength(Number((compareLatest as any)[k])-Number((compareFirst as any)[k]),units)>0?"+":""}${fromMetricLength(Number((compareLatest as any)[k])-Number((compareFirst as any)[k]),units).toFixed(1)} ${lengthUnit}`).join("  ·  ")}</Text>:<Text style={[styles.small,{color:colors.mutedForeground,marginTop:6}]}>Not measured in both entries.</Text>}</View>})}
+      </>}
+    </View>}
+    {tab==="calculator"&&<><View style={[styles.card,card]}><Text style={[styles.sectionTitle,{color:colors.foreground}]}>US Navy calculator</Text><Text style={[styles.bodyText,{color:colors.mutedForeground}]}>An estimate from tape measures, not a diagnosis. Values can be prefilled from your latest log.</Text><View style={styles.optionWrap}><Chip label="Metric" active={units==="metric"} onPress={()=>switchUnits("metric")} colors={colors} testID="unit-metric"/><Chip label="US" active={units==="imperial"} onPress={()=>switchUnits("imperial")} colors={colors} testID="unit-imperial"/></View><Text style={[styles.label,{color:colors.mutedForeground,marginTop:14}]}>Sex for equation</Text><View style={styles.optionWrap}><Chip label="Male" active={calc.sex==="male"} onPress={()=>setCalc({...calc,sex:"male"})} colors={colors} testID="calculator-male"/><Chip label="Female" active={calc.sex==="female"} onPress={()=>setCalc({...calc,sex:"female"})} colors={colors} testID="calculator-female"/></View><View style={styles.inputGrid}>{([["height","Height",lengthUnit],["weight","Weight",weightUnit],["neck","Neck",lengthUnit],["waist","Waist",lengthUnit],...(calc.sex==="female"?[["hips","Hips",lengthUnit]]:[])] as string[][]).map(([key,label,unit])=><NumericInput key={key} label={label} unit={unit} colors={colors} value={(calc as any)[key]} onChange={v=>setCalc({...calc,[key]:v})} testID={`calculator-${key}`}/>)}</View><Pressable testID="save-calculator-profile" onPress={saveCalc} disabled={updateProfile.isPending} style={[styles.outlineButton,{borderColor:colors.border}]}><Text style={[styles.actionText,{color:colors.foreground}]}>{updateProfile.isPending?"Saving profile…":"Save units and calculator profile"}</Text></Pressable>{updateProfile.isError&&<Text style={{color:colors.destructive,marginTop:8}}>Could not save calculator profile.</Text>}</View><View style={[styles.result, {backgroundColor:colors.foreground}]}><Text style={[styles.label,{color:colors.primary}]}>BODY-FAT ESTIMATE</Text><Text style={styles.resultNum}>{comp.bodyFatPercent==null?"—":`${comp.bodyFatPercent.toFixed(1)}%`}</Text><Text style={styles.resultNote}>{comp.bodyFatCategory??"Enter sex and required measurements"}</Text><View style={styles.resultGrid}>{[["BMI",comp.bmi?.toFixed(1),comp.bmiCategory],["Lean mass",comp.leanMass==null?null:`${fromMetricWeight(comp.leanMass,units).toFixed(1)} ${weightUnit}`,null],["Fat mass",comp.fatMass==null?null:`${fromMetricWeight(comp.fatMass,units).toFixed(1)} ${weightUnit}`,null],["Waist / height",comp.waistToHeightRatio?.toFixed(2),null]].filter(([,value])=>value!=null).map(([label,value,detail])=><View key={label as string} style={styles.resultItem}><Text style={styles.resultLabel}>{label}</Text><Text style={styles.resultValue}>{value}</Text>{detail&&<Text style={styles.resultLabel}>{detail}</Text>}</View>)}</View></View></>}
+    {tab==="calculator"&&bmiMarker!==null&&<View style={[styles.card,card]}><View style={styles.between}><Text style={[styles.sectionTitle,{color:colors.foreground}]}>BMI category</Text><Text style={[styles.small,{color:colors.mutedForeground}]}>{comp.bmiCategory}</Text></View><View style={styles.bmiTrack}><View style={{width:"17.5%",backgroundColor:colors.muted}}/><View style={{width:"32.5%",backgroundColor:colors.primary+"75"}}/><View style={{width:"25%",backgroundColor:colors.primary}}/><View style={{width:"25%",backgroundColor:colors.destructive}}/><View style={[styles.bmiMarker,{left:`${bmiMarker}%`,backgroundColor:colors.foreground,borderColor:colors.card}]}/></View><View style={styles.bmiLabels}><Text style={[styles.bmiLabel,{color:colors.mutedForeground}]}>Under 18.5</Text><Text style={[styles.bmiLabel,{color:colors.mutedForeground}]}>Normal 18.5–24.9</Text><Text style={[styles.bmiLabel,{color:colors.mutedForeground}]}>Over 25–29.9</Text><Text style={[styles.bmiLabel,{color:colors.mutedForeground}]}>30+</Text></View></View>}
+    {tab==="calculator"&&leanShare!==null&&comp.leanMass!=null&&comp.fatMass!=null&&<View style={[styles.card,card]}><Text style={[styles.sectionTitle,{color:colors.foreground}]}>Mass estimate</Text><Text style={[styles.small,{color:colors.mutedForeground,marginTop:2}]}>Derived from the body-fat estimate, not directly measured.</Text><View style={styles.massTrack}><View style={{width:`${leanShare}%`,backgroundColor:colors.primary}}/><View style={{width:`${100-leanShare}%`,backgroundColor:colors.destructive}}/></View><View style={styles.between}><Text style={[styles.massLabel,{color:colors.foreground}]}>Lean · {fromMetricWeight(comp.leanMass,units).toFixed(1)} {weightUnit}</Text><Text style={[styles.massLabel,{color:colors.foreground}]}>Fat · {fromMetricWeight(comp.fatMass,units).toFixed(1)} {weightUnit}</Text></View></View>}
+    {tab==="log"&&<View style={[styles.card,card]}>
+      <Text style={[styles.sectionTitle,{color:colors.foreground}]}>{editing?"Edit body log":"Add body log"}</Text>
+      <Text style={[styles.bodyText,{color:colors.mutedForeground}]}>Record what you measured; blank fields stay blank. Values are stored in cm and kg.</Text>
+      <Text style={[styles.label,{color:colors.mutedForeground,marginTop:13}]}>Training program</Text>
+      <ProgramPicker value={entryProgramId} items={[...entryProgramOptions,...(entryProgramId!=="none"&&entryProgramId!=="unset"&&!programs.some(p=>String(p.id)===entryProgramId)?[{value:entryProgramId,label:`Program ${entryProgramId}`}]:[])]} onChange={setEntryProgramId} colors={colors} testID="entry-program-select"/>
+      <View style={{marginTop:14}}><NumericInput label="Date" unit="YYYY-MM-DD" colors={colors} value={draft.date} onChange={v=>setDraft({...draft,date:v})} testID="measurement-date" keyboardType="numbers-and-punctuation" disabled={editing!==null}/>{editing!==null&&<Text style={[styles.small,{color:colors.mutedForeground,marginBottom:8}]}>Dates are fixed after an entry is created.</Text>}</View>
+      {["Scale and estimate","Torso","Arms","Legs"].map((group,i)=><View key={group} style={styles.formGroup}><Text style={[styles.groupTitle,{color:colors.foreground}]}>{group}</Text><View style={styles.inputGrid}>{fields.filter(f=>i===0?["weight","bodyFat"].includes(f[0]):i===1?["neck","chest","waist","hips","shoulders"].includes(f[0]):i===2?["leftBiceps","rightBiceps","leftTriceps","rightTriceps","leftForearm","rightForearm","leftArm","rightArm"].includes(f[0]):["leftThigh","rightThigh","leftCalf","rightCalf"].includes(f[0])).map(([key,label,kind])=><NumericInput key={key} label={label} unit={kind==="weight"?weightUnit:kind==="length"?lengthUnit:"%"} value={draft[key]} onChange={v=>setDraft({...draft,[key]:v})} colors={colors} testID={`measurement-${key}`}/>)}</View></View>)}
+      {message!==""&&<Text style={[styles.small,{color:message==="Saved to your log."?"#198754":colors.destructive,marginBottom:10}]}>{message}</Text>}
+      <Pressable testID="save-measurement" onPress={saveLog} disabled={create.isPending||update.isPending} style={[styles.primaryButton,{backgroundColor:colors.primary}]}><Text style={styles.primaryText}>{create.isPending||update.isPending?"Saving…":editing?"Save changes":"Save measurement log"}</Text></Pressable>
+    </View>}
+  </KeyboardAwareScrollViewCompat>;
 }
 
-const styles = StyleSheet.create({
-  root: { flex: 1 },
-  heading: { fontSize: 28, fontFamily: "Inter_700Bold", letterSpacing: 2 },
-  subheading: {
-    fontSize: 13,
-    fontFamily: "Inter_400Regular",
-    marginTop: 2,
-    marginBottom: 16,
-  },
-  statsRow: { flexDirection: "row", gap: 10, marginBottom: 14 },
-  statCard: {
-    flex: 1,
-    borderRadius: 12,
-    borderWidth: 1,
-    padding: 12,
-    alignItems: "center",
-  },
-  statLabel: {
-    fontSize: 10,
-    fontFamily: "Inter_600SemiBold",
-    letterSpacing: 1,
-    marginBottom: 6,
-  },
-  statNum: { fontSize: 18, fontFamily: "Inter_700Bold" },
-  chartCard: {
-    borderRadius: 12,
-    borderWidth: 1,
-    padding: 16,
-    marginBottom: 14,
-  },
-  sectionTitle: {
-    fontSize: 14,
-    fontFamily: "Inter_600SemiBold",
-    marginBottom: 12,
-  },
-  miniChart: {
-    flexDirection: "row",
-    alignItems: "flex-end",
-    height: 48,
-    gap: 3,
-  },
-  miniBar: { flex: 1, borderRadius: 3, overflow: "hidden", justifyContent: "flex-end" },
-  miniBarFill: { width: "100%", borderRadius: 3 },
-  chartLabels: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    marginTop: 6,
-  },
-  chartLabel: { fontSize: 11, fontFamily: "Inter_400Regular" },
-  historyCard: { borderRadius: 12, borderWidth: 1, padding: 16 },
-  metricRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingVertical: 10,
-    borderTopWidth: 1,
-    gap: 16,
-  },
-  metricDate: { fontSize: 13, fontFamily: "Inter_400Regular", flex: 1 },
-  metricValue: { flexDirection: "row", alignItems: "baseline", gap: 3 },
-  metricNum: { fontSize: 16, fontFamily: "Inter_600SemiBold" },
-  metricUnit: { fontSize: 12, fontFamily: "Inter_400Regular" },
-  emptyState: { alignItems: "center", paddingVertical: 24, gap: 8 },
-  emptyText: { fontSize: 14, fontFamily: "Inter_400Regular" },
+const styles=StyleSheet.create({
+  center:{flex:1,alignItems:"center",justifyContent:"center",padding:24},skeleton:{width:"90%",height:100,borderRadius:16,marginBottom:14},
+  header:{marginBottom:16},eyebrow:{flexDirection:"row",alignItems:"center",gap:7,marginBottom:5},eyebrowText:{fontSize:10,fontFamily:"Inter_700Bold",letterSpacing:1.5},title:{fontSize:31,fontFamily:"Inter_700Bold",letterSpacing:-.7},bodyText:{fontSize:13,lineHeight:19,fontFamily:"Inter_400Regular",marginTop:4},
+  statRow:{flexDirection:"row",gap:10,marginBottom:15},stat:{flex:1,borderWidth:1,borderRadius:14,padding:13},statValue:{fontSize:21,fontFamily:"Inter_700Bold",marginTop:5},label:{fontSize:10,fontFamily:"Inter_600SemiBold",letterSpacing:1},
+  tabWrap:{flexDirection:"row",flexWrap:"wrap",gap:7,marginBottom:14},chip:{paddingHorizontal:13,paddingVertical:10,borderRadius:30,borderWidth:1,minHeight:40,justifyContent:"center"},chipText:{fontSize:12,fontFamily:"Inter_600SemiBold"},metricDropdown:{minHeight:46,borderWidth:1,borderRadius:11,paddingHorizontal:13,flexDirection:"row",alignItems:"center",justifyContent:"space-between",marginTop:10},dropdownText:{fontSize:14,fontFamily:"Inter_600SemiBold"},
+  card:{borderWidth:1,borderRadius:16,padding:16,marginBottom:14},sectionTitle:{fontSize:17,fontFamily:"Inter_700Bold",marginBottom:4},optionWrap:{flexDirection:"row",flexWrap:"wrap",gap:7,marginTop:11,marginBottom:12},chartEmpty:{height:92,alignItems:"center",justifyContent:"center"},chartFoot:{flexDirection:"row",justifyContent:"space-between",paddingHorizontal:4},small:{fontSize:11,fontFamily:"Inter_400Regular"},subDivider:{height:1,marginVertical:17,backgroundColor:"#8883"},empty:{padding:22,alignItems:"center",gap:8},
+  historyRow:{flexDirection:"row",alignItems:"center",borderTopWidth:1,paddingVertical:11,gap:10},historyDate:{fontSize:11,fontFamily:"Inter_400Regular"},historyValue:{fontSize:15,fontFamily:"Inter_600SemiBold",marginTop:2},iconButton:{width:42,height:42,alignItems:"center",justifyContent:"center"},programPicker:{marginBottom:8},programMenu:{borderWidth:1,borderRadius:12,overflow:"hidden",marginTop:4},programOption:{minHeight:44,justifyContent:"center",paddingHorizontal:13,borderBottomWidth:StyleSheet.hairlineWidth},
+  figure:{alignItems:"center",paddingVertical:16},head:{width:28,height:28,borderRadius:20,borderWidth:2},torso:{width:82,height:86,borderWidth:2,borderRadius:28,marginTop:7},limbs:{flexDirection:"row",gap:38,marginTop:5},arm:{width:16,height:52,borderWidth:2,borderRadius:12},leg:{width:23,height:62,borderWidth:2,borderRadius:15},changeGroup:{borderWidth:1,borderRadius:12,padding:12,marginTop:9},between:{flexDirection:"row",alignItems:"center",justifyContent:"space-between"},groupTitle:{fontSize:13,fontFamily:"Inter_600SemiBold"},inputWrap:{flex:1,minWidth:"43%",marginBottom:9},input:{height:46,borderWidth:1,borderRadius:10,paddingHorizontal:12,fontSize:15,fontFamily:"Inter_500Medium"},inputGrid:{flexDirection:"row",flexWrap:"wrap",columnGap:10},formGroup:{borderTopWidth:1,borderTopColor:"#8883",paddingTop:15,marginTop:14},primaryButton:{minHeight:48,borderRadius:12,alignItems:"center",justifyContent:"center",paddingHorizontal:15,marginTop:12},primaryText:{fontSize:14,fontFamily:"Inter_700Bold",color:"#fff"},outlineButton:{minHeight:46,borderWidth:1,borderRadius:12,alignItems:"center",justifyContent:"center",marginTop:8},actionText:{fontSize:13,fontFamily:"Inter_600SemiBold"},result:{padding:18,borderRadius:16,marginBottom:14},resultNum:{fontSize:48,fontFamily:"Inter_700Bold",color:"#fff",marginTop:5},resultNote:{fontSize:13,fontFamily:"Inter_400Regular",color:"#ffffffa8",marginTop:1},resultGrid:{flexDirection:"row",flexWrap:"wrap",gap:8,marginTop:17},resultItem:{width:"47%",padding:12,borderRadius:10,backgroundColor:"#ffffff15"},resultLabel:{fontSize:11,color:"#ffffffa0",fontFamily:"Inter_400Regular"},resultValue:{fontSize:17,color:"#fff",fontFamily:"Inter_700Bold",marginTop:4},bmiTrack:{height:11,borderRadius:8,overflow:"hidden",flexDirection:"row",marginTop:13,position:"relative"},bmiMarker:{position:"absolute",top:-3,width:4,height:17,borderRadius:3,borderWidth:1,marginLeft:-2},bmiLabels:{flexDirection:"row",justifyContent:"space-between",marginTop:7},bmiLabel:{fontSize:8,fontFamily:"Inter_500Medium"},massTrack:{height:12,borderRadius:8,overflow:"hidden",flexDirection:"row",marginVertical:13},massLabel:{fontSize:10,fontFamily:"Inter_600SemiBold"},
 });

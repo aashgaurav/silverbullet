@@ -11,4 +11,16 @@ export type BodyProgressMeasurements = {
   chest?: MetricDataPoint[];
   waist?: MetricDataPoint[];
   hips?: MetricDataPoint[];
+  neck?: MetricDataPoint[];
+  shoulders?: MetricDataPoint[];
+  leftBiceps?: MetricDataPoint[];
+  rightBiceps?: MetricDataPoint[];
+  leftTriceps?: MetricDataPoint[];
+  rightTriceps?: MetricDataPoint[];
+  leftForearm?: MetricDataPoint[];
+  rightForearm?: MetricDataPoint[];
+  leftThigh?: MetricDataPoint[];
+  rightThigh?: MetricDataPoint[];
+  leftCalf?: MetricDataPoint[];
+  rightCalf?: MetricDataPoint[];
 };

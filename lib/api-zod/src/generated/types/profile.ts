@@ -5,6 +5,7 @@
  * FitTrack API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { ProfileBiologicalSex } from './profileBiologicalSex';
 import type { ProfileTheme } from './profileTheme';
 import type { ProfileUnitSystem } from './profileUnitSystem';
 
@@ -13,6 +14,10 @@ export interface Profile {
   name: string;
   /** @nullable */
   age?: number | null;
+  /** @nullable */
+  dateOfBirth?: string | null;
+  /** @nullable */
+  biologicalSex?: ProfileBiologicalSex;
   /** @nullable */
   gender?: string | null;
   /** @nullable */

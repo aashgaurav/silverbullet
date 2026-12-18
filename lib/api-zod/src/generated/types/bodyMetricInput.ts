@@ -8,14 +8,26 @@
 
 export interface BodyMetricInput {
   date: string;
+  /** @nullable */
+  programId?: number | null;
   weight?: number;
   bodyFat?: number;
   chest?: number;
+  neck?: number;
   waist?: number;
   hips?: number;
+  shoulders?: number;
+  leftBiceps?: number;
+  rightBiceps?: number;
+  leftTriceps?: number;
+  rightTriceps?: number;
+  leftForearm?: number;
+  rightForearm?: number;
   leftArm?: number;
   rightArm?: number;
   leftThigh?: number;
   rightThigh?: number;
+  leftCalf?: number;
+  rightCalf?: number;
   notes?: string;
 }

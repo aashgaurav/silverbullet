@@ -1,5 +1,6 @@
 import { Router, type IRouter } from "express";
 import { db, profileTable } from "@workspace/db";
+import { calculateAge } from "@workspace/body-composition";
 import {
   UpdateProfileBody,
   GetProfileResponse,
@@ -27,10 +28,14 @@ async function ensureProfile() {
 }
 
 function serializeProfile(profile: typeof profileTable.$inferSelect) {
+  const birthDate = profile.dateOfBirth;
+  const calculatedAge = birthDate ? calculateAge(birthDate) : profile.age ?? null;
   return {
     id: profile.id,
     name: profile.name,
-    age: profile.age ?? null,
+    age: calculatedAge,
+    dateOfBirth: birthDate ?? null,
+    biologicalSex: profile.biologicalSex === "male" || profile.biologicalSex === "female" ? profile.biologicalSex : null,
     gender: profile.gender ?? null,
     heightCm: profile.heightCm ?? null,
     weightGoal: profile.weightGoal ?? null,
@@ -60,7 +65,7 @@ router.patch("/profile", async (req, res): Promise<void> => {
 
   const existing = await ensureProfile();
   const updateData: Record<string, unknown> = { updatedAt: new Date() };
-  const fields = ["name", "age", "gender", "heightCm", "weightGoal", "dailyCalorieGoal", "proteinGoal", "carbsGoal", "fatGoal", "unitSystem", "theme", "defaultSets", "defaultReps", "defaultRestSeconds"] as const;
+  const fields = ["name", "age", "dateOfBirth", "biologicalSex", "gender", "heightCm", "weightGoal", "dailyCalorieGoal", "proteinGoal", "carbsGoal", "fatGoal", "unitSystem", "theme", "defaultSets", "defaultReps", "defaultRestSeconds"] as const;
   for (const field of fields) {
     if ((parsed.data as Record<string, unknown>)[field] !== undefined) {
       updateData[field] = (parsed.data as Record<string, unknown>)[field];

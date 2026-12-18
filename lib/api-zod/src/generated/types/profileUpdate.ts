@@ -5,12 +5,17 @@
  * FitTrack API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { ProfileUpdateBiologicalSex } from './profileUpdateBiologicalSex';
 import type { ProfileUpdateTheme } from './profileUpdateTheme';
 import type { ProfileUpdateUnitSystem } from './profileUpdateUnitSystem';
 
 export interface ProfileUpdate {
   name?: string;
   age?: number;
+  /** @nullable */
+  dateOfBirth?: string | null;
+  /** @nullable */
+  biologicalSex?: ProfileUpdateBiologicalSex;
   gender?: string;
   heightCm?: number;
   weightGoal?: number;

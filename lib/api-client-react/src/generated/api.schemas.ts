@@ -316,15 +316,33 @@ export interface BodyMetric {
   id: number;
   date: string;
   /** @nullable */
+  programId?: number | null;
+  /** @nullable */
   weight?: number | null;
   /** @nullable */
   bodyFat?: number | null;
   /** @nullable */
   chest?: number | null;
   /** @nullable */
+  neck?: number | null;
+  /** @nullable */
   waist?: number | null;
   /** @nullable */
   hips?: number | null;
+  /** @nullable */
+  shoulders?: number | null;
+  /** @nullable */
+  leftBiceps?: number | null;
+  /** @nullable */
+  rightBiceps?: number | null;
+  /** @nullable */
+  leftTriceps?: number | null;
+  /** @nullable */
+  rightTriceps?: number | null;
+  /** @nullable */
+  leftForearm?: number | null;
+  /** @nullable */
+  rightForearm?: number | null;
   /** @nullable */
   leftArm?: number | null;
   /** @nullable */
@@ -334,34 +352,62 @@ export interface BodyMetric {
   /** @nullable */
   rightThigh?: number | null;
   /** @nullable */
+  leftCalf?: number | null;
+  /** @nullable */
+  rightCalf?: number | null;
+  /** @nullable */
   notes?: string | null;
   createdAt: string;
 }
 
 export interface BodyMetricInput {
   date: string;
+  /** @nullable */
+  programId?: number | null;
   weight?: number;
   bodyFat?: number;
   chest?: number;
+  neck?: number;
   waist?: number;
   hips?: number;
+  shoulders?: number;
+  leftBiceps?: number;
+  rightBiceps?: number;
+  leftTriceps?: number;
+  rightTriceps?: number;
+  leftForearm?: number;
+  rightForearm?: number;
   leftArm?: number;
   rightArm?: number;
   leftThigh?: number;
   rightThigh?: number;
+  leftCalf?: number;
+  rightCalf?: number;
   notes?: string;
 }
 
 export interface BodyMetricUpdate {
+  /** @nullable */
+  programId?: number | null;
   weight?: number;
   bodyFat?: number;
   chest?: number;
+  neck?: number;
   waist?: number;
   hips?: number;
+  shoulders?: number;
+  leftBiceps?: number;
+  rightBiceps?: number;
+  leftTriceps?: number;
+  rightTriceps?: number;
+  leftForearm?: number;
+  rightForearm?: number;
   leftArm?: number;
   rightArm?: number;
   leftThigh?: number;
   rightThigh?: number;
+  leftCalf?: number;
+  rightCalf?: number;
   notes?: string;
 }
 
@@ -374,6 +420,18 @@ export type BodyProgressMeasurements = {
   chest?: MetricDataPoint[];
   waist?: MetricDataPoint[];
   hips?: MetricDataPoint[];
+  neck?: MetricDataPoint[];
+  shoulders?: MetricDataPoint[];
+  leftBiceps?: MetricDataPoint[];
+  rightBiceps?: MetricDataPoint[];
+  leftTriceps?: MetricDataPoint[];
+  rightTriceps?: MetricDataPoint[];
+  leftForearm?: MetricDataPoint[];
+  rightForearm?: MetricDataPoint[];
+  leftThigh?: MetricDataPoint[];
+  rightThigh?: MetricDataPoint[];
+  leftCalf?: MetricDataPoint[];
+  rightCalf?: MetricDataPoint[];
 };
 
 export interface BodyProgress {
@@ -381,6 +439,17 @@ export interface BodyProgress {
   bodyFatHistory: MetricDataPoint[];
   measurements: BodyProgressMeasurements;
 }
+
+/**
+ * @nullable
+ */
+export type ProfileBiologicalSex = typeof ProfileBiologicalSex[keyof typeof ProfileBiologicalSex] | null;
+
+
+export const ProfileBiologicalSex = {
+  male: 'male',
+  female: 'female',
+} as const;
 
 export type ProfileUnitSystem = typeof ProfileUnitSystem[keyof typeof ProfileUnitSystem];
 
@@ -405,6 +474,10 @@ export interface Profile {
   /** @nullable */
   age?: number | null;
   /** @nullable */
+  dateOfBirth?: string | null;
+  /** @nullable */
+  biologicalSex?: ProfileBiologicalSex;
+  /** @nullable */
   gender?: string | null;
   /** @nullable */
   heightCm?: number | null;
@@ -424,6 +497,17 @@ export interface Profile {
      */
   defaultRestSeconds: number;
 }
+
+/**
+ * @nullable
+ */
+export type ProfileUpdateBiologicalSex = typeof ProfileUpdateBiologicalSex[keyof typeof ProfileUpdateBiologicalSex] | null;
+
+
+export const ProfileUpdateBiologicalSex = {
+  male: 'male',
+  female: 'female',
+} as const;
 
 export type ProfileUpdateUnitSystem = typeof ProfileUpdateUnitSystem[keyof typeof ProfileUpdateUnitSystem];
 
@@ -445,6 +529,10 @@ export const ProfileUpdateTheme = {
 export interface ProfileUpdate {
   name?: string;
   age?: number;
+  /** @nullable */
+  dateOfBirth?: string | null;
+  /** @nullable */
+  biologicalSex?: ProfileUpdateBiologicalSex;
   gender?: string;
   heightCm?: number;
   weightGoal?: number;

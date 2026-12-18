@@ -27,6 +27,7 @@ function SetTable({
   onToggleSet,
   onMoveSet,
   onRemoveGroup,
+  onDoneButtonRef,
 }: {
   group: ExerciseGroup;
   groupIndex: number;
@@ -34,6 +35,7 @@ function SetTable({
   onToggleSet: (gi: number, si: number) => void;
   onMoveSet: (gi: number, si: number, direction: -1 | 1) => void;
   onRemoveGroup: (gi: number) => void;
+  onDoneButtonRef: (gi: number, si: number, node: HTMLButtonElement | null) => void;
 }) {
   const updateSet = (si: number, field: keyof SetRow, value: SetRow[typeof field]) => {
     const next = group.sets.map((s, i) => i === si ? { ...s, [field]: value } : s);
@@ -125,6 +127,7 @@ function SetTable({
                 className="h-8 text-center font-bold text-sm bg-secondary/50 border-0 focus-visible:ring-1 disabled:opacity-50"
               />
               <Button
+                ref={node => onDoneButtonRef(groupIndex, si, node)}
                 variant={set.completed ? "default" : "outline"}
                 size="sm"
                 className={`h-8 w-full p-0 font-bold ${set.completed ? "bg-primary text-primary-foreground" : ""}`}
@@ -171,13 +174,14 @@ function SetTable({
 function ExercisePicker({
   exercises,
   onAdd,
+  searchInputRef,
 }: {
   exercises: { id: number; name: string; muscleGroup: string; equipment?: string | null }[];
   onAdd: (ex: { id: number; name: string }) => void;
+  searchInputRef: { current: HTMLInputElement | null };
 }) {
   const [search, setSearch] = useState("");
   const [open, setOpen] = useState(false);
-  const inputRef = useRef<HTMLInputElement>(null);
 
   const filtered = exercises.filter(e =>
     e.name.toLowerCase().includes(search.toLowerCase())
@@ -200,7 +204,7 @@ function ExercisePicker({
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
             <Input
-              ref={inputRef}
+              ref={searchInputRef}
               value={search}
               onChange={e => { setSearch(e.target.value); setOpen(true); }}
               onFocus={() => setOpen(true)}
@@ -263,7 +267,12 @@ export default function NewWorkout() {
   const [restOpen, setRestOpen] = useState(false);
   const [restRemaining, setRestRemaining] = useState(0);
   const restDeadline = useRef<number | null>(null);
+  const countdownDingsPlayed = useRef(new Set<number>());
   const bellAudio = useRef<HTMLAudioElement | null>(null);
+  const doneButtonRefs = useRef(new Map<string, HTMLButtonElement>());
+  const exerciseSearchRef = useRef<HTMLInputElement>(null);
+  const nextFocusTarget = useRef<{ groupIndex: number; setIndex: number } | null>(null);
+  const shouldAdvanceFocus = useRef(false);
 
   // Timer tick
   useEffect(() => {
@@ -287,6 +296,10 @@ export default function NewWorkout() {
     const interval = setInterval(() => {
       const remaining = Math.max(0, Math.ceil((restDeadline.current! - Date.now()) / 1000));
       setRestRemaining(remaining);
+      if ([5, 3, 1].includes(remaining) && !countdownDingsPlayed.current.has(remaining)) {
+        countdownDingsPlayed.current.add(remaining);
+        playRestCountdownDing(remaining === 5 ? 0 : remaining === 3 ? 1 : 2);
+      }
       if (remaining === 0 && restDeadline.current !== null) {
         restDeadline.current = null;
         const bell = bellAudio.current;
@@ -296,12 +309,15 @@ export default function NewWorkout() {
         } else {
           playRestBell();
         }
+        shouldAdvanceFocus.current = true;
+        setRestOpen(false);
       }
     }, 200);
     return () => clearInterval(interval);
   }, [restOpen]);
 
   const startRestTimer = () => {
+    countdownDingsPlayed.current = new Set();
     setRestRemaining(defaultRestSeconds);
     restDeadline.current = Date.now() + defaultRestSeconds * 1000;
     setRestOpen(true);
@@ -309,6 +325,7 @@ export default function NewWorkout() {
 
   const adjustRestTimer = (delta: number) => {
     const next = Math.max(15, restRemaining + delta);
+    countdownDingsPlayed.current = new Set();
     setRestRemaining(next);
     restDeadline.current = Date.now() + next * 1000;
     setRestOpen(true);
@@ -316,10 +333,38 @@ export default function NewWorkout() {
 
   const toggleSetDone = (gi: number, si: number) => {
     const isCompleted = groups[gi]?.sets[si]?.completed ?? false;
+    if (!isCompleted) {
+      let target: { groupIndex: number; setIndex: number } | null = null;
+      for (let groupIndex = gi; groupIndex < groups.length && !target; groupIndex += 1) {
+        const firstSet = groupIndex === gi ? si + 1 : 0;
+        for (let setIndex = firstSet; setIndex < groups[groupIndex].sets.length; setIndex += 1) {
+          if (!groups[groupIndex].sets[setIndex].completed) {
+            target = { groupIndex, setIndex };
+            break;
+          }
+        }
+      }
+      nextFocusTarget.current = target;
+      shouldAdvanceFocus.current = true;
+    }
     updateGroupSets(gi, groups[gi].sets.map((set, i) =>
       i === si ? { ...set, completed: !set.completed } : set
     ));
     if (!isCompleted) startRestTimer();
+  };
+
+  const focusNextWorkoutControl = () => {
+    const target = nextFocusTarget.current;
+    requestAnimationFrame(() => {
+      if (target) doneButtonRefs.current.get(`${target.groupIndex}:${target.setIndex}`)?.focus();
+      else exerciseSearchRef.current?.focus();
+    });
+  };
+
+  const closeRestTimer = () => {
+    restDeadline.current = null;
+    shouldAdvanceFocus.current = true;
+    setRestOpen(false);
   };
 
   const moveSet = (gi: number, si: number, direction: -1 | 1) => {
@@ -511,6 +556,11 @@ export default function NewWorkout() {
               onToggleSet={toggleSetDone}
               onMoveSet={moveSet}
               onRemoveGroup={removeGroup}
+              onDoneButtonRef={(groupIndex, setIndex, node) => {
+                const key = `${groupIndex}:${setIndex}`;
+                if (node) doneButtonRefs.current.set(key, node);
+                else doneButtonRefs.current.delete(key);
+              }}
             />
           ))}
         </div>
@@ -520,6 +570,7 @@ export default function NewWorkout() {
       <ExercisePicker
         exercises={exercises ?? []}
         onAdd={addExercise}
+        searchInputRef={exerciseSearchRef}
       />
 
       {/* Bottom save */}
@@ -538,9 +589,17 @@ export default function NewWorkout() {
 
       <Dialog open={restOpen} onOpenChange={(open) => {
         setRestOpen(open);
-        if (!open) restDeadline.current = null;
+        if (!open) {
+          restDeadline.current = null;
+          shouldAdvanceFocus.current = true;
+        }
       }}>
-        <DialogContent className="max-w-sm">
+        <DialogContent className="max-w-sm" onCloseAutoFocus={(event) => {
+          if (!shouldAdvanceFocus.current) return;
+          event.preventDefault();
+          shouldAdvanceFocus.current = false;
+          focusNextWorkoutControl();
+        }}>
           <DialogHeader className="items-center text-center">
             <div className="mb-2 rounded-full bg-primary/10 p-3 text-primary"><Bell className="h-6 w-6" /></div>
             <DialogTitle className="font-black uppercase tracking-tight">{restRemaining === 0 ? "Rest Complete" : "Rest Timer"}</DialogTitle>
@@ -555,10 +614,7 @@ export default function NewWorkout() {
             <Button variant="outline" onClick={() => adjustRestTimer(-15)} aria-label="Reduce rest by 15 seconds">
               <Minus className="mr-1 h-4 w-4" /> 15s
             </Button>
-            <Button variant="outline" onClick={() => {
-              restDeadline.current = null;
-              setRestOpen(false);
-            }}>Skip</Button>
+            <Button variant="outline" onClick={closeRestTimer}>Skip</Button>
             <Button variant="outline" onClick={() => adjustRestTimer(15)} aria-label="Add 15 seconds to rest">
               <Plus className="mr-1 h-4 w-4" /> 15s
             </Button>
@@ -590,4 +646,25 @@ function playRestBell() {
     oscillator.stop(now + 1.85);
   });
   window.setTimeout(() => void context.close(), 2200);
+}
+
+function playRestCountdownDing(index: number) {
+  if (typeof window === "undefined") return;
+  const AudioContextConstructor = window.AudioContext
+    || (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  if (!AudioContextConstructor) return;
+  const context = new AudioContextConstructor();
+  const oscillator = context.createOscillator();
+  const gain = context.createGain();
+  const now = context.currentTime;
+  oscillator.type = "sine";
+  oscillator.frequency.value = [660, 790, 940][index] ?? 660;
+  gain.gain.setValueAtTime(0.0001, now);
+  gain.gain.exponentialRampToValueAtTime(0.13, now + 0.012);
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.24);
+  oscillator.connect(gain);
+  gain.connect(context.destination);
+  oscillator.start(now);
+  oscillator.stop(now + 0.26);
+  window.setTimeout(() => void context.close(), 350);
 }

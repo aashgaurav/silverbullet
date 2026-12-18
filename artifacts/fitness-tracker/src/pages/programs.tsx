@@ -57,6 +57,7 @@ export default function Programs() {
   const [exerciseSearch, setExerciseSearch] = useState("");
   const [routineError, setRoutineError] = useState("");
   const [startError, setStartError] = useState("");
+  const [baselineProgram, setBaselineProgram] = useState<{ id: number; name: string } | null>(null);
 
   const handleCreate = () => {
     if (!newProgram.name) return;
@@ -68,10 +69,11 @@ export default function Programs() {
         isActive: false
       }
     }, {
-      onSuccess: () => {
+      onSuccess: (program) => {
         queryClient.invalidateQueries({ queryKey: ["/api/programs"] });
         setIsDialogOpen(false);
         setNewProgram({ name: "", description: "", daysPerWeek: "3" });
+        setBaselineProgram({ id: program.id, name: program.name });
       }
     });
   };
@@ -301,7 +303,7 @@ export default function Programs() {
                     </div>
                   ))}
                   {!(routines ?? []).some(routine => routine.programId === program.id) && (
-                    <p className="text-xs text-muted-foreground">No routines yet. Add the workout days for this program.</p>
+                    <p className="text-xs text-muted-foreground">No routines yet. Start opens a custom workout until you add structured workout days.</p>
                   )}
                   <Button variant="ghost" size="sm" className="w-full justify-start text-xs font-bold uppercase tracking-wider text-primary" onClick={() => openRoutineEditor(program.id)}>
                     <Plus className="mr-2 h-3.5 w-3.5" /> Add Routine
@@ -395,6 +397,32 @@ export default function Programs() {
               </Button>
             </div>
           )}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={baselineProgram !== null} onOpenChange={(open) => { if (!open) setBaselineProgram(null); }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="font-black uppercase tracking-tight">Record a baseline?</DialogTitle>
+            <DialogDescription>
+              Log your measurements now to compare your progress during {baselineProgram?.name}.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
+            <Button variant="outline" onClick={() => setBaselineProgram(null)}>
+              Not now
+            </Button>
+            <Button
+              onClick={() => {
+                if (!baselineProgram) return;
+                const programId = baselineProgram.id;
+                setBaselineProgram(null);
+                setLocation(`/body?programId=${programId}&baseline=1`);
+              }}
+            >
+              Record measurements
+            </Button>
+          </div>
         </DialogContent>
       </Dialog>
 

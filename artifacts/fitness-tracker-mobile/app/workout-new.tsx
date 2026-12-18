@@ -13,12 +13,15 @@ import {
   ActivityIndicator,
   Alert,
   FlatList,
+  AccessibilityInfo,
+  findNodeHandle,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
+  Platform,
 } from "react-native";
 import { useQueryClient } from "@tanstack/react-query";
 
@@ -51,6 +54,7 @@ function SetRow({
   onUpdate,
   onRemove,
   onToggleDone,
+  onDoneButtonRef,
   onMoveUp,
   onMoveDown,
   canMoveUp,
@@ -62,6 +66,7 @@ function SetRow({
   onUpdate: (f: "weight" | "reps", v: string) => void;
   onRemove: () => void;
   onToggleDone: () => void;
+  onDoneButtonRef: (node: any) => void;
   onMoveUp: () => void;
   onMoveDown: () => void;
   canMoveUp: boolean;
@@ -96,6 +101,8 @@ function SetRow({
         keyboardType="numeric"
       />
       <Pressable
+        ref={onDoneButtonRef}
+        testID={`complete-set-${setIndex + 1}`}
         style={[
           styles.doneBtn,
           { backgroundColor: set.done ? colors.primary : colors.muted },
@@ -129,6 +136,9 @@ export default function WorkoutNewScreen() {
   const { routineId, programName } = useLocalSearchParams<{ routineId?: string; programName?: string }>();
   const { seconds, display: timerDisplay } = useTimer();
   const bellPlayer = useAudioPlayer(require("../assets/sounds/boxing-bell.wav"));
+  const countdownDingOne = useAudioPlayer(require("../assets/sounds/rest-ding-1.wav"));
+  const countdownDingTwo = useAudioPlayer(require("../assets/sounds/rest-ding-2.wav"));
+  const countdownDingThree = useAudioPlayer(require("../assets/sounds/rest-ding-3.wav"));
 
   const { data: profile } = useGetProfile();
   const { data: allExercises } = useListExercises({});
@@ -147,6 +157,11 @@ export default function WorkoutNewScreen() {
   const [restOpen, setRestOpen] = useState(false);
   const [restRemaining, setRestRemaining] = useState(0);
   const restDeadline = useRef<number | null>(null);
+  const countdownDingsPlayed = useRef(new Set<number>());
+  const doneButtonRefs = useRef(new Map<string, any>());
+  const addExerciseRef = useRef<any>(null);
+  const nextFocusTarget = useRef<{ blockIdx: number; setIdx: number } | null>(null);
+  const shouldAdvanceFocus = useRef(false);
   const routineLoaded = useRef(false);
 
   useEffect(() => {
@@ -185,16 +200,42 @@ export default function WorkoutNewScreen() {
     const interval = setInterval(() => {
       const remaining = Math.max(0, Math.ceil((restDeadline.current! - Date.now()) / 1000));
       setRestRemaining(remaining);
+      if ([5, 3, 1].includes(remaining) && !countdownDingsPlayed.current.has(remaining)) {
+        countdownDingsPlayed.current.add(remaining);
+        const player = remaining === 5 ? countdownDingOne : remaining === 3 ? countdownDingTwo : countdownDingThree;
+        void player.seekTo(0).then(() => player.play()).catch(() => undefined);
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      }
       if (remaining === 0 && restDeadline.current !== null) {
         restDeadline.current = null;
         void bellPlayer.seekTo(0).then(() => bellPlayer.play()).catch(() => undefined);
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        shouldAdvanceFocus.current = true;
+        setRestOpen(false);
       }
     }, 200);
     return () => clearInterval(interval);
-  }, [restOpen, bellPlayer]);
+  }, [restOpen, bellPlayer, countdownDingOne, countdownDingTwo, countdownDingThree]);
+
+  useEffect(() => {
+    if (restOpen || !shouldAdvanceFocus.current) return;
+    shouldAdvanceFocus.current = false;
+    requestAnimationFrame(() => {
+      const target = nextFocusTarget.current;
+      const node = target
+        ? doneButtonRefs.current.get(`${target.blockIdx}:${target.setIdx}`)
+        : addExerciseRef.current;
+      if (Platform.OS === "web" && typeof node?.focus === "function") {
+        node.focus();
+      } else if (node) {
+        const tag = findNodeHandle(node);
+        if (tag != null) AccessibilityInfo.setAccessibilityFocus(tag);
+      }
+    });
+  }, [restOpen]);
 
   const startRestTimer = () => {
+    countdownDingsPlayed.current = new Set();
     setRestRemaining(defaultRestSeconds);
     restDeadline.current = Date.now() + defaultRestSeconds * 1000;
     setRestOpen(true);
@@ -202,6 +243,7 @@ export default function WorkoutNewScreen() {
 
   const adjustRestTimer = (delta: number) => {
     const next = Math.max(15, restRemaining + delta);
+    countdownDingsPlayed.current = new Set();
     setRestRemaining(next);
     restDeadline.current = Date.now() + next * 1000;
     setRestOpen(true);
@@ -248,6 +290,20 @@ export default function WorkoutNewScreen() {
   const toggleDone = (blockIdx: number, setIdx: number) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     const wasDone = blocks[blockIdx]?.sets[setIdx]?.done ?? false;
+    if (!wasDone) {
+      let target: { blockIdx: number; setIdx: number } | null = null;
+      for (let nextBlock = blockIdx; nextBlock < blocks.length && !target; nextBlock += 1) {
+        const firstSet = nextBlock === blockIdx ? setIdx + 1 : 0;
+        for (let nextSet = firstSet; nextSet < blocks[nextBlock].sets.length; nextSet += 1) {
+          if (!blocks[nextBlock].sets[nextSet].done) {
+            target = { blockIdx: nextBlock, setIdx: nextSet };
+            break;
+          }
+        }
+      }
+      nextFocusTarget.current = target;
+      shouldAdvanceFocus.current = true;
+    }
     setBlocks((prev) => {
       const updated = [...prev];
       updated[blockIdx] = {
@@ -479,6 +535,11 @@ export default function WorkoutNewScreen() {
                 onUpdate={(f, v) => updateSet(blockIdx, setIdx, f, v)}
                 onRemove={() => removeSet(blockIdx, setIdx)}
                 onToggleDone={() => toggleDone(blockIdx, setIdx)}
+                onDoneButtonRef={(node) => {
+                  const key = `${blockIdx}:${setIdx}`;
+                  if (node) doneButtonRefs.current.set(key, node);
+                  else doneButtonRefs.current.delete(key);
+                }}
                 onMoveUp={() => moveSet(blockIdx, setIdx, -1)}
                 onMoveDown={() => moveSet(blockIdx, setIdx, 1)}
                 canMoveUp={setIdx > 0}
@@ -500,6 +561,7 @@ export default function WorkoutNewScreen() {
         ))}
 
         <Pressable
+          ref={(node) => { addExerciseRef.current = node; }}
           style={[
             styles.addExerciseBtn,
             {
@@ -602,7 +664,7 @@ export default function WorkoutNewScreen() {
                 <Feather name="minus" size={16} color={colors.foreground} />
                 <Text style={[styles.restActionText, { color: colors.foreground }]}>15s</Text>
               </Pressable>
-              <Pressable testID="skip-rest" style={[styles.restAction, { borderColor: colors.border }]} onPress={() => { restDeadline.current = null; setRestOpen(false); }}>
+              <Pressable testID="skip-rest" style={[styles.restAction, { borderColor: colors.border }]} onPress={() => { restDeadline.current = null; shouldAdvanceFocus.current = true; setRestOpen(false); }}>
                 <Text style={[styles.restActionText, { color: colors.foreground }]}>Skip</Text>
               </Pressable>
               <Pressable testID="add-rest-15" style={[styles.restAction, { borderColor: colors.border }]} onPress={() => adjustRestTimer(15)}>

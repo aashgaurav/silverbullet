@@ -586,15 +586,26 @@ export const ListBodyMetricsQueryParams = zod.object({
 export const ListBodyMetricsResponseItem = zod.object({
   "id": zod.number(),
   "date": zod.string(),
+  "programId": zod.number().nullish(),
   "weight": zod.number().nullish(),
   "bodyFat": zod.number().nullish(),
   "chest": zod.number().nullish(),
+  "neck": zod.number().nullish(),
   "waist": zod.number().nullish(),
   "hips": zod.number().nullish(),
+  "shoulders": zod.number().nullish(),
+  "leftBiceps": zod.number().nullish(),
+  "rightBiceps": zod.number().nullish(),
+  "leftTriceps": zod.number().nullish(),
+  "rightTriceps": zod.number().nullish(),
+  "leftForearm": zod.number().nullish(),
+  "rightForearm": zod.number().nullish(),
   "leftArm": zod.number().nullish(),
   "rightArm": zod.number().nullish(),
   "leftThigh": zod.number().nullish(),
   "rightThigh": zod.number().nullish(),
+  "leftCalf": zod.number().nullish(),
+  "rightCalf": zod.number().nullish(),
   "notes": zod.string().nullish(),
   "createdAt": zod.string()
 })
@@ -603,15 +614,26 @@ export const ListBodyMetricsResponse = zod.array(ListBodyMetricsResponseItem)
 
 export const CreateBodyMetricBody = zod.object({
   "date": zod.string(),
+  "programId": zod.number().nullish(),
   "weight": zod.number().optional(),
   "bodyFat": zod.number().optional(),
   "chest": zod.number().optional(),
+  "neck": zod.number().optional(),
   "waist": zod.number().optional(),
   "hips": zod.number().optional(),
+  "shoulders": zod.number().optional(),
+  "leftBiceps": zod.number().optional(),
+  "rightBiceps": zod.number().optional(),
+  "leftTriceps": zod.number().optional(),
+  "rightTriceps": zod.number().optional(),
+  "leftForearm": zod.number().optional(),
+  "rightForearm": zod.number().optional(),
   "leftArm": zod.number().optional(),
   "rightArm": zod.number().optional(),
   "leftThigh": zod.number().optional(),
   "rightThigh": zod.number().optional(),
+  "leftCalf": zod.number().optional(),
+  "rightCalf": zod.number().optional(),
   "notes": zod.string().optional()
 })
 
@@ -621,30 +643,52 @@ export const UpdateBodyMetricParams = zod.object({
 })
 
 export const UpdateBodyMetricBody = zod.object({
+  "programId": zod.number().nullish(),
   "weight": zod.number().optional(),
   "bodyFat": zod.number().optional(),
   "chest": zod.number().optional(),
+  "neck": zod.number().optional(),
   "waist": zod.number().optional(),
   "hips": zod.number().optional(),
+  "shoulders": zod.number().optional(),
+  "leftBiceps": zod.number().optional(),
+  "rightBiceps": zod.number().optional(),
+  "leftTriceps": zod.number().optional(),
+  "rightTriceps": zod.number().optional(),
+  "leftForearm": zod.number().optional(),
+  "rightForearm": zod.number().optional(),
   "leftArm": zod.number().optional(),
   "rightArm": zod.number().optional(),
   "leftThigh": zod.number().optional(),
   "rightThigh": zod.number().optional(),
+  "leftCalf": zod.number().optional(),
+  "rightCalf": zod.number().optional(),
   "notes": zod.string().optional()
 })
 
 export const UpdateBodyMetricResponse = zod.object({
   "id": zod.number(),
   "date": zod.string(),
+  "programId": zod.number().nullish(),
   "weight": zod.number().nullish(),
   "bodyFat": zod.number().nullish(),
   "chest": zod.number().nullish(),
+  "neck": zod.number().nullish(),
   "waist": zod.number().nullish(),
   "hips": zod.number().nullish(),
+  "shoulders": zod.number().nullish(),
+  "leftBiceps": zod.number().nullish(),
+  "rightBiceps": zod.number().nullish(),
+  "leftTriceps": zod.number().nullish(),
+  "rightTriceps": zod.number().nullish(),
+  "leftForearm": zod.number().nullish(),
+  "rightForearm": zod.number().nullish(),
   "leftArm": zod.number().nullish(),
   "rightArm": zod.number().nullish(),
   "leftThigh": zod.number().nullish(),
   "rightThigh": zod.number().nullish(),
+  "leftCalf": zod.number().nullish(),
+  "rightCalf": zod.number().nullish(),
   "notes": zod.string().nullish(),
   "createdAt": zod.string()
 })
@@ -679,6 +723,54 @@ export const GetBodyProgressResponse = zod.object({
   "hips": zod.array(zod.object({
   "date": zod.string(),
   "value": zod.number()
+})).optional(),
+  "neck": zod.array(zod.object({
+  "date": zod.string(),
+  "value": zod.number()
+})).optional(),
+  "shoulders": zod.array(zod.object({
+  "date": zod.string(),
+  "value": zod.number()
+})).optional(),
+  "leftBiceps": zod.array(zod.object({
+  "date": zod.string(),
+  "value": zod.number()
+})).optional(),
+  "rightBiceps": zod.array(zod.object({
+  "date": zod.string(),
+  "value": zod.number()
+})).optional(),
+  "leftTriceps": zod.array(zod.object({
+  "date": zod.string(),
+  "value": zod.number()
+})).optional(),
+  "rightTriceps": zod.array(zod.object({
+  "date": zod.string(),
+  "value": zod.number()
+})).optional(),
+  "leftForearm": zod.array(zod.object({
+  "date": zod.string(),
+  "value": zod.number()
+})).optional(),
+  "rightForearm": zod.array(zod.object({
+  "date": zod.string(),
+  "value": zod.number()
+})).optional(),
+  "leftThigh": zod.array(zod.object({
+  "date": zod.string(),
+  "value": zod.number()
+})).optional(),
+  "rightThigh": zod.array(zod.object({
+  "date": zod.string(),
+  "value": zod.number()
+})).optional(),
+  "leftCalf": zod.array(zod.object({
+  "date": zod.string(),
+  "value": zod.number()
+})).optional(),
+  "rightCalf": zod.array(zod.object({
+  "date": zod.string(),
+  "value": zod.number()
 })).optional()
 })
 })
@@ -696,6 +788,8 @@ export const GetProfileResponse = zod.object({
   "id": zod.number(),
   "name": zod.string(),
   "age": zod.number().nullish(),
+  "dateOfBirth": zod.string().nullish(),
+  "biologicalSex": zod.union([zod.literal('male'),zod.literal('female'),zod.literal(null)]).nullish(),
   "gender": zod.string().nullish(),
   "heightCm": zod.number().nullish(),
   "weightGoal": zod.number().nullish(),
@@ -719,6 +813,8 @@ export const updateProfileBodyDefaultRestSecondsMax = 900;
 export const UpdateProfileBody = zod.object({
   "name": zod.string().optional(),
   "age": zod.number().optional(),
+  "dateOfBirth": zod.string().nullish(),
+  "biologicalSex": zod.union([zod.literal('male'),zod.literal('female'),zod.literal(null)]).nullish(),
   "gender": zod.string().optional(),
   "heightCm": zod.number().optional(),
   "weightGoal": zod.number().optional(),
@@ -742,6 +838,8 @@ export const UpdateProfileResponse = zod.object({
   "id": zod.number(),
   "name": zod.string(),
   "age": zod.number().nullish(),
+  "dateOfBirth": zod.string().nullish(),
+  "biologicalSex": zod.union([zod.literal('male'),zod.literal('female'),zod.literal(null)]).nullish(),
   "gender": zod.string().nullish(),
   "heightCm": zod.number().nullish(),
   "weightGoal": zod.number().nullish(),

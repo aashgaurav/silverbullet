@@ -1,368 +1,50 @@
 import { useGetProfile, useUpdateProfile } from "@workspace/api-client-react";
+import { calculateAge, fromMetricLength, fromMetricWeight, toMetricLength, toMetricWeight } from "@workspace/body-composition";
 import { Feather, MaterialCommunityIcons } from "@expo/vector-icons";
 import { router } from "expo-router";
-import React, { useState } from "react";
-import {
-  ActivityIndicator,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useQueryClient } from "@tanstack/react-query";
-
+import React, { useEffect, useState } from "react";
+import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useColors } from "@/hooks/useColors";
+import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
 
-function NavRow({
-  label,
-  subtitle,
-  icon,
-  onPress,
-  colors,
-}: {
-  label: string;
-  subtitle?: string;
-  icon: React.ReactNode;
-  onPress?: () => void;
-  colors: ReturnType<typeof useColors>;
-}) {
-  return (
-    <Pressable
-      style={({ pressed }) => [
-        styles.navRow,
-        { opacity: pressed ? 0.7 : 1, borderTopColor: colors.border },
-      ]}
-      onPress={onPress}
-    >
-      <View style={[styles.navIcon, { backgroundColor: colors.muted }]}>
-        {icon}
-      </View>
-      <View style={{ flex: 1 }}>
-        <Text style={[styles.navLabel, { color: colors.foreground }]}>
-          {label}
-        </Text>
-        {subtitle && (
-          <Text style={[styles.navSub, { color: colors.mutedForeground }]}>
-            {subtitle}
-          </Text>
-        )}
-      </View>
-      <Feather name="chevron-right" size={18} color={colors.mutedForeground} />
-    </Pressable>
-  );
-}
-
-function WorkoutDefaults({
-  profile,
-  colors,
-}: {
-  profile: { defaultSets?: number | null; defaultReps?: number | null; defaultRestSeconds?: number | null };
-  colors: ReturnType<typeof useColors>;
-}) {
-  const queryClient = useQueryClient();
-  const updateProfile = useUpdateProfile();
-  const [sets, setSets] = useState(String(profile.defaultSets ?? 3));
-  const [reps, setReps] = useState(String(profile.defaultReps ?? 10));
-  const [restSeconds, setRestSeconds] = useState(String(profile.defaultRestSeconds ?? 90));
-  const [saved, setSaved] = useState(false);
-
-  const save = () => {
-    updateProfile.mutate({
-      data: {
-        defaultSets: Math.max(1, Math.min(20, parseInt(sets, 10) || 3)),
-        defaultReps: Math.max(1, Math.min(100, parseInt(reps, 10) || 10)),
-        defaultRestSeconds: Math.max(15, Math.min(900, parseInt(restSeconds, 10) || 90)),
-      },
-    }, {
-      onSuccess: () => {
-        queryClient.invalidateQueries({ queryKey: ["/api/profile"] });
-        setSaved(true);
-        setTimeout(() => setSaved(false), 1200);
-      },
-    });
-  };
-
-  return (
-    <View style={[styles.defaultsCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-      <Text style={[styles.sectionTitle, { color: colors.foreground }]}>Workout Defaults</Text>
-      <Text style={[styles.defaultsHint, { color: colors.mutedForeground }]}>
-        New exercises use these values. Rest changes by 15 seconds during workouts.
-      </Text>
-      <View style={styles.defaultsGrid}>
-        {[
-          { label: "Sets", value: sets, setValue: setSets },
-          { label: "Reps", value: reps, setValue: setReps },
-          { label: "Rest · sec", value: restSeconds, setValue: setRestSeconds },
-        ].map((field) => (
-          <View key={field.label} style={styles.defaultField}>
-            <Text style={[styles.defaultLabel, { color: colors.mutedForeground }]}>{field.label}</Text>
-            <TextInput
-              testID={`default-${field.label.toLowerCase().replaceAll(" · ", "-")}`}
-              accessibilityLabel={`Default ${field.label}`}
-              style={[styles.defaultInput, { backgroundColor: colors.muted, color: colors.foreground }]}
-              value={field.value}
-              onChangeText={field.setValue}
-              keyboardType="number-pad"
-              selectTextOnFocus
-            />
-          </View>
-        ))}
-      </View>
-      <Pressable
-        testID="save-workout-defaults"
-        style={[styles.saveDefaults, { backgroundColor: colors.primary, opacity: updateProfile.isPending ? 0.65 : 1 }]}
-        onPress={save}
-        disabled={updateProfile.isPending}
-      >
-        <Text style={styles.saveDefaultsText}>{saved ? "Saved" : updateProfile.isPending ? "Saving…" : "Save defaults"}</Text>
-      </Pressable>
-    </View>
-  );
-}
+type Form = {name:string;dob:string;height:string;sex:string;units:"metric"|"imperial";weightGoal:string;calories:string;protein:string;carbs:string;fat:string;sets:string;reps:string;rest:string};
 
 export default function ProfileScreen() {
-  const colors = useColors();
-  const insets = useSafeAreaInsets();
-  const { data: profile, isLoading } = useGetProfile();
-
-  const topPad = Platform.OS === "web" ? 67 : insets.top;
-  const bottomPad = Platform.OS === "web" ? 34 : 100;
-
-  const p: any = profile ?? {};
-
-  return (
-    <ScrollView
-      style={[styles.root, { backgroundColor: colors.background }]}
-      contentContainerStyle={{
-        paddingTop: topPad + 16,
-        paddingBottom: bottomPad,
-        paddingHorizontal: 16,
-      }}
-      showsVerticalScrollIndicator={false}
-    >
-      <Text style={[styles.heading, { color: colors.foreground }]}>
-        PROFILE
-      </Text>
-
-      {isLoading ? (
-        <ActivityIndicator
-          color={colors.primary}
-          style={{ marginTop: 24 }}
-        />
-      ) : (
-        <>
-          <View
-            style={[
-              styles.avatarCard,
-              { backgroundColor: colors.card, borderColor: colors.border },
-            ]}
-          >
-            <View style={[styles.avatar, { backgroundColor: colors.primary }]}>
-              <Text style={styles.avatarText}>
-                {(p.name ?? p.username ?? "U").charAt(0).toUpperCase()}
-              </Text>
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.name, { color: colors.foreground }]}>
-                {p.name ?? "Athlete"}
-              </Text>
-              {p.age && (
-                <Text
-                  style={[styles.nameDetail, { color: colors.mutedForeground }]}
-                >
-                  {p.age} years old{p.height ? ` · ${p.height} cm` : ""}
-                </Text>
-              )}
-            </View>
-          </View>
-
-          <View
-            style={[
-              styles.goalsCard,
-              { backgroundColor: colors.card, borderColor: colors.border },
-            ]}
-          >
-            <Text style={[styles.sectionTitle, { color: colors.foreground }]}>
-              Daily Goals
-            </Text>
-            <View style={styles.goalsGrid}>
-              <View
-                style={[styles.goalItem, { backgroundColor: colors.muted }]}
-              >
-                <MaterialCommunityIcons
-                  name="fire"
-                  size={20}
-                  color={colors.primary}
-                />
-                <Text style={[styles.goalNum, { color: colors.foreground }]}>
-                  {p.dailyCalorieGoal ?? p.calorieGoal ?? "—"}
-                </Text>
-                <Text
-                  style={[styles.goalLabel, { color: colors.mutedForeground }]}
-                >
-                  kcal
-                </Text>
-              </View>
-              <View
-                style={[styles.goalItem, { backgroundColor: colors.muted }]}
-              >
-                <MaterialCommunityIcons
-                  name="food-steak"
-                  size={20}
-                  color="#3b82f6"
-                />
-                <Text style={[styles.goalNum, { color: colors.foreground }]}>
-                  {p.dailyProteinGoal ?? p.proteinGoal ?? "—"}
-                </Text>
-                <Text
-                  style={[styles.goalLabel, { color: colors.mutedForeground }]}
-                >
-                  protein g
-                </Text>
-              </View>
-              <View
-                style={[styles.goalItem, { backgroundColor: colors.muted }]}
-              >
-                <MaterialCommunityIcons
-                  name="dumbbell"
-                  size={20}
-                  color="#10b981"
-                />
-                <Text style={[styles.goalNum, { color: colors.foreground }]}>
-                  {p.defaultSets ?? 3}×{p.defaultReps ?? 10}
-                </Text>
-                <Text
-                  style={[styles.goalLabel, { color: colors.mutedForeground }]}
-                >
-                  default sets
-                </Text>
-              </View>
-            </View>
-          </View>
-
-          <WorkoutDefaults profile={p} colors={colors} />
-
-          <View
-            style={[
-              styles.navCard,
-              { backgroundColor: colors.card, borderColor: colors.border },
-            ]}
-          >
-            <Text style={[styles.sectionTitle, { color: colors.foreground }]}>
-              Quick Links
-            </Text>
-            <NavRow
-              label="Programs"
-              subtitle="Training plans & routines"
-              icon={
-                <MaterialCommunityIcons
-                  name="calendar-check"
-                  size={18}
-                  color={colors.primary}
-                />
-              }
-              onPress={() => router.push("/programs")}
-              colors={colors}
-            />
-            <NavRow
-              label="Exercise Library"
-              subtitle="511 exercises"
-              icon={
-                <Feather name="book-open" size={18} color={colors.primary} />
-              }
-              onPress={() => router.push("/exercises")}
-              colors={colors}
-            />
-          </View>
-        </>
-      )}
-    </ScrollView>
-  );
+  const colors=useColors(),insets=useSafeAreaInsets(),queryClient=useQueryClient();
+  const {data:profile,isLoading,isError,refetch}=useGetProfile(),update=useUpdateProfile();
+  const [form,setForm]=useState<Form>({name:"",dob:"",height:"",sex:"",units:"metric",weightGoal:"",calories:"",protein:"",carbs:"",fat:"",sets:"3",reps:"10",rest:"90"});
+  const [saved,setSaved]=useState(false);
+  const [formError,setFormError]=useState("");
+  useEffect(()=>{if(!profile)return;setForm({name:profile.name??"",dob:profile.dateOfBirth?.slice(0,10)??"",height:profile.heightCm==null?"":String(fromMetricLength(profile.heightCm,profile.unitSystem)),sex:profile.biologicalSex??"",units:profile.unitSystem,weightGoal:profile.weightGoal==null?"":String(fromMetricWeight(profile.weightGoal,profile.unitSystem)),calories:String(profile.dailyCalorieGoal??""),protein:String(profile.proteinGoal??""),carbs:String(profile.carbsGoal??""),fat:String(profile.fatGoal??""),sets:String(profile.defaultSets??3),reps:String(profile.defaultReps??10),rest:String(profile.defaultRestSeconds??90)});},[profile]);
+  const age=form.dob?calculateAge(form.dob):null,legacyAge=profile?.age;
+  const top=Platform.OS==="web"?67:insets.top,bottom=Platform.OS==="web"?34:100;
+  const save=()=>{if(!profile)return;if(form.dob&&age==null){setFormError("Enter a valid date of birth that is not in the future.");return;}setFormError("");setSaved(false);update.mutate({data:{name:form.name,...(form.dob?{dateOfBirth:form.dob,age:age??undefined}:profile.dateOfBirth?{dateOfBirth:null}:{}),...(form.height?{heightCm:toMetricLength(Number(form.height),form.units)}:{}),biologicalSex:form.sex?form.sex as "male"|"female":null,unitSystem:form.units,...(form.weightGoal?{weightGoal:toMetricWeight(Number(form.weightGoal),form.units)}:{}),dailyCalorieGoal:Number(form.calories)||profile.dailyCalorieGoal,proteinGoal:Number(form.protein)||profile.proteinGoal,carbsGoal:Number(form.carbs)||profile.carbsGoal,fatGoal:Number(form.fat)||profile.fatGoal,defaultSets:Math.max(1,Math.min(20,Number(form.sets)||3)),defaultReps:Math.max(1,Math.min(100,Number(form.reps)||10)),defaultRestSeconds:Math.max(15,Math.min(900,Number(form.rest)||90))}},{onSuccess:()=>{queryClient.invalidateQueries({queryKey:["/api/profile"]});setSaved(true);}});};
+  const set=(key:keyof Form,value:string)=>setForm(prev=>({...prev,[key]:value}));
+  const switchUnits=(next:"metric"|"imperial")=>{if(next===form.units)return;setForm(prev=>({...prev,units:next,height:prev.height?String(fromMetricLength(toMetricLength(Number(prev.height),prev.units),next)):"",weightGoal:prev.weightGoal?String(fromMetricWeight(toMetricWeight(Number(prev.weightGoal),prev.units),next)):""}));};
+  const input=(key:keyof Form,label:string,unit="",keyboardType:"default"|"numeric"="numeric",testID?:string)=><View style={styles.field} key={key}><Text style={[styles.label,{color:colors.mutedForeground}]}>{label}{unit?` · ${unit}`:""}</Text><TextInput testID={testID??`profile-${key}`} accessibilityLabel={label} value={form[key]} onChangeText={v=>set(key,v)} keyboardType={keyboardType} selectTextOnFocus={keyboardType==="numeric"} placeholderTextColor={colors.mutedForeground} style={[styles.input,{backgroundColor:colors.muted,color:colors.foreground,borderColor:colors.border}]}/></View>;
+  const card={backgroundColor:colors.card,borderColor:colors.border};
+  if(isLoading)return <View style={[styles.center,{backgroundColor:colors.background,paddingTop:top}]}><ActivityIndicator color={colors.primary}/><View style={[styles.skeleton,{backgroundColor:colors.muted}]}/><View style={[styles.skeleton,{backgroundColor:colors.muted,height:190}]}/></View>;
+  if(isError||!profile)return <View style={[styles.center,{backgroundColor:colors.background,paddingTop:top}]}><Text style={[styles.title,{color:colors.foreground}]}>Profile unavailable</Text><Text style={[styles.body,{color:colors.mutedForeground}]}>Could not load your saved preferences.</Text><Pressable testID="profile-retry" onPress={()=>refetch()} style={[styles.saveButton,{backgroundColor:colors.primary}]}><Text style={styles.saveText}>Retry</Text></Pressable></View>;
+  return <KeyboardAwareScrollViewCompat style={{flex:1,backgroundColor:colors.background}} contentContainerStyle={{paddingTop:top+14,paddingBottom:bottom,paddingHorizontal:16}} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" bottomOffset={32} showsVerticalScrollIndicator={false}>
+    <View style={styles.header}><Text style={[styles.eyebrow,{color:colors.primary}]}>YOUR TRAINING SETUP</Text><Text style={[styles.title,{color:colors.foreground}]}>Profile</Text><Text style={[styles.body,{color:colors.mutedForeground}]}>Keep the details behind your progress accurate.</Text></View>
+    <View style={[styles.identity,card]}><View style={[styles.avatar,{backgroundColor:colors.primary}]}><Text style={styles.avatarText}>{(form.name||"L").trim().charAt(0).toUpperCase()}</Text></View><View style={{flex:1}}><Text style={[styles.identityName,{color:colors.foreground}]}>{form.name||"Lifter"}</Text><Text style={[styles.body,{color:colors.mutedForeground}]}>{age!=null?`${age} years old`:legacyAge!=null&&!profile.dateOfBirth?`${legacyAge} years · DOB not set`:"Add date of birth"}</Text></View><Feather name="activity" size={18} color={colors.primary}/></View>
+    <View style={[styles.card,card]}><Text style={[styles.section,{color:colors.foreground}]}>Personal details</Text><Text style={[styles.hint,{color:colors.mutedForeground}]}>Used for accurate age and composition estimates.</Text>{input("name","Name","", "default","profile-name")}
+      <View style={styles.field}><Text style={[styles.label,{color:colors.mutedForeground}]}>Date of birth · YYYY-MM-DD</Text><TextInput testID="profile-dob" accessibilityLabel="Date of birth in year-month-day format" value={form.dob} onChangeText={v=>set("dob",v)} placeholder="1992-08-14" placeholderTextColor={colors.mutedForeground} keyboardType="numbers-and-punctuation" style={[styles.input,{backgroundColor:colors.muted,color:colors.foreground,borderColor:colors.border}]}/><Text style={[styles.hint,{color:colors.mutedForeground}]}>{age!=null?`Derived age: ${age}`:legacyAge!=null&&!profile.dateOfBirth?`Legacy age on file: ${legacyAge}. Date of birth is needed for derived age.`:"Use YYYY-MM-DD to calculate age accurately."}</Text></View>
+      {input("height","Height",form.units==="imperial"?"in":"cm","numeric","profile-height")}
+      <Text style={[styles.label,{color:colors.mutedForeground,marginTop:6}]}>Biological sex for estimates</Text><View style={styles.row}>{(["male","female"] as const).map(s=><Pressable testID={`profile-sex-${s}`} accessibilityRole="button" accessibilityState={{selected:form.sex===s}} key={s} onPress={()=>set("sex",form.sex===s?"":s)} style={[styles.choice,{borderColor:form.sex===s?colors.primary:colors.border,backgroundColor:form.sex===s?colors.primary+"18":colors.muted}]}><Text style={[styles.choiceText,{color:colors.foreground}]}>{s==="male"?"Male":"Female"}</Text></Pressable>)}</View><Text style={[styles.hint,{color:colors.mutedForeground}]}>Leave unselected if you prefer not to provide it.</Text>
+      <Text style={[styles.label,{color:colors.mutedForeground,marginTop:14}]}>Units</Text><View style={styles.row}>{(["metric","imperial"] as const).map(u=><Pressable key={u} testID={`profile-units-${u}`} onPress={()=>switchUnits(u)} accessibilityRole="button" accessibilityState={{selected:form.units===u}} style={[styles.choice,{borderColor:form.units===u?colors.primary:colors.border,backgroundColor:form.units===u?colors.primary+"18":colors.muted}]}><Text style={[styles.choiceText,{color:colors.foreground}]}>{u==="metric"?"Metric · kg / cm":"US · lb / in"}</Text></Pressable>)}</View>
+    </View>
+    <View style={[styles.card,card]}><Text style={[styles.section,{color:colors.foreground}]}>Daily goals</Text><View style={styles.inputGrid}>{input("weightGoal","Target weight",form.units==="imperial"?"lb":"kg")}{input("calories","Calories","kcal")}{input("protein","Protein","g")}{input("carbs","Carbs","g")}{input("fat","Fat","g")}</View></View>
+    <View style={[styles.card,card]}><Text style={[styles.section,{color:colors.foreground}]}>Workout defaults</Text><Text style={[styles.hint,{color:colors.mutedForeground}]}>Starting values for new exercises. Rest adjusts in 15-second steps during a session.</Text><View style={styles.inputGrid}>{input("sets","Sets")}{input("reps","Reps")}{input("rest","Rest","sec")}</View></View>
+    <View style={[styles.card,card]}><Text style={[styles.section,{color:colors.foreground}]}>Quick links</Text><Pressable testID="profile-programs" onPress={()=>router.push("/programs")} style={[styles.linkRow,{borderTopColor:colors.border}]}><MaterialCommunityIcons name="calendar-check" size={20} color={colors.primary}/><View style={{flex:1}}><Text style={[styles.linkTitle,{color:colors.foreground}]}>Programs</Text><Text style={[styles.hint,{color:colors.mutedForeground}]}>Training plans and routines</Text></View><Feather name="chevron-right" size={18} color={colors.mutedForeground}/></Pressable><Pressable testID="profile-exercises" onPress={()=>router.push("/exercises")} style={[styles.linkRow,{borderTopColor:colors.border}]}><Feather name="book-open" size={19} color={colors.primary}/><View style={{flex:1}}><Text style={[styles.linkTitle,{color:colors.foreground}]}>Exercise library</Text><Text style={[styles.hint,{color:colors.mutedForeground}]}>Browse movements</Text></View><Feather name="chevron-right" size={18} color={colors.mutedForeground}/></Pressable></View>
+    {(formError||update.isError)&&<Text accessibilityRole="alert" style={[styles.error,{color:colors.destructive}]}>{formError||"Could not save your profile. Check your connection and retry."}</Text>}
+    <Pressable testID="save-profile" onPress={save} disabled={update.isPending} style={[styles.saveButton,{backgroundColor:colors.primary,opacity:update.isPending?.65:1}]}><Text style={styles.saveText}>{update.isPending?"Saving…":saved?"Saved":"Save profile"}</Text></Pressable>
+    <Text style={[styles.footnote,{color:colors.mutedForeground}]}>Your height and weight preferences display in the selected units. Measurements remain stored consistently.</Text>
+  </KeyboardAwareScrollViewCompat>;
 }
 
-const styles = StyleSheet.create({
-  root: { flex: 1 },
-  heading: {
-    fontSize: 28,
-    fontFamily: "Inter_700Bold",
-    letterSpacing: 2,
-    marginBottom: 16,
-  },
-  avatarCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 14,
-    borderRadius: 12,
-    borderWidth: 1,
-    padding: 16,
-    marginBottom: 14,
-  },
-  avatar: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  avatarText: { fontSize: 24, fontFamily: "Inter_700Bold", color: "#fff" },
-  name: { fontSize: 18, fontFamily: "Inter_600SemiBold" },
-  nameDetail: {
-    fontSize: 13,
-    fontFamily: "Inter_400Regular",
-    marginTop: 2,
-  },
-  goalsCard: {
-    borderRadius: 12,
-    borderWidth: 1,
-    padding: 16,
-    marginBottom: 14,
-  },
-  defaultsCard: { borderRadius: 12, borderWidth: 1, padding: 16, marginBottom: 14 },
-  defaultsHint: { fontSize: 12, lineHeight: 18, fontFamily: "Inter_400Regular", marginTop: -4, marginBottom: 14 },
-  defaultsGrid: { flexDirection: "row", gap: 8 },
-  defaultField: { flex: 1, gap: 6 },
-  defaultLabel: { fontSize: 10, fontFamily: "Inter_600SemiBold", textAlign: "center" },
-  defaultInput: { minHeight: 42, borderRadius: 9, paddingHorizontal: 8, textAlign: "center", fontSize: 16, fontFamily: "Inter_600SemiBold" },
-  saveDefaults: { minHeight: 42, borderRadius: 10, alignItems: "center", justifyContent: "center", marginTop: 14 },
-  saveDefaultsText: { color: "#fff", fontSize: 14, fontFamily: "Inter_600SemiBold" },
-  sectionTitle: {
-    fontSize: 14,
-    fontFamily: "Inter_600SemiBold",
-    marginBottom: 12,
-  },
-  goalsGrid: { flexDirection: "row", gap: 10 },
-  goalItem: {
-    flex: 1,
-    borderRadius: 10,
-    padding: 12,
-    alignItems: "center",
-    gap: 4,
-  },
-  goalNum: { fontSize: 18, fontFamily: "Inter_700Bold" },
-  goalLabel: {
-    fontSize: 11,
-    fontFamily: "Inter_400Regular",
-    textAlign: "center",
-  },
-  navCard: { borderRadius: 12, borderWidth: 1, padding: 16 },
-  navRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    paddingVertical: 12,
-    borderTopWidth: 1,
-  },
-  navIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  navLabel: { fontSize: 15, fontFamily: "Inter_500Medium" },
-  navSub: { fontSize: 12, fontFamily: "Inter_400Regular", marginTop: 1 },
+const styles=StyleSheet.create({
+  center:{flex:1,alignItems:"center",justifyContent:"center",padding:24},skeleton:{width:"90%",height:100,borderRadius:16,marginTop:14},header:{marginBottom:17},eyebrow:{fontSize:10,fontFamily:"Inter_700Bold",letterSpacing:1.5},title:{fontSize:31,fontFamily:"Inter_700Bold",letterSpacing:-.7,marginTop:5},body:{fontSize:13,lineHeight:19,fontFamily:"Inter_400Regular",marginTop:3},identity:{flexDirection:"row",alignItems:"center",gap:13,borderWidth:1,borderRadius:16,padding:15,marginBottom:13},avatar:{width:48,height:48,borderRadius:24,alignItems:"center",justifyContent:"center"},avatarText:{fontSize:22,fontFamily:"Inter_700Bold",color:"#fff"},identityName:{fontSize:17,fontFamily:"Inter_700Bold"},card:{borderWidth:1,borderRadius:16,padding:16,marginBottom:13},section:{fontSize:17,fontFamily:"Inter_700Bold"},hint:{fontSize:12,lineHeight:17,fontFamily:"Inter_400Regular",marginTop:3,marginBottom:11},field:{flex:1,minWidth:"44%",marginTop:12},label:{fontSize:10,fontFamily:"Inter_600SemiBold",letterSpacing:.7,marginBottom:6},input:{height:46,borderWidth:1,borderRadius:10,paddingHorizontal:12,fontSize:15,fontFamily:"Inter_500Medium"},row:{flexDirection:"row",gap:8,marginTop:7},choice:{minHeight:43,flex:1,borderRadius:11,borderWidth:1,alignItems:"center",justifyContent:"center",paddingHorizontal:10},choiceText:{fontSize:12,fontFamily:"Inter_600SemiBold"},inputGrid:{flexDirection:"row",flexWrap:"wrap",columnGap:10},linkRow:{flexDirection:"row",alignItems:"center",gap:12,paddingVertical:13,borderTopWidth:1},linkTitle:{fontSize:14,fontFamily:"Inter_600SemiBold"},saveButton:{minHeight:50,borderRadius:13,alignItems:"center",justifyContent:"center",marginTop:2},saveText:{fontSize:15,fontFamily:"Inter_700Bold",color:"#fff"},error:{fontSize:13,marginVertical:8},footnote:{fontSize:11,textAlign:"center",lineHeight:17,marginTop:11,marginBottom:10},
 });

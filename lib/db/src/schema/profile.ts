@@ -1,4 +1,4 @@
-import { pgTable, serial, text, integer, real, timestamp } from "drizzle-orm/pg-core";
+import { pgTable, serial, text, integer, real, timestamp, date } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 
@@ -6,6 +6,8 @@ export const profileTable = pgTable("profile", {
   id: serial("id").primaryKey(),
   name: text("name").notNull().default("User"),
   age: integer("age"),
+  dateOfBirth: date("date_of_birth", { mode: "string" }),
+  biologicalSex: text("biological_sex"),
   gender: text("gender"),
   heightCm: real("height_cm"),
   weightGoal: real("weight_goal"),

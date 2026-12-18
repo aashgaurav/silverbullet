@@ -1160,15 +1160,33 @@ components:
           type: integer
         date:
           type: string
+        programId:
+          type: ["integer", "null"]
         weight:
           type: ["number", "null"]
         bodyFat:
           type: ["number", "null"]
         chest:
           type: ["number", "null"]
+        neck:
+          type: ["number", "null"]
         waist:
           type: ["number", "null"]
         hips:
+          type: ["number", "null"]
+        shoulders:
+          type: ["number", "null"]
+        leftBiceps:
+          type: ["number", "null"]
+        rightBiceps:
+          type: ["number", "null"]
+        leftTriceps:
+          type: ["number", "null"]
+        rightTriceps:
+          type: ["number", "null"]
+        leftForearm:
+          type: ["number", "null"]
+        rightForearm:
           type: ["number", "null"]
         leftArm:
           type: ["number", "null"]
@@ -1177,6 +1195,10 @@ components:
         leftThigh:
           type: ["number", "null"]
         rightThigh:
+          type: ["number", "null"]
+        leftCalf:
+          type: ["number", "null"]
+        rightCalf:
           type: ["number", "null"]
         notes:
           type: ["string", "null"]
@@ -1189,15 +1211,33 @@ components:
       properties:
         date:
           type: string
+        programId:
+          type: ["integer", "null"]
         weight:
           type: number
         bodyFat:
           type: number
         chest:
           type: number
+        neck:
+          type: number
         waist:
           type: number
         hips:
+          type: number
+        shoulders:
+          type: number
+        leftBiceps:
+          type: number
+        rightBiceps:
+          type: number
+        leftTriceps:
+          type: number
+        rightTriceps:
+          type: number
+        leftForearm:
+          type: number
+        rightForearm:
           type: number
         leftArm:
           type: number
@@ -1206,6 +1246,10 @@ components:
         leftThigh:
           type: number
         rightThigh:
+          type: number
+        leftCalf:
+          type: number
+        rightCalf:
           type: number
         notes:
           type: string
@@ -1214,15 +1258,33 @@ components:
     BodyMetricUpdate:
       type: object
       properties:
+        programId:
+          type: ["integer", "null"]
         weight:
           type: number
         bodyFat:
           type: number
         chest:
           type: number
+        neck:
+          type: number
         waist:
           type: number
         hips:
+          type: number
+        shoulders:
+          type: number
+        leftBiceps:
+          type: number
+        rightBiceps:
+          type: number
+        leftTriceps:
+          type: number
+        rightTriceps:
+          type: number
+        leftForearm:
+          type: number
+        rightForearm:
           type: number
         leftArm:
           type: number
@@ -1231,6 +1293,10 @@ components:
         leftThigh:
           type: number
         rightThigh:
+          type: number
+        leftCalf:
+          type: number
+        rightCalf:
           type: number
         notes:
           type: string
@@ -1261,6 +1327,54 @@ components:
               type: array
               items:
                 $ref: "#/components/schemas/MetricDataPoint"
+            neck:
+              type: array
+              items:
+                $ref: "#/components/schemas/MetricDataPoint"
+            shoulders:
+              type: array
+              items:
+                $ref: "#/components/schemas/MetricDataPoint"
+            leftBiceps:
+              type: array
+              items:
+                $ref: "#/components/schemas/MetricDataPoint"
+            rightBiceps:
+              type: array
+              items:
+                $ref: "#/components/schemas/MetricDataPoint"
+            leftTriceps:
+              type: array
+              items:
+                $ref: "#/components/schemas/MetricDataPoint"
+            rightTriceps:
+              type: array
+              items:
+                $ref: "#/components/schemas/MetricDataPoint"
+            leftForearm:
+              type: array
+              items:
+                $ref: "#/components/schemas/MetricDataPoint"
+            rightForearm:
+              type: array
+              items:
+                $ref: "#/components/schemas/MetricDataPoint"
+            leftThigh:
+              type: array
+              items:
+                $ref: "#/components/schemas/MetricDataPoint"
+            rightThigh:
+              type: array
+              items:
+                $ref: "#/components/schemas/MetricDataPoint"
+            leftCalf:
+              type: array
+              items:
+                $ref: "#/components/schemas/MetricDataPoint"
+            rightCalf:
+              type: array
+              items:
+                $ref: "#/components/schemas/MetricDataPoint"
       required: [weightHistory, bodyFatHistory, measurements]
 
     MetricDataPoint:
@@ -1281,6 +1395,11 @@ components:
           type: string
         age:
           type: ["integer", "null"]
+        dateOfBirth:
+          type: ["string", "null"]
+        biologicalSex:
+          type: ["string", "null"]
+          enum: [male, female, null]
         gender:
           type: ["string", "null"]
         heightCm:
@@ -1318,6 +1437,11 @@ components:
           type: string
         age:
           type: integer
+        dateOfBirth:
+          type: ["string", "null"]
+        biologicalSex:
+          type: ["string", "null"]
+          enum: [male, female, null]
         gender:
           type: string
         heightCm:
