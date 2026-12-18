@@ -269,10 +269,24 @@ export default function NewWorkout() {
   const restDeadline = useRef<number | null>(null);
   const countdownDingsPlayed = useRef(new Set<number>());
   const bellAudio = useRef<HTMLAudioElement | null>(null);
+  const restAudioContext = useRef<AudioContext | null>(null);
   const doneButtonRefs = useRef(new Map<string, HTMLButtonElement>());
   const exerciseSearchRef = useRef<HTMLInputElement>(null);
   const nextFocusTarget = useRef<{ groupIndex: number; setIndex: number } | null>(null);
   const shouldAdvanceFocus = useRef(false);
+  const prepareRestAudio = () => {
+    if (typeof window === "undefined") return null;
+    const AudioContextConstructor = window.AudioContext
+      || (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioContextConstructor) return null;
+    if (!restAudioContext.current || restAudioContext.current.state === "closed") {
+      restAudioContext.current = new AudioContextConstructor();
+    }
+    if (restAudioContext.current.state === "suspended") {
+      void restAudioContext.current.resume().catch(() => undefined);
+    }
+    return restAudioContext.current;
+  };
 
   // Timer tick
   useEffect(() => {
@@ -288,6 +302,10 @@ export default function NewWorkout() {
     bellAudio.current = audio;
     return () => {
       bellAudio.current = null;
+      if (restAudioContext.current && restAudioContext.current.state !== "closed") {
+        void restAudioContext.current.close();
+      }
+      restAudioContext.current = null;
     };
   }, []);
 
@@ -298,16 +316,16 @@ export default function NewWorkout() {
       setRestRemaining(remaining);
       if ([5, 3, 1].includes(remaining) && !countdownDingsPlayed.current.has(remaining)) {
         countdownDingsPlayed.current.add(remaining);
-        playRestCountdownDing(remaining === 5 ? 0 : remaining === 3 ? 1 : 2);
+        playRestCountdownDing(remaining === 5 ? 0 : remaining === 3 ? 1 : 2, restAudioContext.current);
       }
       if (remaining === 0 && restDeadline.current !== null) {
         restDeadline.current = null;
         const bell = bellAudio.current;
         if (bell) {
           bell.currentTime = 0;
-          void bell.play().catch(() => playRestBell());
+          void bell.play().catch(() => playRestBell(restAudioContext.current));
         } else {
-          playRestBell();
+          playRestBell(restAudioContext.current);
         }
         shouldAdvanceFocus.current = true;
         setRestOpen(false);
@@ -317,6 +335,7 @@ export default function NewWorkout() {
   }, [restOpen]);
 
   const startRestTimer = () => {
+    prepareRestAudio();
     countdownDingsPlayed.current = new Set();
     setRestRemaining(defaultRestSeconds);
     restDeadline.current = Date.now() + defaultRestSeconds * 1000;
@@ -324,6 +343,7 @@ export default function NewWorkout() {
   };
 
   const adjustRestTimer = (delta: number) => {
+    prepareRestAudio();
     const next = Math.max(15, restRemaining + delta);
     countdownDingsPlayed.current = new Set();
     setRestRemaining(next);
@@ -625,12 +645,16 @@ export default function NewWorkout() {
   );
 }
 
-function playRestBell() {
+function playRestBell(existingContext?: AudioContext | null) {
   if (typeof window === "undefined") return;
   const AudioContextConstructor = window.AudioContext
     || (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
   if (!AudioContextConstructor) return;
-  const context = new AudioContextConstructor();
+  const context = existingContext && existingContext.state !== "closed"
+    ? existingContext
+    : new AudioContextConstructor();
+  const shouldCloseContext = context !== existingContext;
+  if (context.state === "suspended") void context.resume().catch(() => undefined);
   const now = context.currentTime;
   [392, 523, 659].forEach((frequency, index) => {
     const oscillator = context.createOscillator();
@@ -645,15 +669,19 @@ function playRestBell() {
     oscillator.start(now);
     oscillator.stop(now + 1.85);
   });
-  window.setTimeout(() => void context.close(), 2200);
+  if (shouldCloseContext) window.setTimeout(() => void context.close(), 2200);
 }
 
-function playRestCountdownDing(index: number) {
+function playRestCountdownDing(index: number, existingContext?: AudioContext | null) {
   if (typeof window === "undefined") return;
   const AudioContextConstructor = window.AudioContext
     || (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
   if (!AudioContextConstructor) return;
-  const context = new AudioContextConstructor();
+  const context = existingContext && existingContext.state !== "closed"
+    ? existingContext
+    : new AudioContextConstructor();
+  const shouldCloseContext = context !== existingContext;
+  if (context.state === "suspended") void context.resume().catch(() => undefined);
   const oscillator = context.createOscillator();
   const gain = context.createGain();
   const now = context.currentTime;
@@ -666,5 +694,5 @@ function playRestCountdownDing(index: number) {
   gain.connect(context.destination);
   oscillator.start(now);
   oscillator.stop(now + 0.26);
-  window.setTimeout(() => void context.close(), 350);
+  if (shouldCloseContext) window.setTimeout(() => void context.close(), 350);
 }

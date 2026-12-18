@@ -1,0 +1,1 @@
+- [Navy body-fat units](navy-body-fat-units.md) — use centimeter inputs in the Navy density equation, including when users enter inches.

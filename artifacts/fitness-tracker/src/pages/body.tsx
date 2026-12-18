@@ -27,6 +27,121 @@ const emptyDraft = (): Draft => Object.fromEntries([["date", new Date().toISOStr
 const unitLabel = (system: string) => system === "imperial" ? "in" : "cm";
 const weightLabel = (system: string) => system === "imperial" ? "lb" : "kg";
 const chartOptions = [{ value: "weight", label: "Weight", kind: "weight" }, { value: "bodyFat", label: "Body fat", kind: "percent" }, ...fields.filter((f) => f[2] === "length").map(([value, label]) => ({ value, label, kind: "length" }))];
+type ChangeStatus = "improvement" | "regression" | "mixed" | "unchanged";
+type RegionStatus = ChangeStatus | "unmeasured";
+type MuscleStatuses = Record<string, RegionStatus>;
+const statusColor: Record<ChangeStatus, string> = {
+  improvement: "#21866f", regression: "#c7544c", mixed: "#c99435", unchanged: "#a8afb6",
+};
+const statusName: Record<ChangeStatus, string> = {
+  improvement: "Improving", regression: "Regressing", mixed: "Mixed change", unchanged: "No change",
+};
+const muscleMapPreviewMetrics = {
+  earlier: {
+    id: -1, date: "2025-12-18", chest: 91.44, shoulders: 116.84, waist: 91.44, hips: 99.06,
+    leftBiceps: 33.02, rightBiceps: 33.02, leftTriceps: 30.48, rightTriceps: 30.48,
+    bodyFat: 22,
+  },
+  latest: {
+    id: -2, date: "2026-12-18", chest: 99.06, shoulders: 119.38, waist: 86.36, hips: 96.52,
+    leftBiceps: 35.56, rightBiceps: 35.56, leftTriceps: 31.75, rightTriceps: 31.75,
+    bodyFat: 17,
+  },
+};
+
+function compareStatus(keys: string[], earlier: any, later: any): ChangeStatus {
+  const outcomes = keys.flatMap((key) => {
+    const start = earlier?.[key];
+    const end = later?.[key];
+    if (start == null || end == null) return [];
+    const delta = Number(end) - Number(start);
+    if (Math.abs(delta) < 0.001) return [];
+    const decreaseIsGood = key === "waist" || key === "hips" || key === "bodyFat";
+    return [(delta < 0) === decreaseIsGood ? "improvement" : "regression"];
+  });
+  if (!outcomes.length) return "unchanged";
+  if (outcomes.includes("improvement") && outcomes.includes("regression")) return "mixed";
+  return outcomes[0] as "improvement" | "regression";
+}
+function metricStatus(key: string, earlier: any, later: any): RegionStatus {
+  const start = earlier?.[key];
+  const end = later?.[key];
+  if (start == null || end == null) return "unmeasured";
+  const delta = Number(end) - Number(start);
+  if (Math.abs(delta) < 0.001) return "unchanged";
+  const decreaseIsGood = key === "waist" || key === "hips" || key === "bodyFat";
+  return (delta < 0) === decreaseIsGood ? "improvement" : "regression";
+}
+
+function MuscleMap({ biologicalSex, statuses }: { biologicalSex?: string | null; statuses: MuscleStatuses }) {
+  const sex = biologicalSex === "male" || biologicalSex === "female" ? biologicalSex : "neutral";
+  const outline = sex === "male"
+    ? "M59 37 C48 35 36 39 26 47 L7 65 L20 78 L40 59 L46 88 C47 105 50 120 54 131 L49 143 L57 152 L49 173 L43 229 L67 232 L75 170 L83 232 L107 229 L101 173 L93 152 L101 143 L96 131 C100 120 103 105 104 88 L110 59 L130 78 L143 65 L124 47 C114 39 102 35 91 37 C84 32 66 32 59 37 Z"
+    : sex === "female"
+      ? "M63 40 C55 39 47 42 39 48 L24 66 L35 78 L49 60 L53 88 C54 104 57 116 57 127 C51 134 43 139 36 145 Q32 150 40 155 L54 164 L49 174 L43 229 L67 232 L75 170 L83 232 L107 229 L101 174 L96 164 L110 155 Q118 150 114 145 C107 139 99 134 93 127 C93 116 96 104 97 88 L101 60 L115 78 L126 66 L111 48 C103 42 95 39 87 40 C82 36 68 36 63 40 Z"
+      : "M60 39 C51 38 42 42 33 49 L18 66 L30 78 L45 61 L51 89 C52 104 55 117 56 129 L51 143 L57 152 L49 174 L43 229 L67 232 L75 170 L83 232 L107 229 L101 174 L93 152 L99 143 L94 129 C95 117 98 104 99 89 L105 61 L120 78 L132 66 L117 49 C108 42 99 38 90 39 C83 35 67 35 60 39 Z";
+  const title = sex === "neutral" ? "Neutral athletic" : `${sex[0].toUpperCase()}${sex.slice(1)} athletic`;
+  const fill = (...keys: string[]) => {
+    const status = keys.map((key) => statuses[key]).find((value) => value != null && value !== "unmeasured") ?? "unmeasured";
+    return status === "unmeasured" ? "#e8ebec" : statusColor[status];
+  };
+  const stroke = "#78828a";
+  const shoulderLeft = sex === "male" ? "M32 49 Q50 39 72 46 L72 67 Q54 72 40 62 Z" : sex === "female" ? "M40 50 Q53 43 72 48 L72 66 Q58 69 46 62 Z" : "M37 50 Q52 42 72 47 L72 66 Q57 70 44 62 Z";
+  const shoulderRight = sex === "male" ? "M118 49 Q100 39 78 46 L78 67 Q96 72 110 62 Z" : sex === "female" ? "M110 50 Q97 43 78 48 L78 66 Q92 69 104 62 Z" : "M113 50 Q98 42 78 47 L78 66 Q93 70 106 62 Z";
+  const chestLeft = sex === "male" ? "M45 67 Q59 70 72 67 L72 90 Q60 95 50 85 Z" : sex === "female" ? "M51 67 Q61 70 72 68 L72 89 Q61 93 54 85 Z" : "M49 67 Q60 70 72 68 L72 89 Q60 94 52 85 Z";
+  const chestRight = sex === "male" ? "M105 67 Q91 70 78 67 L78 90 Q90 95 100 85 Z" : sex === "female" ? "M99 67 Q89 70 78 68 L78 89 Q89 93 96 85 Z" : "M101 67 Q90 70 78 68 L78 89 Q90 94 98 85 Z";
+  const waistLeft = sex === "male" ? "M50 91 Q61 94 72 91 L72 112 Q61 116 54 110 Z" : sex === "female" ? "M57 91 Q64 94 72 91 L72 111 Q64 114 59 109 Z" : "M53 91 Q62 94 72 91 L72 112 Q62 116 55 110 Z";
+  const waistRight = sex === "male" ? "M102 91 Q91 94 78 91 L78 112 Q89 116 96 110 Z" : sex === "female" ? "M93 91 Q86 94 78 91 L78 111 Q86 114 91 109 Z" : "M97 91 Q88 94 78 91 L78 112 Q88 116 95 110 Z";
+  const backWaistLeft = sex === "male" ? "M46 67 Q60 72 72 67 L72 101 Q61 108 51 100 Z" : sex === "female" ? "M56 67 Q64 71 72 67 L72 99 Q64 104 58 98 Z" : "M51 67 Q61 71 72 67 L72 100 Q61 106 54 99 Z";
+  const backWaistRight = sex === "male" ? "M104 67 Q90 72 78 67 L78 101 Q89 108 99 100 Z" : sex === "female" ? "M94 67 Q86 71 78 67 L78 99 Q86 104 92 98 Z" : "M99 67 Q89 71 78 67 L78 100 Q89 106 96 99 Z";
+  const hipLeft = sex === "female" ? "M37 111 Q55 117 72 113 L75 139 Q54 142 43 132 Z" : "M47 111 Q60 116 72 113 L75 139 Q61 141 51 132 Z";
+  const hipRight = sex === "female" ? "M113 111 Q95 117 78 113 L75 139 Q96 142 107 132 Z" : "M103 111 Q90 116 78 113 L75 139 Q89 141 99 132 Z";
+  const region = (d: string, key: string, label: string, fallback?: string) => {
+    const status = statuses[key] ?? "unmeasured";
+    const chosen = status === "unmeasured" && fallback ? statuses[fallback] ?? status : status;
+    return <path key={label} d={d} fill={fill(key, ...(fallback ? [fallback] : []))} stroke={stroke} strokeWidth="1.3" strokeLinejoin="round" aria-label={`${label}: ${chosen === "unmeasured" ? "Not measured in both entries" : statusName[chosen]}`}/>;
+  };
+  const face = (back: boolean, x: number) => <g key={back ? "back" : "front"} transform={`translate(${x} 12) scale(1.1)`}>
+    <path d={outline} fill="#e8ebec" stroke={stroke} strokeWidth="2" strokeLinejoin="round" aria-hidden="true"/>
+    <circle cx="75" cy="22" r="13" fill="#e8ebec" stroke={stroke} strokeWidth="2" aria-hidden="true"/>
+    <path d="M63 35 L87 35 L87 44 L63 44 Z" fill="#e8ebec" stroke={stroke} strokeWidth="1.5" aria-hidden="true"/>
+    {back ? <>
+      {region(shoulderLeft,"shoulders","Left posterior shoulder")}
+      {region(shoulderRight,"shoulders","Right posterior shoulder")}
+      {region(backWaistLeft,"waist","Left back waist")}
+      {region(backWaistRight,"waist","Right back waist")}
+      {region("M31 59 L42 65 L50 82 L42 89 L34 76 Z","leftTriceps","Left triceps","leftArm")}
+      {region("M119 59 L108 65 L100 82 L108 89 L116 76 Z","rightTriceps","Right triceps","rightArm")}
+    </> : <>
+      {region(shoulderLeft,"shoulders","Left shoulder")}
+      {region(shoulderRight,"shoulders","Right shoulder")}
+      {region(chestLeft,"chest","Left chest")}
+      {region(chestRight,"chest","Right chest")}
+      {region(waistLeft,"waist","Left waist")}
+      {region(waistRight,"waist","Right waist")}
+      {region("M31 59 L42 65 L50 82 L42 89 L34 76 Z","leftBiceps","Left biceps","leftArm")}
+      {region("M119 59 L108 65 L100 82 L108 89 L116 76 Z","rightBiceps","Right biceps","rightArm")}
+    </>}
+    {region("M42 88 L50 82 L57 99 L49 108 L42 101 L35 99 Z", "leftForearm", "Left forearm")}
+    {region("M108 88 L100 82 L93 99 L101 108 L108 101 L115 99 Z", "rightForearm", "Right forearm")}
+    {region("M51 132 Q62 137 73 136 L69 170 L48 171 Z","leftThigh","Left thigh")}
+    {region("M99 132 Q88 137 77 136 L81 170 L102 171 Z","rightThigh","Right thigh")}
+    {region("M48 174 L69 174 L64 203 L46 203 Z M46 205 L65 205 L65 228 L43 228 Z","leftCalf","Left calf")}
+    {region("M102 174 L81 174 L86 203 L104 203 Z M104 205 L85 205 L85 228 L107 228 Z","rightCalf","Right calf")}
+    {region(hipLeft,"hips","Left hip")}
+    {region(hipRight,"hips","Right hip")}
+    <path d={outline} fill="none" stroke={statuses.bodyFat === "unmeasured" ? stroke : statusColor[statuses.bodyFat]} strokeWidth={statuses.bodyFat === "unmeasured" || statuses.bodyFat === "unchanged" ? 1.4 : 3} strokeLinejoin="round" aria-label={`Body-fat estimate: ${statuses.bodyFat === "unmeasured" ? "Not measured in both entries" : statusName[statuses.bodyFat]}`}/>
+    <text x="75" y="253" textAnchor="middle" fontSize="11" fontWeight="700" letterSpacing="1.8" fill="#56616a">{back ? "BACK" : "FRONT"}</text>
+  </g>;
+  return <figure className="w-full" aria-labelledby="muscle-map-label">
+    <svg className="mx-auto block h-auto w-full max-w-[620px]" viewBox="0 0 440 300" role="img" aria-labelledby="muscle-map-label muscle-map-desc">
+      <title id="muscle-map-label">{title} body measurement map</title>
+      <desc id="muscle-map-desc">Front and back athletic silhouettes. Only changed measured regions use heat colors; unchanged regions are gray and unmeasured regions remain light neutral.</desc>
+      {face(false, 4)}{face(true, 232)}
+    </svg>
+    <figcaption className="mt-1 text-center text-xs text-muted-foreground">{title} proportions · muscle circumferences are training context, not a direct measure of muscle mass</figcaption>
+  </figure>;
+}
 
 function FieldInput({ field, value, onChange, unitSystem }: { field: typeof fields[number]; value: string; onChange: (value: string) => void; unitSystem: string }) {
   const [key, label, kind] = field;
@@ -39,6 +154,8 @@ function FieldInput({ field, value, onChange, unitSystem }: { field: typeof fiel
 export default function Body() {
   const search = useSearch();
   const [, setLocation] = useLocation();
+  const previewSexParam = import.meta.env.DEV ? new URLSearchParams(search).get("muscleMapPreview") : null;
+  const muscleMapPreviewSex = previewSexParam === "male" || previewSexParam === "female" ? previewSexParam : null;
   const queryClient = useQueryClient();
   const metricsQuery = useListBodyMetrics({ limit: 1000 });
   const progressQuery = useGetBodyProgress();
@@ -86,6 +203,12 @@ export default function Body() {
       setDialog(true);
     }
   }, [search]);
+  useEffect(() => {
+    if (muscleMapPreviewSex) {
+      setView("compare");
+      setComparisonProgramId("all");
+    }
+  }, [muscleMapPreviewSex]);
 
   const selected = chartOptions.find((item) => item.value === selectedMetric) ?? chartOptions[0];
   const chartData = useMemo(() => metrics.flatMap((m) => {
@@ -95,8 +218,8 @@ export default function Body() {
   const latest = metrics.at(-1);
   const first = metrics[0];
   const comparisonMetrics = comparisonProgramId === "all" ? metrics : metrics.filter((m) => m.programId != null && String(m.programId) === comparisonProgramId);
-  const comparisonFirst = comparisonMetrics[0];
-  const comparisonLatest = comparisonMetrics.at(-1);
+  const comparisonFirst = muscleMapPreviewSex ? muscleMapPreviewMetrics.earlier : comparisonMetrics[0];
+  const comparisonLatest = muscleMapPreviewSex ? muscleMapPreviewMetrics.latest : comparisonMetrics.at(-1);
   const comp = calculateBodyComposition({
     biologicalSex: calc.sex === "" ? null : calc.sex as "male" | "female",
     unitSystem,
@@ -178,14 +301,34 @@ export default function Body() {
     }));
     setUnitSystem(next);
   };
-  const groups = [
-    { title: "Torso", keys: ["chest", "shoulders", "waist", "hips"] },
-    { title: "Arms", keys: ["leftBiceps", "rightBiceps", "leftTriceps", "rightTriceps", "leftForearm", "rightForearm", "leftArm", "rightArm"] },
-    { title: "Legs", keys: ["leftThigh", "rightThigh", "leftCalf", "rightCalf"] },
+  const muscleStatuses: MuscleStatuses = {
+    chest: metricStatus("chest", comparisonFirst, comparisonLatest),
+    shoulders: metricStatus("shoulders", comparisonFirst, comparisonLatest),
+    waist: metricStatus("waist", comparisonFirst, comparisonLatest),
+    hips: metricStatus("hips", comparisonFirst, comparisonLatest),
+    leftBiceps: metricStatus("leftBiceps", comparisonFirst, comparisonLatest),
+    rightBiceps: metricStatus("rightBiceps", comparisonFirst, comparisonLatest),
+    leftTriceps: metricStatus("leftTriceps", comparisonFirst, comparisonLatest),
+    rightTriceps: metricStatus("rightTriceps", comparisonFirst, comparisonLatest),
+    leftForearm: metricStatus("leftForearm", comparisonFirst, comparisonLatest),
+    rightForearm: metricStatus("rightForearm", comparisonFirst, comparisonLatest),
+    leftArm: metricStatus("leftArm", comparisonFirst, comparisonLatest),
+    rightArm: metricStatus("rightArm", comparisonFirst, comparisonLatest),
+    leftThigh: metricStatus("leftThigh", comparisonFirst, comparisonLatest),
+    rightThigh: metricStatus("rightThigh", comparisonFirst, comparisonLatest),
+    leftCalf: metricStatus("leftCalf", comparisonFirst, comparisonLatest),
+    rightCalf: metricStatus("rightCalf", comparisonFirst, comparisonLatest),
+    bodyFat: metricStatus("bodyFat", comparisonFirst, comparisonLatest),
+  };
+  const comparisonGroups = [
+    { title: "Chest", keys: ["chest"], kind: "length" },
+    { title: "Shoulders", keys: ["shoulders"], kind: "length" },
+    { title: "Waist", keys: ["waist"], kind: "length" },
+    { title: "Hips", keys: ["hips"], kind: "length" },
+    { title: "Arms", keys: ["leftBiceps","rightBiceps","leftTriceps","rightTriceps","leftForearm","rightForearm","leftArm","rightArm"], kind: "length" },
+    { title: "Legs", keys: ["leftThigh","rightThigh","leftCalf","rightCalf"], kind: "length" },
+    { title: "Body fat", keys: ["bodyFat"], kind: "percent" },
   ];
-  const changedGroup = (keys: string[]) => !!comparisonFirst && !!comparisonLatest && keys.some((key) =>
-    (comparisonFirst as any)[key] != null && (comparisonLatest as any)[key] != null && Number((comparisonFirst as any)[key]) !== Number((comparisonLatest as any)[key])
-  );
   const bmiMarker = comp.bmi == null ? null : Math.max(0, Math.min(100, ((comp.bmi - 15) / 20) * 100));
   const totalMass = (comp.leanMass ?? 0) + (comp.fatMass ?? 0);
   const leanPercent = totalMass > 0 ? ((comp.leanMass ?? 0) / totalMass) * 100 : null;
@@ -224,22 +367,28 @@ export default function Body() {
     {view === "compare" && <section className="rounded-2xl border bg-card p-5 sm:p-7">
       <div className="mb-5"><p className="text-xs font-bold uppercase tracking-[.16em] text-primary">Tape measure comparison</p><h2 className="mt-1 text-2xl font-black">Entire body</h2><p className="mt-1 text-sm text-muted-foreground">Circumference changes between your earliest and latest logs. This is not a direct measure of muscle mass.</p></div>
       <div className="mb-5 max-w-sm space-y-1.5"><span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Compare records from</span><Select value={comparisonProgramId} onValueChange={setComparisonProgramId}><SelectTrigger data-testid="comparison-program-select" className="h-11"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="all">All logs</SelectItem>{programs.map((program)=><SelectItem key={program.id} value={String(program.id)}>{program.name}</SelectItem>)}</SelectContent></Select></div>
-      {!comparisonFirst || !comparisonLatest || comparisonFirst.id === comparisonLatest.id ? <div className="rounded-xl bg-secondary/50 p-8 text-center text-sm text-muted-foreground">{comparisonProgramId === "all" ? "Log at least two entries to compare your measurements." : "This program needs at least two measurement logs for a comparison."}</div> : <div className="grid items-center gap-6 md:grid-cols-[.7fr_1.3fr]">
-        <div className="mx-auto flex items-start justify-center gap-5 py-5 text-center">
-          {[["Front",false],["Back",true]].map(([label,back])=><div key={String(label)} className="flex w-24 flex-col items-center">
-            <span className="mb-2 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">{String(label)}</span>
-            <div className="h-8 w-8 rounded-full border-2 border-muted-foreground/50"/>
-            <div className={`mt-1 h-24 w-20 rounded-[45%_45%_24%_24%] border-2 ${changedGroup(back ? ["shoulders","leftBiceps","rightBiceps","leftTriceps","rightTriceps"] : ["chest","shoulders","waist","hips"]) ? "border-primary bg-primary/10" : "border-muted-foreground/40"}`}/>
-            <div className="flex gap-5"><div className={`h-16 w-4 rounded-full border-2 ${changedGroup(["leftBiceps","rightBiceps","leftTriceps","rightTriceps","leftForearm","rightForearm"]) ? "border-primary bg-primary/15" : "border-muted-foreground/40"}`}/><div className={`h-16 w-4 rounded-full border-2 ${changedGroup(["leftBiceps","rightBiceps","leftTriceps","rightTriceps","leftForearm","rightForearm"]) ? "border-primary bg-primary/15" : "border-muted-foreground/40"}`}/></div>
-            <div className="mt-1 flex gap-4"><div className={`h-16 w-6 rounded-full border-2 ${changedGroup(["leftThigh","rightThigh","leftCalf","rightCalf"]) ? "border-primary bg-primary/15" : "border-muted-foreground/40"}`}/><div className={`h-16 w-6 rounded-full border-2 ${changedGroup(["leftThigh","rightThigh","leftCalf","rightCalf"]) ? "border-primary bg-primary/15" : "border-muted-foreground/40"}`}/></div>
-          </div>)}
+      {!comparisonFirst || !comparisonLatest || comparisonFirst.id === comparisonLatest.id ? <div className="rounded-xl bg-secondary/50 p-8 text-center text-sm text-muted-foreground">{comparisonProgramId === "all" ? "Log at least two entries to compare your measurements." : "This program needs at least two measurement logs for a comparison."}</div> : <div className="grid items-start gap-6 lg:grid-cols-[minmax(300px,.95fr)_minmax(0,1.05fr)]">
+        <div className="rounded-2xl bg-secondary/35 p-4 sm:p-5">
+          <MuscleMap biologicalSex={muscleMapPreviewSex ?? profile?.biologicalSex} statuses={muscleStatuses}/>
+          <div className="mt-4 grid grid-cols-2 gap-x-3 gap-y-2" role="list" aria-label="Body map change legend">
+          {(["improvement","mixed","regression","unchanged"] as ChangeStatus[]).map((status)=><div key={status} className="flex items-center gap-2 text-xs text-muted-foreground" role="listitem"><span className="h-3 w-3 shrink-0 rounded-full" style={{backgroundColor:statusColor[status]}} aria-hidden="true"/><span>{statusName[status]}</span></div>)}
+            <div className="flex items-center gap-2 text-xs text-muted-foreground" role="listitem"><span className="h-3 w-3 shrink-0 rounded-full border border-border bg-[#e8ebec]" aria-hidden="true"/><span>Not measured</span></div>
+          </div>
+          {muscleMapPreviewSex && <p className="mt-3 text-center text-xs text-muted-foreground" data-testid="muscle-map-preview-note">Illustrative example · chest 36″ → 39″ · body fat 22% → 17%</p>}
+          <p className="mt-3 text-[11px] leading-relaxed text-muted-foreground">Increases in muscle circumferences and decreases in waist, hip, or body-fat measurements are marked as improving. This visualization does not directly measure muscle mass.</p>
         </div>
-        <div><div className="mb-3 flex justify-between text-xs text-muted-foreground"><span>Earlier · {new Date(`${comparisonFirst.date}T12:00:00`).toLocaleDateString()}</span><span>Latest · {new Date(`${comparisonLatest.date}T12:00:00`).toLocaleDateString()}</span></div><div className="space-y-2">{groups.map((group) => {
-          const keys = group.keys.filter((key) => (comparisonFirst as any)[key] != null && (comparisonLatest as any)[key] != null);
-          const deltas = keys.map((key) => ({ key, delta: Number((comparisonLatest as any)[key]) - Number((comparisonFirst as any)[key]) }));
-          const changed = deltas.some((d) => Math.abs(d.delta) > .001);
-          return <div key={group.title} className={`rounded-xl border p-4 ${changed ? "border-primary/40 bg-primary/5" : "bg-secondary/30"}`}><div className="flex items-center justify-between"><p className="font-bold">{group.title}</p><span className="text-xs font-semibold text-muted-foreground">{changed ? "Changed" : "No change recorded"}</span></div><div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs">{deltas.map(({key,delta})=><span key={key} className="text-muted-foreground">{key.replace(/([A-Z])/g," $1").replace(/^./,(s)=>s.toUpperCase())}: <b className={delta<0?"text-emerald-700":"text-foreground"}>{delta>0?"+":""}{fromMetricLength(delta,unitSystem).toFixed(1)} {unitLabel(unitSystem)}</b></span>)}</div></div>;
-        })}</div></div>
+        <div className="min-w-0">
+          <div className="mb-3 flex flex-wrap justify-between gap-2 text-xs text-muted-foreground"><span>Earlier · {new Date(`${comparisonFirst.date}T12:00:00`).toLocaleDateString()}</span><span>Latest · {new Date(`${comparisonLatest.date}T12:00:00`).toLocaleDateString()}</span></div>
+          <div className="space-y-2" role="list" aria-label="Measurement change details">{comparisonGroups.map((group) => {
+            const keys = group.keys.filter((key) => (comparisonFirst as any)[key] != null && (comparisonLatest as any)[key] != null);
+            const deltas = keys.map((key) => ({ key, delta: Number((comparisonLatest as any)[key]) - Number((comparisonFirst as any)[key]) }));
+            const status = compareStatus(group.keys, comparisonFirst, comparisonLatest);
+            return <div key={group.title} role="listitem" aria-label={`${group.title}: ${statusName[status]}`} className="rounded-xl border p-3 sm:p-4" style={{borderColor:`${statusColor[status]}66`,backgroundColor:`${statusColor[status]}0c`}}>
+              <div className="flex flex-wrap items-center justify-between gap-2"><p className="font-bold">{group.title}</p><span className="inline-flex items-center gap-1.5 text-xs font-semibold" style={{color:statusColor[status]}}><span className="h-2 w-2 rounded-full" style={{backgroundColor:statusColor[status]}} aria-hidden="true"/>{statusName[status]}</span></div>
+              {deltas.length ? <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">{deltas.map(({key,delta})=><span key={key}>{key.replace(/([A-Z])/g," $1").replace(/^./,(s)=>s.toUpperCase())}: <b style={{color:statusColor[compareStatus([key],comparisonFirst,comparisonLatest)]}}>{delta>0?"+":""}{group.kind==="percent"?`${delta.toFixed(1)} pp`:`${fromMetricLength(delta,unitSystem).toFixed(1)} ${unitLabel(unitSystem)}`}</b></span>)}</div> : <p className="mt-2 text-xs text-muted-foreground">Not measured in both entries.</p>}
+            </div>;
+          })}</div>
+        </div>
       </div>}
     </section>}
     {view === "calculator" && <section className="grid gap-5 lg:grid-cols-[1.05fr_.95fr]">
