@@ -1,1 +1,2 @@
 - [Navy body-fat units](navy-body-fat-units.md) — use centimeter inputs in the Navy density equation, including when users enter inches.
+- [pnpm workspace rewrites](pnpm-workspace-rewrites.md) — review workspace-file diffs after dependency installs; pnpm may rewrite comments and override keys.

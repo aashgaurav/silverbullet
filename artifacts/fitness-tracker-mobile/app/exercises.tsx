@@ -53,9 +53,15 @@ function ExerciseItem({
         </Text>
         <Text
           style={[styles.itemMeta, { color: colors.mutedForeground }]}
-          numberOfLines={1}
+          numberOfLines={2}
         >
-          {[exercise.muscleGroup, exercise.modality, exercise.equipment]
+          {[
+            exercise.targetMuscleGroup,
+            exercise.primaryExerciseClassification,
+            exercise.difficultyLevel,
+            exercise.primaryEquipment ?? exercise.equipment,
+            exercise.modality,
+          ]
             .filter(Boolean)
             .join(" · ")}
         </Text>
@@ -81,7 +87,10 @@ export default function ExercisesScreen() {
     return list.filter(
       (e: any) =>
         e.name?.toLowerCase().includes(q) ||
-        e.muscleGroup?.toLowerCase().includes(q)
+        e.muscleGroup?.toLowerCase().includes(q) ||
+        e.targetMuscleGroup?.toLowerCase().includes(q) ||
+        e.primaryExerciseClassification?.toLowerCase().includes(q) ||
+        e.primaryEquipment?.toLowerCase().includes(q)
     );
   }, [exercises, search]);
 

@@ -11,14 +11,22 @@ export interface Exercise {
   id: number;
   name: string;
   muscleGroup: string;
+  /** @nullable */
+  targetMuscleGroup: string | null;
   category: string;
+  /** @nullable */
+  primaryExerciseClassification: string | null;
+  /** @nullable */
+  difficultyLevel: string | null;
   modality: ExerciseModality;
   secondaryMuscles: string[];
   /** @nullable */
-  equipment?: string | null;
+  equipment: string | null;
   /** @nullable */
-  notes?: string | null;
+  primaryEquipment: string | null;
   /** @nullable */
-  videoUrl?: string | null;
+  notes: string | null;
+  /** @nullable */
+  videoUrl: string | null;
   isCustom: boolean;
 }

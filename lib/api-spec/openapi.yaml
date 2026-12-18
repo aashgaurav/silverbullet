@@ -995,8 +995,14 @@ components:
           type: string
         muscleGroup:
           type: string
+        targetMuscleGroup:
+          type: ["string", "null"]
         category:
           type: string
+        primaryExerciseClassification:
+          type: ["string", "null"]
+        difficultyLevel:
+          type: ["string", "null"]
         modality:
           type: string
           enum: [strength, cardio, timed]
@@ -1006,13 +1012,15 @@ components:
             type: string
         equipment:
           type: ["string", "null"]
+        primaryEquipment:
+          type: ["string", "null"]
         notes:
           type: ["string", "null"]
         videoUrl:
           type: ["string", "null"]
         isCustom:
           type: boolean
-      required: [id, name, muscleGroup, category, modality, secondaryMuscles, isCustom]
+      required: [id, name, muscleGroup, targetMuscleGroup, category, primaryExerciseClassification, difficultyLevel, modality, secondaryMuscles, equipment, primaryEquipment, notes, videoUrl, isCustom]
 
     ExerciseInput:
       type: object
@@ -1022,8 +1030,14 @@ components:
           minLength: 1
         muscleGroup:
           type: string
+        targetMuscleGroup:
+          type: ["string", "null"]
         category:
           type: string
+        primaryExerciseClassification:
+          type: ["string", "null"]
+        difficultyLevel:
+          type: ["string", "null"]
         modality:
           type: string
           enum: [strength, cardio, timed]
@@ -1033,6 +1047,8 @@ components:
             type: string
         equipment:
           type: string
+        primaryEquipment:
+          type: ["string", "null"]
         notes:
           type: string
         videoUrl:
@@ -1046,8 +1062,14 @@ components:
           type: string
         muscleGroup:
           type: string
+        targetMuscleGroup:
+          type: ["string", "null"]
         category:
           type: string
+        primaryExerciseClassification:
+          type: ["string", "null"]
+        difficultyLevel:
+          type: ["string", "null"]
         modality:
           type: string
           enum: [strength, cardio, timed]
@@ -1057,6 +1079,8 @@ components:
             type: string
         equipment:
           type: string
+        primaryEquipment:
+          type: ["string", "null"]
         notes:
           type: string
         videoUrl:

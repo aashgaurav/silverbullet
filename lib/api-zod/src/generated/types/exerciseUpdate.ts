@@ -10,10 +10,18 @@ import type { ExerciseUpdateModality } from './exerciseUpdateModality';
 export interface ExerciseUpdate {
   name?: string;
   muscleGroup?: string;
+  /** @nullable */
+  targetMuscleGroup?: string | null;
   category?: string;
+  /** @nullable */
+  primaryExerciseClassification?: string | null;
+  /** @nullable */
+  difficultyLevel?: string | null;
   modality?: ExerciseUpdateModality;
   secondaryMuscles?: string[];
   equipment?: string;
+  /** @nullable */
+  primaryEquipment?: string | null;
   notes?: string;
   videoUrl?: string;
 }

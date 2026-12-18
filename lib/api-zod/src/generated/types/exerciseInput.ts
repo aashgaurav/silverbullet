@@ -11,10 +11,18 @@ export interface ExerciseInput {
   /** @minLength 1 */
   name: string;
   muscleGroup: string;
+  /** @nullable */
+  targetMuscleGroup?: string | null;
   category: string;
+  /** @nullable */
+  primaryExerciseClassification?: string | null;
+  /** @nullable */
+  difficultyLevel?: string | null;
   modality?: ExerciseInputModality;
   secondaryMuscles?: string[];
   equipment?: string;
+  /** @nullable */
+  primaryEquipment?: string | null;
   notes?: string;
   videoUrl?: string;
 }

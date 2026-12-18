@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useListExercises, useCreateExercise, useDeleteExercise, useUpdateExercise, getListExercisesQueryKey } from "@workspace/api-client-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -89,9 +89,13 @@ type Exercise = {
   name: string;
   muscleGroup: string;
   category: string;
+  targetMuscleGroup?: string | null;
+  primaryExerciseClassification?: string | null;
+  difficultyLevel?: string | null;
   modality: "strength" | "cardio" | "timed";
   secondaryMuscles: string[];
   equipment?: string | null;
+  primaryEquipment?: string | null;
   notes?: string | null;
   videoUrl?: string | null;
   isCustom: boolean;
@@ -158,12 +162,29 @@ function ExerciseDetailModal({
         <span className="inline-flex items-center px-2.5 py-1 rounded-lg text-[11px] font-bold uppercase tracking-wider bg-secondary text-secondary-foreground">
           {exercise.muscleGroup}
         </span>
-        <span className="inline-flex items-center px-2.5 py-1 rounded-lg text-[11px] font-bold uppercase tracking-wider bg-primary/10 text-primary">
-          {exercise.category}
-        </span>
-        {exercise.equipment && (
-          <span className={`inline-flex items-center px-2.5 py-1 rounded-lg text-[11px] font-bold uppercase tracking-wider ${equipmentColor(exercise.equipment)}`}>
-            {equipmentLabel(exercise.equipment)}
+        {exercise.category !== "unclassified" && (
+          <span className="inline-flex items-center px-2.5 py-1 rounded-lg text-[11px] font-bold uppercase tracking-wider bg-primary/10 text-primary">
+            {exercise.category}
+          </span>
+        )}
+        {exercise.targetMuscleGroup && (
+          <span className="inline-flex items-center px-2.5 py-1 rounded-lg text-[11px] font-bold uppercase tracking-wider bg-secondary text-secondary-foreground">
+            Target: {exercise.targetMuscleGroup}
+          </span>
+        )}
+        {exercise.primaryExerciseClassification && (
+          <span className="inline-flex items-center px-2.5 py-1 rounded-lg text-[11px] font-bold uppercase tracking-wider bg-primary/10 text-primary">
+            {exercise.primaryExerciseClassification}
+          </span>
+        )}
+        {exercise.difficultyLevel && (
+          <span className="inline-flex items-center px-2.5 py-1 rounded-lg text-[11px] font-bold uppercase tracking-wider border border-border/50 text-muted-foreground">
+            {exercise.difficultyLevel}
+          </span>
+        )}
+        {(exercise.primaryEquipment || exercise.equipment) && (
+          <span className={`inline-flex items-center px-2.5 py-1 rounded-lg text-[11px] font-bold uppercase tracking-wider ${equipmentColor(exercise.equipment || exercise.primaryEquipment)}`}>
+            {exercise.primaryEquipment || equipmentLabel(exercise.equipment)}
           </span>
         )}
         {exercise.isCustom && (
@@ -297,6 +318,7 @@ export default function Exercises() {
   const [modalityFilter, setModalityFilter] = useState("all");
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [selectedExercise, setSelectedExercise] = useState<Exercise | null>(null);
+  const [visibleCount, setVisibleCount] = useState(60);
 
   const [newEx, setNewEx] = useState({
     name: "",
@@ -317,6 +339,32 @@ export default function Exercises() {
   if (modalityFilter !== "all") params.modality = modalityFilter;
 
   const { data: exercises, isLoading, isError, refetch } = useListExercises(params as any);
+  const equipmentFilterOptions = useMemo(() => {
+    const options = new Map(
+      EQUIPMENT_OPTIONS
+        .filter((option) => option.value !== "all")
+        .map((option) => [option.value.toLocaleLowerCase(), option]),
+    );
+    for (const exercise of exercises ?? []) {
+      for (const rawValue of [exercise.equipment, exercise.primaryEquipment]) {
+        const value = rawValue?.trim();
+        if (!value || options.has(value.toLocaleLowerCase())) continue;
+        const label = value
+          .split(/\s+/)
+          .map((part) => part.charAt(0).toLocaleUpperCase() + part.slice(1).toLocaleLowerCase())
+          .join(" ");
+        options.set(value.toLocaleLowerCase(), { label, value });
+      }
+    }
+    return [
+      EQUIPMENT_OPTIONS[0],
+      ...[...options.values()].sort((a, b) => a.label.localeCompare(b.label)),
+    ];
+  }, [exercises]);
+
+  useEffect(() => {
+    setVisibleCount(60);
+  }, [search, muscleGroup, equipment, modalityFilter]);
 
   const createExercise = useCreateExercise();
   const deleteExercise = useDeleteExercise();
@@ -485,7 +533,7 @@ export default function Exercises() {
               <SelectValue placeholder="All Equipment" />
             </SelectTrigger>
             <SelectContent>
-              {EQUIPMENT_OPTIONS.map(e => (
+              {equipmentFilterOptions.map(e => (
                 <SelectItem key={e.value} value={e.value}>{e.label}</SelectItem>
               ))}
             </SelectContent>
@@ -523,7 +571,7 @@ export default function Exercises() {
             <Button className="mt-4" variant="outline" onClick={() => { setNewEx({ ...newEx, name: search.trim() }); setIsCreateOpen(true); }}>Create “{search.trim() || "custom exercise"}”</Button>
           </div>
         ) : (
-          exercises?.map(exercise => (
+          exercises?.slice(0, visibleCount).map(exercise => (
             <Card
               key={exercise.id}
               className="border-border/50 hover:border-primary/40 transition-all bg-card group cursor-pointer hover:shadow-md"
@@ -549,14 +597,29 @@ export default function Exercises() {
                       <span data-testid={`text-exercise-modality-${exercise.id}`} className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-primary/10 text-primary">
                         {exercise.modality}
                       </span>
-                      {exercise.category !== exercise.modality && (
+                      {exercise.category !== exercise.modality && exercise.category !== "unclassified" && (
                         <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-secondary text-secondary-foreground">
                           {exercise.category}
                         </span>
                       )}
-                      {exercise.equipment && (
+                      {exercise.targetMuscleGroup && (
+                        <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-secondary text-secondary-foreground">
+                          Target: {exercise.targetMuscleGroup}
+                        </span>
+                      )}
+                      {exercise.primaryExerciseClassification && (
+                        <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-primary/10 text-primary">
+                          {exercise.primaryExerciseClassification}
+                        </span>
+                      )}
+                      {exercise.difficultyLevel && (
+                        <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider border border-border/50 text-muted-foreground">
+                          {exercise.difficultyLevel}
+                        </span>
+                      )}
+                      {(exercise.primaryEquipment || exercise.equipment) && (
                         <span className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${equipmentColor(exercise.equipment)}`}>
-                          {exercise.equipment.toLowerCase() === "cardio" ? "Cardio equipment" : equipmentLabel(exercise.equipment)}
+                          {exercise.primaryEquipment || (exercise.equipment?.toLowerCase() === "cardio" ? "Cardio equipment" : equipmentLabel(exercise.equipment))}
                         </span>
                       )}
                       {exercise.isCustom && (
@@ -582,6 +645,17 @@ export default function Exercises() {
           ))
         )}
       </div>
+
+      {!isLoading && !isError && (exercises?.length ?? 0) > visibleCount && (
+        <div className="flex flex-col items-center gap-2">
+          <p className="text-xs text-muted-foreground">
+            Showing {visibleCount} of {exercises?.length ?? 0} exercises
+          </p>
+          <Button variant="outline" onClick={() => setVisibleCount((count) => count + 60)}>
+            Show 60 more
+          </Button>
+        </div>
+      )}
 
       <Dialog open={!!selectedExercise} onOpenChange={open => !open && setSelectedExercise(null)}>
         <DialogContent className="max-w-lg">

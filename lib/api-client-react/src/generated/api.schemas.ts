@@ -147,15 +147,23 @@ export interface Exercise {
   id: number;
   name: string;
   muscleGroup: string;
+  /** @nullable */
+  targetMuscleGroup: string | null;
   category: string;
+  /** @nullable */
+  primaryExerciseClassification: string | null;
+  /** @nullable */
+  difficultyLevel: string | null;
   modality: ExerciseModality;
   secondaryMuscles: string[];
   /** @nullable */
-  equipment?: string | null;
+  equipment: string | null;
   /** @nullable */
-  notes?: string | null;
+  primaryEquipment: string | null;
   /** @nullable */
-  videoUrl?: string | null;
+  notes: string | null;
+  /** @nullable */
+  videoUrl: string | null;
   isCustom: boolean;
 }
 
@@ -172,10 +180,18 @@ export interface ExerciseInput {
   /** @minLength 1 */
   name: string;
   muscleGroup: string;
+  /** @nullable */
+  targetMuscleGroup?: string | null;
   category: string;
+  /** @nullable */
+  primaryExerciseClassification?: string | null;
+  /** @nullable */
+  difficultyLevel?: string | null;
   modality?: ExerciseInputModality;
   secondaryMuscles?: string[];
   equipment?: string;
+  /** @nullable */
+  primaryEquipment?: string | null;
   notes?: string;
   videoUrl?: string;
 }
@@ -192,10 +208,18 @@ export const ExerciseUpdateModality = {
 export interface ExerciseUpdate {
   name?: string;
   muscleGroup?: string;
+  /** @nullable */
+  targetMuscleGroup?: string | null;
   category?: string;
+  /** @nullable */
+  primaryExerciseClassification?: string | null;
+  /** @nullable */
+  difficultyLevel?: string | null;
   modality?: ExerciseUpdateModality;
   secondaryMuscles?: string[];
   equipment?: string;
+  /** @nullable */
+  primaryEquipment?: string | null;
   notes?: string;
   videoUrl?: string;
 }
