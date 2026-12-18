@@ -5,16 +5,20 @@
  * FitTrack API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { WorkoutSetModality } from './workoutSetModality';
 
 export interface WorkoutSet {
   exerciseId: number;
   /** @nullable */
   exerciseName?: string | null;
   setNumber: number;
-  reps: number;
+  reps?: number;
   /** @nullable */
   weight?: number | null;
   /** @nullable */
   rpe?: number | null;
   completed: boolean;
+  modality?: WorkoutSetModality;
+  durationSeconds?: number;
+  distanceKm?: number;
 }

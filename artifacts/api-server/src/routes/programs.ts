@@ -48,6 +48,8 @@ async function normalizeRoutineExercises<T extends { exercises: unknown }>(routi
       const order = Number(stored.order);
       const weight = stored.weight == null || stored.weight === "" ? null : Number(stored.weight);
       const restSeconds = stored.restSeconds == null || stored.restSeconds === "" ? null : Number(stored.restSeconds);
+      const durationSeconds = stored.durationSeconds == null || stored.durationSeconds === "" ? null : Number(stored.durationSeconds);
+      const distanceKm = stored.distanceKm == null || stored.distanceKm === "" ? null : Number(stored.distanceKm);
       return [{
         exerciseId,
         exerciseName: exerciseNames.get(exerciseId)
@@ -56,6 +58,8 @@ async function normalizeRoutineExercises<T extends { exercises: unknown }>(routi
         reps: stored.reps == null ? null : String(stored.reps),
         weight: weight !== null && Number.isFinite(weight) ? weight : null,
         restSeconds: restSeconds !== null && Number.isInteger(restSeconds) && restSeconds >= 0 ? restSeconds : null,
+        durationSeconds: durationSeconds !== null && Number.isInteger(durationSeconds) && durationSeconds >= 0 ? durationSeconds : null,
+        distanceKm: distanceKm !== null && Number.isFinite(distanceKm) && distanceKm >= 0 ? distanceKm : null,
         notes: typeof stored.notes === "string" ? stored.notes : null,
         order: Number.isInteger(order) && order >= 0 ? order : index,
       }];

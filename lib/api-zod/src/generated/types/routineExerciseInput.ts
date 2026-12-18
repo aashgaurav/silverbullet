@@ -12,6 +12,8 @@ export interface RoutineExerciseInput {
   reps?: string;
   weight?: number;
   restSeconds?: number;
+  durationSeconds?: number;
+  distanceKm?: number;
   notes?: string;
   order: number;
 }

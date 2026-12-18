@@ -292,6 +292,27 @@ export default function Workouts() {
                         {Math.round(workout.totalVolume)} kg vol
                       </span>
                       <span>{workout.sets.length} sets across {new Set(workout.sets.map((s: any) => s.exerciseId)).size} exercises</span>
+                      {workout.sets.some((set: any) => set.modality === "cardio") && (
+                        <span>
+                          Cardio{" "}
+                          {Math.round(workout.sets
+                            .filter((set: any) => set.modality === "cardio")
+                            .reduce((total: number, set: any) => total + (set.durationSeconds ?? 0), 0) / 60)}m
+                          {workout.sets
+                            .filter((set: any) => set.modality === "cardio")
+                            .reduce((total: number, set: any) => total + (set.distanceKm ?? 0), 0) > 0
+                            ? ` · ${workout.sets.filter((set: any) => set.modality === "cardio").reduce((total: number, set: any) => total + (set.distanceKm ?? 0), 0).toFixed(1)} km`
+                            : ""}
+                        </span>
+                      )}
+                      {workout.sets.some((set: any) => set.modality === "timed") && (
+                        <span>
+                          Timed{" "}
+                          {Math.round(workout.sets
+                            .filter((set: any) => set.modality === "timed")
+                            .reduce((total: number, set: any) => total + (set.durationSeconds ?? 0), 0) / 60)}m
+                        </span>
+                      )}
                     </div>
                   </div>
                   <Button

@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
-import { eq, desc, sql } from "drizzle-orm";
-import { db, workoutsTable, routinesTable } from "@workspace/db";
+import { eq, desc, sql, inArray } from "drizzle-orm";
+import { db, exercisesTable, workoutsTable, routinesTable } from "@workspace/db";
 import {
   CreateWorkoutBody,
   UpdateWorkoutBody,
@@ -13,12 +13,44 @@ import {
   UpdateWorkoutResponse,
   GetWeeklyWorkoutStatsResponse,
 } from "@workspace/api-zod";
-import type { WorkoutSet } from "./types";
+import type { ExerciseModality, WorkoutSet } from "./types";
 
 const router: IRouter = Router();
 
 function calcVolume(sets: WorkoutSet[]): number {
-  return sets.reduce((acc, s) => acc + (s.reps * (s.weight ?? 0)), 0);
+  return sets.reduce((acc, s) => acc + ((s.reps ?? 0) * (s.weight ?? 0)), 0);
+}
+
+async function enrichWorkoutSetGroups(groups: WorkoutSet[][]): Promise<WorkoutSet[][]> {
+  const exerciseIds = [...new Set(groups.flat()
+    .map((set) => set.exerciseId)
+    .filter((id) => Number.isInteger(id) && id > 0))];
+  const exerciseRows = exerciseIds.length
+    ? await db.select({
+        id: exercisesTable.id,
+        name: exercisesTable.name,
+        category: exercisesTable.category,
+        modality: exercisesTable.modality,
+      }).from(exercisesTable).where(inArray(exercisesTable.id, exerciseIds))
+    : [];
+  const exercises = new Map(exerciseRows.map((exercise) => [
+    exercise.id,
+    {
+      name: exercise.name,
+      modality: exercise.category.toLowerCase() === "cardio" && exercise.modality === "strength"
+        ? "cardio" as ExerciseModality
+        : exercise.modality as ExerciseModality,
+    },
+  ]));
+
+  return groups.map((group) => group.map((set) => {
+    const exercise = exercises.get(set.exerciseId);
+    return {
+      ...set,
+      exerciseName: set.exerciseName || exercise?.name || null,
+      modality: set.modality ?? exercise?.modality ?? "strength",
+    };
+  }));
 }
 
 router.get("/workouts/stats/weekly", async (_req, res): Promise<void> => {
@@ -54,6 +86,9 @@ router.get("/workouts", async (req, res): Promise<void> => {
   const offset = query.data.offset ?? 0;
 
   const workouts = await db.select().from(workoutsTable).orderBy(desc(workoutsTable.date)).limit(limit).offset(offset);
+  const normalizedSets = await enrichWorkoutSetGroups(
+    workouts.map((workout) => (workout.sets as WorkoutSet[]) || []),
+  );
 
   const routineIds = workouts.map(w => w.routineId).filter(Boolean) as number[];
   const routineMap = new Map<number, string>();
@@ -62,17 +97,14 @@ router.get("/workouts", async (req, res): Promise<void> => {
     routines.forEach(r => routineMap.set(r.id, r.name));
   }
 
-  res.json(ListWorkoutsResponse.parse(workouts.map(w => ({
+  res.json(ListWorkoutsResponse.parse(workouts.map((w, index) => ({
     id: w.id,
     routineId: w.routineId ?? null,
     routineName: w.routineId ? (routineMap.get(w.routineId) ?? null) : null,
     date: w.date,
     durationMinutes: w.durationMinutes ?? null,
     notes: w.notes ?? null,
-    sets: ((w.sets as WorkoutSet[]) || []).map(s => ({
-      ...s,
-      exerciseName: s.exerciseName ?? null,
-    })),
+    sets: normalizedSets[index],
     totalVolume: w.totalVolume ?? 0,
     createdAt: w.createdAt.toISOString(),
   }))));
@@ -85,7 +117,8 @@ router.post("/workouts", async (req, res): Promise<void> => {
     return;
   }
 
-  const sets = (parsed.data.sets as WorkoutSet[]) || [];
+  const rawSets = (parsed.data.sets as WorkoutSet[]) || [];
+  const [sets] = await enrichWorkoutSetGroups([rawSets]);
   const totalVolume = calcVolume(sets);
 
   const [workout] = await db.insert(workoutsTable).values({
@@ -125,6 +158,7 @@ router.get("/workouts/:id", async (req, res): Promise<void> => {
   }
 
   const routineName = workout.routineId ? (await db.select({ name: routinesTable.name }).from(routinesTable).where(eq(routinesTable.id, workout.routineId)))[0]?.name ?? null : null;
+  const [sets] = await enrichWorkoutSetGroups([(workout.sets as WorkoutSet[]) || []]);
 
   res.json(GetWorkoutResponse.parse({
     ...workout,
@@ -132,7 +166,7 @@ router.get("/workouts/:id", async (req, res): Promise<void> => {
     routineName,
     durationMinutes: workout.durationMinutes ?? null,
     notes: workout.notes ?? null,
-    sets: (workout.sets as WorkoutSet[]) || [],
+    sets,
     totalVolume: workout.totalVolume ?? 0,
     createdAt: workout.createdAt.toISOString(),
   }));
@@ -156,7 +190,7 @@ router.patch("/workouts/:id", async (req, res): Promise<void> => {
   if (parsed.data.durationMinutes !== undefined) updateData.durationMinutes = parsed.data.durationMinutes;
   if (parsed.data.notes !== undefined) updateData.notes = parsed.data.notes;
   if (parsed.data.sets !== undefined) {
-    const sets = parsed.data.sets as WorkoutSet[];
+    const [sets] = await enrichWorkoutSetGroups([parsed.data.sets as WorkoutSet[]]);
     updateData.sets = sets;
     updateData.totalVolume = calcVolume(sets);
   }
@@ -168,6 +202,7 @@ router.patch("/workouts/:id", async (req, res): Promise<void> => {
   }
 
   const routineName = workout.routineId ? (await db.select({ name: routinesTable.name }).from(routinesTable).where(eq(routinesTable.id, workout.routineId)))[0]?.name ?? null : null;
+  const [sets] = await enrichWorkoutSetGroups([(workout.sets as WorkoutSet[]) || []]);
 
   res.json(UpdateWorkoutResponse.parse({
     ...workout,
@@ -175,7 +210,7 @@ router.patch("/workouts/:id", async (req, res): Promise<void> => {
     routineName,
     durationMinutes: workout.durationMinutes ?? null,
     notes: workout.notes ?? null,
-    sets: (workout.sets as WorkoutSet[]) || [],
+    sets,
     totalVolume: workout.totalVolume ?? 0,
     createdAt: workout.createdAt.toISOString(),
   }));

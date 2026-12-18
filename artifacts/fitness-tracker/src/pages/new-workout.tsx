@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
-import { useCreateWorkout, useListExercises, useGetProfile, useGetRoutine } from "@workspace/api-client-react";
+import { useCreateWorkout, useListExercises, useGetProfile, useGetRoutine, getGetRoutineQueryKey, getListExercisesQueryKey, getListWorkoutsQueryKey, getGetDashboardSummaryQueryKey, getGetRecentActivityQueryKey } from "@workspace/api-client-react";
+import type { Exercise } from "@workspace/api-client-react";
 import { useLocation, useSearch } from "wouter";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -7,16 +8,20 @@ import { Input } from "@/components/ui/input";
 import { Dumbbell, Plus, Save, Trash2, X, Check, ChevronLeft, Clock, Search, Timer, ArrowDown, ArrowUp, Bell, Minus } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { ExerciseCreator } from "@/components/exercise-creator";
 
 type SetRow = {
   weight: number | "";
   reps: number | "";
+  durationSeconds: number | "";
+  distanceKm: number | "";
   completed: boolean;
 };
 
 type ExerciseGroup = {
   exerciseId: number;
   exerciseName: string;
+  modality: "strength" | "cardio" | "timed";
   sets: SetRow[];
 };
 
@@ -46,7 +51,7 @@ function SetTable({
     const last = group.sets[group.sets.length - 1];
     onUpdate(groupIndex, [
       ...group.sets,
-      { weight: last?.weight ?? "", reps: last?.reps ?? "", completed: false },
+      { weight: last?.weight ?? "", reps: last?.reps ?? "", durationSeconds: last?.durationSeconds ?? "", distanceKm: last?.distanceKm ?? "", completed: false },
     ]);
   };
 
@@ -90,10 +95,10 @@ function SetTable({
 
       <CardContent className="p-0">
         {/* Column header */}
-        <div className="grid grid-cols-[32px_1fr_1fr_48px_68px] gap-2 px-4 py-2 text-[10px] font-black uppercase tracking-widest text-muted-foreground border-b border-border/30">
+        <div className={`grid ${group.modality === "timed" ? "grid-cols-[32px_1fr_48px_68px]" : "grid-cols-[32px_1fr_1fr_48px_68px]"} gap-2 px-4 py-2 text-[10px] font-black uppercase tracking-widest text-muted-foreground border-b border-border/30`}>
           <span className="text-center">#</span>
-          <span className="text-center">kg</span>
-          <span className="text-center">reps</span>
+          <span className="text-center">{group.modality === "strength" ? "kg" : "min"}</span>
+          {group.modality !== "timed" && <span className="text-center">{group.modality === "strength" ? "reps" : "km"}</span>}
           <span className="text-center">done</span>
           <span />
         </div>
@@ -102,12 +107,14 @@ function SetTable({
           {group.sets.map((set, si) => (
             <div
               key={si}
-              className={`grid grid-cols-[32px_1fr_1fr_48px_68px] gap-2 items-center px-4 py-2.5 transition-colors ${set.completed ? "bg-primary/5" : ""}`}
+              className={`grid ${group.modality === "timed" ? "grid-cols-[32px_1fr_48px_68px]" : "grid-cols-[32px_1fr_1fr_48px_68px]"} gap-2 items-center px-4 py-2.5 transition-colors ${set.completed ? "bg-primary/5" : ""}`}
             >
               <span className={`text-center text-xs font-black ${set.completed ? "text-primary" : "text-muted-foreground"}`}>
                 {si + 1}
               </span>
+              {group.modality === "strength" ? <>
               <Input
+                data-testid={`input-workout-weight-${group.exerciseId}-${si}`}
                 type="number"
                 min="0"
                 step="0.5"
@@ -118,6 +125,7 @@ function SetTable({
                 className="h-8 text-center font-bold text-sm bg-secondary/50 border-0 focus-visible:ring-1 disabled:opacity-50"
               />
               <Input
+                data-testid={`input-workout-reps-${group.exerciseId}-${si}`}
                 type="number"
                 min="0"
                 value={set.reps === "" ? "" : set.reps}
@@ -126,6 +134,10 @@ function SetTable({
                 disabled={set.completed}
                 className="h-8 text-center font-bold text-sm bg-secondary/50 border-0 focus-visible:ring-1 disabled:opacity-50"
               />
+              </> : <>
+                <Input data-testid={`input-workout-duration-${group.exerciseId}-${si}`} aria-label={`${group.exerciseName} duration minutes`} type="number" min="1" value={set.durationSeconds === "" ? "" : Math.round(set.durationSeconds / 60)} onChange={e => updateSet(si, "durationSeconds", e.target.value === "" ? "" : Number(e.target.value) * 60)} placeholder="min" disabled={set.completed} className="h-8 text-center font-bold text-sm bg-secondary/50 border-0 focus-visible:ring-1 disabled:opacity-50" />
+                {group.modality === "cardio" && <Input data-testid={`input-workout-distance-${group.exerciseId}-${si}`} aria-label={`${group.exerciseName} distance km`} type="number" min="0" step="0.1" value={set.distanceKm === "" ? "" : set.distanceKm} onChange={e => updateSet(si, "distanceKm", e.target.value === "" ? "" : Number(e.target.value))} placeholder="km" disabled={set.completed} className="h-8 text-center font-bold text-sm bg-secondary/50 border-0 focus-visible:ring-1 disabled:opacity-50" />}
+              </>}
               <Button
                 ref={node => onDoneButtonRef(groupIndex, si, node)}
                 variant={set.completed ? "default" : "outline"}
@@ -174,10 +186,12 @@ function SetTable({
 function ExercisePicker({
   exercises,
   onAdd,
+  onCreate,
   searchInputRef,
 }: {
-  exercises: { id: number; name: string; muscleGroup: string; equipment?: string | null }[];
-  onAdd: (ex: { id: number; name: string }) => void;
+  exercises: Exercise[];
+  onAdd: (ex: Exercise) => void;
+  onCreate: (name: string) => void;
   searchInputRef: { current: HTMLInputElement | null };
 }) {
   const [search, setSearch] = useState("");
@@ -187,7 +201,7 @@ function ExercisePicker({
     e.name.toLowerCase().includes(search.toLowerCase())
   ).slice(0, 12);
 
-  const handleAdd = (ex: { id: number; name: string }) => {
+  const handleAdd = (ex: Exercise) => {
     onAdd(ex);
     setSearch("");
     setOpen(false);
@@ -204,6 +218,7 @@ function ExercisePicker({
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
             <Input
+              data-testid="input-workout-exercise-search"
               ref={searchInputRef}
               value={search}
               onChange={e => { setSearch(e.target.value); setOpen(true); }}
@@ -216,20 +231,24 @@ function ExercisePicker({
             <div className="mt-2 border border-border/50 rounded-xl overflow-hidden shadow-lg bg-popover">
               {filtered.map(ex => (
                 <button
+                  data-testid={`button-select-workout-exercise-${ex.id}`}
                   key={ex.id}
                   className="w-full text-left px-4 py-2.5 flex items-center justify-between hover:bg-primary/5 transition-colors text-sm group border-b border-border/30 last:border-0"
                   onMouseDown={e => { e.preventDefault(); handleAdd(ex); }}
                 >
                   <span className="font-bold truncate">{ex.name}</span>
                   <span className="text-[10px] text-muted-foreground font-medium ml-2 shrink-0 group-hover:text-primary">
-                    {ex.muscleGroup} {ex.equipment ? `· ${ex.equipment}` : ""}
+                    {(ex.modality ?? "strength")} · {ex.muscleGroup}
                   </span>
                 </button>
               ))}
             </div>
           )}
           {open && search.length > 0 && filtered.length === 0 && (
-            <div className="mt-2 text-center py-4 text-sm text-muted-foreground">No exercises found.</div>
+            <div className="mt-2 rounded-lg border border-dashed border-border p-4 text-center">
+              <p className="text-sm text-muted-foreground">No exercise matches “{search}”.</p>
+              <Button data-testid="button-create-from-workout-search" type="button" size="sm" className="mt-2" onMouseDown={e => e.preventDefault()} onClick={() => { onCreate(search.trim()); setOpen(false); }}>Create custom exercise</Button>
+            </div>
           )}
         </CardContent>
       </Card>
@@ -251,7 +270,7 @@ export default function NewWorkout() {
   const { data: profile } = useGetProfile();
   const { data: routine } = useGetRoutine(
     routineId ?? 0,
-    { query: { enabled: !!routineId } } as any
+    { query: { enabled: !!routineId, queryKey: getGetRoutineQueryKey(routineId ?? 0) } }
   );
 
   const defaultSets = profile?.defaultSets ?? 3;
@@ -261,6 +280,8 @@ export default function NewWorkout() {
   const [date, setDate] = useState(new Date().toISOString().split("T")[0]);
   const [duration, setDuration] = useState("");
   const [groups, setGroups] = useState<ExerciseGroup[]>([]);
+  const [createExerciseOpen, setCreateExerciseOpen] = useState(false);
+  const [customExerciseName, setCustomExerciseName] = useState("");
   const [initialized, setInitialized] = useState(false);
   const [startTime] = useState(Date.now());
   const [elapsedSec, setElapsedSec] = useState(0);
@@ -408,15 +429,19 @@ export default function NewWorkout() {
     if (routineExercises.length === 0) { setInitialized(true); return; }
 
     const loadedGroups: ExerciseGroup[] = routineExercises.map((re: any) => {
-      const numSets = re.sets ?? defaultSets;
+      const modality = exercises.find(e => e.id === re.exerciseId)?.modality ?? "strength";
+      const numSets = modality === "strength" ? re.sets ?? defaultSets : 1;
       const numReps = re.reps ? parseInt(re.reps) || defaultReps : defaultReps;
       const weight = re.weight ?? "";
       return {
         exerciseId: re.exerciseId,
         exerciseName: re.exerciseName || exercises.find(e => e.id === re.exerciseId)?.name || "Unknown",
+        modality,
         sets: Array.from({ length: numSets }, () => ({
           weight,
           reps: numReps,
+          durationSeconds: re.durationSeconds ?? "",
+          distanceKm: re.distanceKm ?? "",
           completed: false,
         })),
       };
@@ -425,7 +450,8 @@ export default function NewWorkout() {
     setInitialized(true);
   }, [routine, exercises, routineId, initialized, defaultSets, defaultReps]);
 
-  const addExercise = (ex: { id: number; name: string }) => {
+  const addExercise = (ex: Exercise) => {
+    const modality = ex.modality ?? "strength";
     if (groups.some(g => g.exerciseId === ex.id)) {
       // Exercise already added — scroll to it or just add another set block anyway
     }
@@ -434,9 +460,12 @@ export default function NewWorkout() {
       {
         exerciseId: ex.id,
         exerciseName: ex.name,
-        sets: Array.from({ length: defaultSets }, () => ({
+        modality,
+        sets: Array.from({ length: modality === "strength" ? defaultSets : 1 }, () => ({
           weight: "",
-          reps: defaultReps,
+          reps: modality === "strength" ? defaultReps : "",
+          durationSeconds: "",
+          distanceKm: "",
           completed: false,
         })),
       },
@@ -455,7 +484,17 @@ export default function NewWorkout() {
   const completedSets = groups.reduce((acc, g) => acc + g.sets.filter(s => s.completed).length, 0);
 
   const handleSave = () => {
-    const flatSets: any[] = [];
+    const flatSets: {
+      exerciseId: number;
+      exerciseName: string;
+      setNumber: number;
+      completed: boolean;
+      modality: "strength" | "cardio" | "timed";
+      reps?: number;
+      weight?: number;
+      durationSeconds?: number;
+      distanceKm?: number;
+    }[] = [];
     for (const g of groups) {
       const exerciseSets = g.sets.filter(s => s.completed);
       exerciseSets.forEach((s, i) => {
@@ -463,9 +502,15 @@ export default function NewWorkout() {
           exerciseId: g.exerciseId,
           exerciseName: g.exerciseName,
           setNumber: i + 1,
-          reps: Number(s.reps) || 0,
-          ...(s.weight === "" ? {} : { weight: Number(s.weight) }),
           completed: true,
+          modality: g.modality,
+          ...(g.modality === "strength" ? {
+            reps: Number(s.reps) || 0,
+            ...(s.weight === "" ? {} : { weight: Number(s.weight) }),
+          } : {
+            ...(s.durationSeconds === "" ? {} : { durationSeconds: Number(s.durationSeconds) }),
+            ...(g.modality === "cardio" && s.distanceKm !== "" ? { distanceKm: Number(s.distanceKm) } : {}),
+          }),
         });
       });
     }
@@ -478,13 +523,13 @@ export default function NewWorkout() {
           date,
           durationMinutes: parseInt(duration) || Math.round(elapsedSec / 60) || undefined,
           sets: flatSets,
-        } as any,
+        },
       },
       {
         onSuccess: () => {
-          queryClient.invalidateQueries({ queryKey: ["/api/workouts"] });
-          queryClient.invalidateQueries({ queryKey: ["/api/dashboard/summary"] });
-          queryClient.invalidateQueries({ queryKey: ["/api/dashboard/recent-activity"] });
+          queryClient.invalidateQueries({ queryKey: getListWorkoutsQueryKey() });
+          queryClient.invalidateQueries({ queryKey: getGetDashboardSummaryQueryKey() });
+          queryClient.invalidateQueries({ queryKey: getGetRecentActivityQueryKey() });
           setLocation("/workouts");
         },
       }
@@ -507,10 +552,10 @@ export default function NewWorkout() {
             <ChevronLeft className="h-4 w-4" />
           </Button>
           <div>
-            <h2 className="text-2xl font-black tracking-tight uppercase">{workoutName}</h2>
+            <h2 data-testid="text-workout-title" className="text-2xl font-black tracking-tight uppercase">{workoutName}</h2>
             <div className="flex items-center gap-2 mt-1 text-sm text-muted-foreground font-medium">
               <Timer className="h-3.5 w-3.5" />
-              <span>{formatElapsed(elapsedSec)}</span>
+              <span data-testid="text-workout-elapsed">{formatElapsed(elapsedSec)}</span>
               {completedSets > 0 && (
                 <>
                   <span>·</span>
@@ -560,7 +605,7 @@ export default function NewWorkout() {
 
       {/* Exercise blocks */}
       {groups.length === 0 ? (
-        <div className="text-center py-14 bg-card rounded-2xl border border-dashed border-border">
+        <div data-testid="empty-workout-exercises" className="text-center py-14 bg-card rounded-2xl border border-dashed border-border">
           <Dumbbell className="h-10 w-10 mx-auto text-muted-foreground mb-3 opacity-20" />
           <p className="font-bold text-muted-foreground">No exercises added yet.</p>
           <p className="text-xs text-muted-foreground mt-1">Search below to add your first exercise.</p>
@@ -590,7 +635,18 @@ export default function NewWorkout() {
       <ExercisePicker
         exercises={exercises ?? []}
         onAdd={addExercise}
+        onCreate={(name) => { setCustomExerciseName(name); setCreateExerciseOpen(true); }}
         searchInputRef={exerciseSearchRef}
+      />
+      <ExerciseCreator
+        open={createExerciseOpen}
+        onOpenChange={setCreateExerciseOpen}
+        initialName={customExerciseName}
+        onCreated={(exercise) => {
+          addExercise(exercise);
+          setCustomExerciseName("");
+          queryClient.invalidateQueries({ queryKey: getListExercisesQueryKey() });
+        }}
       />
 
       {/* Bottom save */}

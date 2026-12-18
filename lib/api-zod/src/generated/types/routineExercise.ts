@@ -17,6 +17,10 @@ export interface RoutineExercise {
   /** @nullable */
   restSeconds?: number | null;
   /** @nullable */
+  durationSeconds?: number | null;
+  /** @nullable */
+  distanceKm?: number | null;
+  /** @nullable */
   notes?: string | null;
   order: number;
 }

@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { useListExercises, useCreateExercise, useDeleteExercise, useUpdateExercise } from "@workspace/api-client-react";
+import { useListExercises, useCreateExercise, useDeleteExercise, useUpdateExercise, getListExercisesQueryKey } from "@workspace/api-client-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Search, Plus, Trash2, Activity, Play, ExternalLink, Video, X, Check } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -38,6 +39,8 @@ const EQUIPMENT_OPTIONS = [
   { label: "TRX", value: "trx" },
   { label: "Sandbag", value: "sandbag" },
   { label: "Plate", value: "plate" },
+  { label: "Cardio", value: "cardio" },
+  { label: "Other", value: "other" },
 ];
 
 const EQUIPMENT_COLORS: Record<string, string> = {
@@ -86,6 +89,8 @@ type Exercise = {
   name: string;
   muscleGroup: string;
   category: string;
+  modality: "strength" | "cardio" | "timed";
+  secondaryMuscles: string[];
   equipment?: string | null;
   notes?: string | null;
   videoUrl?: string | null;
@@ -119,7 +124,7 @@ function ExerciseDetailModal({
       { id: exercise.id, data: { videoUrl: url || null } as any },
       {
         onSuccess: () => {
-          queryClient.invalidateQueries({ queryKey: ["/api/exercises"] });
+          queryClient.invalidateQueries({ queryKey: getListExercisesQueryKey() });
           setEditingVideo(false);
           setSaved(true);
           setTimeout(() => setSaved(false), 2000);
@@ -135,7 +140,7 @@ function ExerciseDetailModal({
       { id: exercise.id, data: { videoUrl: null } as any },
       {
         onSuccess: () => {
-          queryClient.invalidateQueries({ queryKey: ["/api/exercises"] });
+          queryClient.invalidateQueries({ queryKey: getListExercisesQueryKey() });
           setEditingVideo(true);
           exercise.videoUrl = null;
         },
@@ -168,6 +173,12 @@ function ExerciseDetailModal({
         )}
       </div>
 
+      {exercise.modality && (
+        <p data-testid={`text-exercise-modality-${exercise.id}`} className="text-xs font-bold uppercase tracking-widest text-primary">{exercise.modality} · primary: {exercise.muscleGroup}</p>
+      )}
+      {exercise.secondaryMuscles?.length > 0 && (
+        <p className="text-sm text-muted-foreground">Also works {exercise.secondaryMuscles.join(", ")}</p>
+      )}
       {exercise.notes && (
         <p className="text-sm text-muted-foreground leading-relaxed">{exercise.notes}</p>
       )}
@@ -283,6 +294,7 @@ export default function Exercises() {
   const [search, setSearch] = useState("");
   const [muscleGroup, setMuscleGroup] = useState("all");
   const [equipment, setEquipment] = useState("all");
+  const [modalityFilter, setModalityFilter] = useState("all");
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [selectedExercise, setSelectedExercise] = useState<Exercise | null>(null);
 
@@ -291,6 +303,9 @@ export default function Exercises() {
     muscleGroup: "chest",
     category: "compound",
     equipment: "barbell",
+    modality: "strength" as "strength" | "cardio" | "timed",
+    secondaryMuscles: "",
+    notes: "",
   });
 
   const queryClient = useQueryClient();
@@ -299,8 +314,9 @@ export default function Exercises() {
   if (search.length > 1) params.search = search;
   if (muscleGroup !== "all") params.muscleGroup = muscleGroup;
   if (equipment !== "all") params.equipment = equipment;
+  if (modalityFilter !== "all") params.modality = modalityFilter;
 
-  const { data: exercises, isLoading } = useListExercises(params as any);
+  const { data: exercises, isLoading, isError, refetch } = useListExercises(params as any);
 
   const createExercise = useCreateExercise();
   const deleteExercise = useDeleteExercise();
@@ -308,12 +324,20 @@ export default function Exercises() {
   const handleCreate = () => {
     if (!newEx.name.trim()) return;
     createExercise.mutate(
-      { data: { ...newEx, isCustom: true } as any },
+      { data: {
+        name: newEx.name.trim(),
+        muscleGroup: newEx.muscleGroup,
+        category: newEx.category,
+        equipment: newEx.equipment,
+        modality: newEx.modality,
+        secondaryMuscles: newEx.secondaryMuscles.split(",").map((muscle) => muscle.trim()).filter(Boolean),
+        ...(newEx.notes.trim() ? { notes: newEx.notes.trim() } : {}),
+      } },
       {
         onSuccess: () => {
-          queryClient.invalidateQueries({ queryKey: ["/api/exercises"] });
+          queryClient.invalidateQueries({ queryKey: getListExercisesQueryKey() });
           setIsCreateOpen(false);
-          setNewEx({ name: "", muscleGroup: "chest", category: "compound", equipment: "barbell" });
+          setNewEx({ name: "", muscleGroup: "chest", category: "compound", equipment: "barbell", modality: "strength", secondaryMuscles: "", notes: "" });
         },
       }
     );
@@ -324,7 +348,7 @@ export default function Exercises() {
     if (confirm("Delete this custom exercise?")) {
       deleteExercise.mutate(
         { id },
-        { onSuccess: () => queryClient.invalidateQueries({ queryKey: ["/api/exercises"] }) }
+          { onSuccess: () => queryClient.invalidateQueries({ queryKey: getListExercisesQueryKey() }) }
       );
     }
   };
@@ -348,7 +372,7 @@ export default function Exercises() {
         </div>
         <Dialog open={isCreateOpen} onOpenChange={setIsCreateOpen}>
           <DialogTrigger asChild>
-            <Button className="rounded-full px-6 font-bold uppercase tracking-wider">
+            <Button data-testid="button-create-exercise" className="rounded-full px-6 font-bold uppercase tracking-wider">
               <Plus className="mr-2 h-4 w-4" /> Custom Exercise
             </Button>
           </DialogTrigger>
@@ -361,6 +385,7 @@ export default function Exercises() {
               <div className="space-y-2">
                 <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Name</label>
                 <Input
+                  data-testid="input-exercise-name"
                   value={newEx.name}
                   onChange={e => setNewEx({ ...newEx, name: e.target.value })}
                   placeholder="e.g. Macebell Grave Digger"
@@ -370,7 +395,7 @@ export default function Exercises() {
                 <div className="space-y-2">
                   <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Muscle Group</label>
                   <Select value={newEx.muscleGroup} onValueChange={v => setNewEx({ ...newEx, muscleGroup: v })}>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectTrigger data-testid="select-exercise-primary-muscle"><SelectValue /></SelectTrigger>
                     <SelectContent>
                       {MUSCLE_GROUPS.filter(g => g.value !== "all").map(g => (
                         <SelectItem key={g.value} value={g.value}>{g.label}</SelectItem>
@@ -379,9 +404,20 @@ export default function Exercises() {
                   </Select>
                 </div>
                 <div className="space-y-2">
-                  <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Type</label>
+                  <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Modality</label>
+                  <Select value={newEx.modality} onValueChange={v => setNewEx({ ...newEx, modality: v as typeof newEx.modality, category: v === "strength" ? "compound" : v, equipment: v === "cardio" ? "cardio" : newEx.equipment })}>
+                    <SelectTrigger data-testid="select-exercise-modality"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="strength">Strength</SelectItem>
+                      <SelectItem value="cardio">Cardio</SelectItem>
+                      <SelectItem value="timed">Timed</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Category</label>
                   <Select value={newEx.category} onValueChange={v => setNewEx({ ...newEx, category: v })}>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectTrigger data-testid="select-exercise-category"><SelectValue /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="compound">Compound</SelectItem>
                       <SelectItem value="isolation">Isolation</SelectItem>
@@ -393,7 +429,7 @@ export default function Exercises() {
               <div className="space-y-2">
                 <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Equipment</label>
                 <Select value={newEx.equipment} onValueChange={v => setNewEx({ ...newEx, equipment: v })}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectTrigger data-testid="select-exercise-equipment"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     {EQUIPMENT_OPTIONS.filter(e => e.value !== "all").map(e => (
                       <SelectItem key={e.value} value={e.value}>{e.label}</SelectItem>
@@ -401,6 +437,15 @@ export default function Exercises() {
                   </SelectContent>
                 </Select>
               </div>
+              <div className="space-y-2">
+                <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Secondary muscles</label>
+                <Input data-testid="input-exercise-secondary-muscles" value={newEx.secondaryMuscles} onChange={e => setNewEx({ ...newEx, secondaryMuscles: e.target.value })} placeholder="Comma separated, e.g. shoulders, triceps" />
+              </div>
+              <div className="space-y-2">
+                <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Notes <span className="font-normal normal-case">(optional)</span></label>
+                <Textarea data-testid="input-exercise-notes" value={newEx.notes} onChange={e => setNewEx({ ...newEx, notes: e.target.value })} placeholder="Setup cues or training notes" rows={2} />
+              </div>
+              {createExercise.isError && <p data-testid="status-exercise-create-error" role="alert" className="text-sm text-destructive">Could not save the exercise. Please try again.</p>}
               <Button
                 onClick={handleCreate}
                 className="w-full font-bold uppercase tracking-widest"
@@ -417,6 +462,7 @@ export default function Exercises() {
         <div className="relative">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
+            data-testid="input-exercise-search"
             placeholder="Search exercises…"
             className="pl-9 bg-secondary/50 border-0 focus-visible:ring-1"
             value={search}
@@ -444,6 +490,17 @@ export default function Exercises() {
               ))}
             </SelectContent>
           </Select>
+          <Select value={modalityFilter} onValueChange={setModalityFilter}>
+            <SelectTrigger data-testid="select-exercise-modality-filter" className="flex-1 min-w-[160px] bg-secondary/50 border-0">
+              <SelectValue placeholder="All modalities" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All modalities</SelectItem>
+              <SelectItem value="strength">Strength</SelectItem>
+              <SelectItem value="cardio">Cardio</SelectItem>
+              <SelectItem value="timed">Timed</SelectItem>
+            </SelectContent>
+          </Select>
         </div>
       </div>
 
@@ -452,11 +509,18 @@ export default function Exercises() {
           [1, 2, 3, 4, 5, 6].map(i => (
             <div key={i} className="h-28 bg-card rounded-xl animate-pulse border border-border/50" />
           ))
+        ) : isError ? (
+          <div className="col-span-full rounded-2xl border border-destructive/30 bg-card p-10 text-center">
+            <h3 className="font-bold">Exercise library unavailable</h3>
+            <p className="mt-1 text-sm text-muted-foreground">Your saved exercises are still safe. Try loading the library again.</p>
+            <Button className="mt-4" variant="outline" onClick={() => refetch()}>Retry</Button>
+          </div>
         ) : exercises?.length === 0 ? (
           <div className="col-span-full text-center py-20 bg-card rounded-2xl border border-dashed border-border">
             <Activity className="h-12 w-12 mx-auto text-muted-foreground mb-4 opacity-50" />
             <h3 className="text-lg font-bold">No exercises found</h3>
-            <p className="text-muted-foreground mt-1">Try a different filter or add a custom one.</p>
+            <p className="text-muted-foreground mt-1">Try a different filter or save this movement to your library.</p>
+            <Button className="mt-4" variant="outline" onClick={() => { setNewEx({ ...newEx, name: search.trim() }); setIsCreateOpen(true); }}>Create “{search.trim() || "custom exercise"}”</Button>
           </div>
         ) : (
           exercises?.map(exercise => (
@@ -482,12 +546,17 @@ export default function Exercises() {
                       <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-secondary text-secondary-foreground">
                         {exercise.muscleGroup}
                       </span>
-                      <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-primary/10 text-primary">
-                        {exercise.category}
+                      <span data-testid={`text-exercise-modality-${exercise.id}`} className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-primary/10 text-primary">
+                        {exercise.modality}
                       </span>
+                      {exercise.category !== exercise.modality && (
+                        <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-secondary text-secondary-foreground">
+                          {exercise.category}
+                        </span>
+                      )}
                       {exercise.equipment && (
                         <span className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${equipmentColor(exercise.equipment)}`}>
-                          {equipmentLabel(exercise.equipment)}
+                          {exercise.equipment.toLowerCase() === "cardio" ? "Cardio equipment" : equipmentLabel(exercise.equipment)}
                         </span>
                       )}
                       {exercise.isCustom && (

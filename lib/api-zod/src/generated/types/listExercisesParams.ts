@@ -5,9 +5,11 @@
  * FitTrack API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { ListExercisesModality } from './listExercisesModality';
 
 export type ListExercisesParams = {
 muscleGroup?: string;
 equipment?: string;
+modality?: ListExercisesModality;
 search?: string;
 };

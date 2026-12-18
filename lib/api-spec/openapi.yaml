@@ -78,6 +78,11 @@ paths:
           schema:
             type: string
         - in: query
+          name: modality
+          schema:
+            type: string
+            enum: [strength, cardio, timed]
+        - in: query
           name: search
           schema:
             type: string
@@ -743,6 +748,13 @@ components:
           type: string
         category:
           type: string
+        modality:
+          type: string
+          enum: [strength, cardio, timed]
+        secondaryMuscles:
+          type: array
+          items:
+            type: string
         equipment:
           type: ["string", "null"]
         notes:
@@ -751,7 +763,7 @@ components:
           type: ["string", "null"]
         isCustom:
           type: boolean
-      required: [id, name, muscleGroup, category, isCustom]
+      required: [id, name, muscleGroup, category, modality, secondaryMuscles, isCustom]
 
     ExerciseInput:
       type: object
@@ -763,6 +775,13 @@ components:
           type: string
         category:
           type: string
+        modality:
+          type: string
+          enum: [strength, cardio, timed]
+        secondaryMuscles:
+          type: array
+          items:
+            type: string
         equipment:
           type: string
         notes:
@@ -780,6 +799,13 @@ components:
           type: string
         category:
           type: string
+        modality:
+          type: string
+          enum: [strength, cardio, timed]
+        secondaryMuscles:
+          type: array
+          items:
+            type: string
         equipment:
           type: string
         notes:
@@ -868,6 +894,10 @@ components:
           type: ["number", "null"]
         restSeconds:
           type: ["integer", "null"]
+        durationSeconds:
+          type: ["integer", "null"]
+        distanceKm:
+          type: ["number", "null"]
         notes:
           type: ["string", "null"]
         order:
@@ -903,6 +933,10 @@ components:
           type: number
         restSeconds:
           type: integer
+        durationSeconds:
+          type: integer
+        distanceKm:
+          type: number
         notes:
           type: string
         order:
@@ -963,7 +997,14 @@ components:
           type: ["number", "null"]
         completed:
           type: boolean
-      required: [exerciseId, setNumber, reps, completed]
+        modality:
+          type: string
+          enum: [strength, cardio, timed]
+        durationSeconds:
+          type: integer
+        distanceKm:
+          type: number
+      required: [exerciseId, setNumber, completed]
 
     WorkoutInput:
       type: object
@@ -987,6 +1028,8 @@ components:
       properties:
         exerciseId:
           type: integer
+        exerciseName:
+          type: string
         setNumber:
           type: integer
         reps:
@@ -997,7 +1040,14 @@ components:
           type: number
         completed:
           type: boolean
-      required: [exerciseId, setNumber, reps, completed]
+        modality:
+          type: string
+          enum: [strength, cardio, timed]
+        durationSeconds:
+          type: integer
+        distanceKm:
+          type: number
+      required: [exerciseId, setNumber, completed]
 
     WorkoutUpdate:
       type: object

@@ -33,12 +33,17 @@ function WorkoutCard({
     ...new Set(sets.map((s: any) => s.exerciseName).filter(Boolean)),
   ];
   const totalVolume = sets.reduce(
-    (acc: number, s: any) => acc + (s.weight ?? 0) * (s.reps ?? 0),
+    (acc: number, s: any) => acc + (s.modality === "strength" || !s.modality ? (s.weight ?? 0) * (s.reps ?? 0) : 0),
     0
   );
-  const durationMin = workout.durationSeconds
-    ? Math.round(workout.durationSeconds / 60)
-    : null;
+  const durationMin = workout.durationMinutes ?? null;
+  const cardioSets = sets.filter((set: any) => set.modality === "cardio");
+  const timedSets = sets.filter((set: any) => set.modality === "timed");
+  const cardioDuration = cardioSets.reduce((total: number, set: any) => total + (set.durationSeconds ?? 0), 0);
+  const cardioDistance = cardioSets.reduce((total: number, set: any) => total + (set.distanceKm ?? 0), 0);
+  const timedDuration = timedSets.reduce((total: number, set: any) => total + (set.durationSeconds ?? 0), 0);
+  const workoutTitle = workout.routineName
+    ?? (typeof workout.notes === "string" && workout.notes.startsWith("Program: ") ? workout.notes.slice(9) : "Workout");
 
   return (
     <View
@@ -50,7 +55,7 @@ function WorkoutCard({
       <View style={styles.cardHeader}>
         <View>
           <Text style={[styles.cardTitle, { color: colors.foreground }]}>
-            {workout.name ?? "Workout"}
+            {workoutTitle}
           </Text>
           <Text style={[styles.cardDate, { color: colors.mutedForeground }]}>
             {label}
@@ -74,7 +79,7 @@ function WorkoutCard({
             color={colors.primary}
           />
           <Text style={[styles.metaText, { color: colors.mutedForeground }]}>
-            {sets.length} sets
+            {sets.length} logged entries
           </Text>
         </View>
         {totalVolume > 0 && (
@@ -86,6 +91,17 @@ function WorkoutCard({
           </View>
         )}
       </View>
+
+      {(cardioSets.length > 0 || timedSets.length > 0) && (
+        <Text testID={`text-workout-modality-summary-${workout.id}`} style={[styles.modalitySummary, { color: colors.mutedForeground }]}>
+          {[
+            cardioSets.length > 0
+              ? `Cardio ${cardioDuration > 0 ? `${Math.round(cardioDuration / 60)} min` : ""}${cardioDistance > 0 ? `${cardioDuration > 0 ? " · " : ""}${cardioDistance.toFixed(1)} km` : ""}`
+              : "",
+            timedSets.length > 0 && timedDuration > 0 ? `Timed ${Math.round(timedDuration / 60)} min` : "",
+          ].filter(Boolean).join(" · ")}
+        </Text>
+      )}
 
       {exercises.length > 0 && (
         <View style={styles.exerciseChips}>
@@ -246,6 +262,7 @@ const styles = StyleSheet.create({
     maxWidth: 140,
   },
   chipText: { fontSize: 12, fontFamily: "Inter_400Regular" },
+  modalitySummary: { fontSize: 12, fontFamily: "Inter_500Medium", marginTop: 10 },
   empty: {
     flex: 1,
     alignItems: "center",

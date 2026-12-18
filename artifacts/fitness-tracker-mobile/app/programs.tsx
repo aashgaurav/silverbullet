@@ -16,6 +16,7 @@ import {
 } from "react-native";
 
 import { useColors } from "@/hooks/useColors";
+import { RoutineEditorModal } from "@/components/RoutineEditorModal";
 
 function ProgramCard({
   program,
@@ -23,6 +24,10 @@ function ProgramCard({
   onToggle,
   onStart,
   onEdit,
+  routinesForProgram,
+  onAddRoutine,
+  onEditRoutine,
+  onStartRoutine,
   isStarting,
   colors,
 }: {
@@ -31,6 +36,10 @@ function ProgramCard({
   onToggle: () => void;
   onStart: () => void;
   onEdit: () => void;
+  routinesForProgram: any[];
+  onAddRoutine: () => void;
+  onEditRoutine: (routine: any) => void;
+  onStartRoutine: (routineId: number) => void;
   isStarting: boolean;
   colors: ReturnType<typeof useColors>;
 }) {
@@ -80,13 +89,13 @@ function ProgramCard({
         />
       </Pressable>
 
-      {isExpanded && program.routines?.length > 0 && (
+      {isExpanded && (
         <View
           style={[styles.routineList, { borderTopColor: colors.border }]}
         >
-          {program.routines.map((routine: any, idx: number) => (
+          {routinesForProgram.map((routine: any, idx: number) => (
             <View
-              key={idx}
+              key={routine.id}
               style={[
                 styles.routineRow,
                 {
@@ -95,34 +104,48 @@ function ProgramCard({
                 },
               ]}
             >
-              <MaterialCommunityIcons
-                name="calendar-blank"
-                size={14}
-                color={colors.primary}
-              />
-              <Text
-                style={[styles.routineName, { color: colors.foreground }]}
+              <Pressable
+                testID={`start-routine-${routine.id}`}
+                accessibilityLabel={`Start ${routine.name}`}
+                onPress={() => onStartRoutine(routine.id)}
+                style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 8 }}
               >
-                {routine.name}
-              </Text>
-              {routine.exercises && (
-                <Text
-                  style={[
-                    styles.routineCount,
-                    { color: colors.mutedForeground },
-                  ]}
-                >
-                  {routine.exercises.length} exercises
-                </Text>
-              )}
+                <MaterialCommunityIcons name="calendar-blank" size={14} color={colors.primary} />
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.routineName, { color: colors.foreground }]}>
+                    {routine.name}
+                  </Text>
+                  <Text style={[styles.routineCount, { color: colors.mutedForeground }]}>
+                    {routine.exercises?.length ?? 0} exercises
+                    {routine.dayOfWeek ? ` · ${routine.dayOfWeek}` : ""}
+                  </Text>
+                </View>
+                <Feather name="play" size={15} color={colors.primary} />
+              </Pressable>
+              <Pressable
+                testID={`edit-routine-${routine.id}`}
+                accessibilityLabel={`Edit ${routine.name}`}
+                onPress={() => onEditRoutine(routine)}
+                style={[styles.routineEditButton, { borderColor: colors.border }]}
+              >
+                <Feather name="edit-2" size={13} color={colors.foreground} />
+              </Pressable>
             </View>
           ))}
+          {routinesForProgram.length === 0 && (
+            <Text style={[styles.noRoutinesHint, { color: colors.mutedForeground }]}>
+              No routines yet. Add a workout day to this program.
+            </Text>
+          )}
+          <Pressable
+            testID={`add-routine-${program.id}`}
+            onPress={onAddRoutine}
+            style={[styles.addRoutineButton, { borderColor: colors.primary }]}
+          >
+            <Feather name="plus" size={14} color={colors.primary} />
+            <Text style={[styles.addRoutineText, { color: colors.primary }]}>Add routine</Text>
+          </Pressable>
         </View>
-      )}
-      {program.routineCount === 0 && (
-        <Text style={[styles.noRoutinesHint, { color: colors.mutedForeground }]}>
-          No routines yet. Starting opens a custom workout; add structured workout days on the web app.
-        </Text>
       )}
       <View style={styles.actionRow}>
         <Pressable
@@ -157,6 +180,7 @@ export default function ProgramsScreen() {
   const queryClient = useQueryClient();
   const [expanded, setExpanded] = useState<number | null>(null);
   const [editingProgram, setEditingProgram] = useState<any | null>(null);
+  const [editingRoutine, setEditingRoutine] = useState<{ programId: number; routine: any | null } | null>(null);
   const [editForm, setEditForm] = useState({ name: "", description: "", daysPerWeek: "3" });
   const [startError, setStartError] = useState("");
   const [editError, setEditError] = useState("");
@@ -246,9 +270,13 @@ export default function ProgramsScreen() {
             <ProgramCard
               program={item}
               isExpanded={expanded === item.id}
-              isStarting={updateProgram.isPending || routinesLoading || routinesError}
+              isStarting={updateProgram.isPending || routinesLoading}
               onStart={() => startProgram(item.id)}
               onEdit={() => openEditor(item)}
+              routinesForProgram={(routines as any[] | undefined)?.filter((routine) => routine.programId === item.id) ?? []}
+              onAddRoutine={() => setEditingRoutine({ programId: item.id, routine: null })}
+              onEditRoutine={(routine) => setEditingRoutine({ programId: item.id, routine })}
+              onStartRoutine={(routineId) => router.push({ pathname: "/workout-new", params: { routineId: String(routineId) } })}
               onToggle={() =>
                 setExpanded(expanded === item.id ? null : item.id)
               }
@@ -320,6 +348,14 @@ export default function ProgramsScreen() {
           </View>
         </View>
       </Modal>
+      {editingRoutine && (
+        <RoutineEditorModal
+          visible={editingRoutine !== null}
+          programId={editingRoutine.programId}
+          routine={editingRoutine.routine}
+          onClose={() => setEditingRoutine(null)}
+        />
+      )}
     </View>
   );
 }
@@ -373,8 +409,11 @@ const styles = StyleSheet.create({
     gap: 8,
     paddingVertical: 10,
   },
+  routineEditButton: { width: 32, height: 32, borderWidth: 1, borderRadius: 8, alignItems: "center", justifyContent: "center" },
   routineName: { flex: 1, fontSize: 14, fontFamily: "Inter_500Medium" },
   routineCount: { fontSize: 12, fontFamily: "Inter_400Regular" },
+  addRoutineButton: { minHeight: 40, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 7, borderWidth: 1, borderStyle: "dashed", borderRadius: 10, marginTop: 8 },
+  addRoutineText: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
   empty: {
     flex: 1,
     alignItems: "center",

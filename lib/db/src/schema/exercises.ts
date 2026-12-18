@@ -7,6 +7,8 @@ export const exercisesTable = pgTable("exercises", {
   name: text("name").notNull(),
   muscleGroup: text("muscle_group").notNull(),
   category: text("category").notNull(),
+  modality: text("modality").notNull().default("strength"),
+  secondaryMuscles: text("secondary_muscles").array().notNull().default([]),
   equipment: text("equipment"),
   notes: text("notes"),
   videoUrl: text("video_url"),

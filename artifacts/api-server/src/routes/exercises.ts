@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { eq, ilike, and } from "drizzle-orm";
+import { eq, ilike, and, or } from "drizzle-orm";
 import { db, exercisesTable } from "@workspace/db";
 import {
   CreateExerciseBody,
@@ -21,6 +21,8 @@ function serializeExercise(e: typeof exercisesTable.$inferSelect) {
     name: e.name,
     muscleGroup: e.muscleGroup,
     category: e.category,
+    modality: e.category.toLowerCase() === "cardio" && e.modality === "strength" ? "cardio" : e.modality,
+    secondaryMuscles: e.secondaryMuscles ?? [],
     equipment: e.equipment ?? null,
     notes: e.notes ?? null,
     videoUrl: e.videoUrl ?? null,
@@ -48,6 +50,11 @@ router.get("/exercises", async (req, res): Promise<void> => {
   if (query.data.search) {
     conditions.push(ilike(exercisesTable.name, `%${query.data.search}%`));
   }
+  if (query.data.modality) {
+    conditions.push(query.data.modality === "cardio"
+      ? or(eq(exercisesTable.modality, "cardio"), eq(exercisesTable.category, "cardio"))!
+      : eq(exercisesTable.modality, query.data.modality));
+  }
   if (conditions.length > 0) {
     q = q.where(and(...conditions));
   }
@@ -67,6 +74,8 @@ router.post("/exercises", async (req, res): Promise<void> => {
     name: parsed.data.name,
     muscleGroup: parsed.data.muscleGroup,
     category: parsed.data.category,
+    modality: parsed.data.modality ?? (parsed.data.category.toLowerCase() === "cardio" ? "cardio" : "strength"),
+    secondaryMuscles: parsed.data.secondaryMuscles ?? [],
     equipment: parsed.data.equipment ?? null,
     notes: parsed.data.notes ?? null,
     videoUrl: (parsed.data as any).videoUrl ?? null,
@@ -109,6 +118,9 @@ router.patch("/exercises/:id", async (req, res): Promise<void> => {
   if (parsed.data.name !== undefined) updateData.name = parsed.data.name;
   if (parsed.data.muscleGroup !== undefined) updateData.muscleGroup = parsed.data.muscleGroup;
   if (parsed.data.category !== undefined) updateData.category = parsed.data.category;
+  if (parsed.data.modality !== undefined) updateData.modality = parsed.data.modality;
+  else if (parsed.data.category?.toLowerCase() === "cardio") updateData.modality = "cardio";
+  if (parsed.data.secondaryMuscles !== undefined) updateData.secondaryMuscles = parsed.data.secondaryMuscles;
   if (parsed.data.equipment !== undefined) updateData.equipment = parsed.data.equipment;
   if (parsed.data.notes !== undefined) updateData.notes = parsed.data.notes;
   if ((parsed.data as any).videoUrl !== undefined) updateData.videoUrl = (parsed.data as any).videoUrl;

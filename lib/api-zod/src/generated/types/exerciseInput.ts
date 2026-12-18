@@ -5,12 +5,15 @@
  * FitTrack API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { ExerciseInputModality } from './exerciseInputModality';
 
 export interface ExerciseInput {
   /** @minLength 1 */
   name: string;
   muscleGroup: string;
   category: string;
+  modality?: ExerciseInputModality;
+  secondaryMuscles?: string[];
   equipment?: string;
   notes?: string;
   videoUrl?: string;

@@ -10,7 +10,11 @@ import {
   useDeleteRoutine,
   useListExercises,
   useGetProfile,
+  getListProgramsQueryKey,
+  getListRoutinesQueryKey,
+  getListExercisesQueryKey,
 } from "@workspace/api-client-react";
+import type { Exercise } from "@workspace/api-client-react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -19,6 +23,7 @@ import { Plus, Trash2, CalendarDays, Dumbbell, Play, Pencil, Search, X } from "l
 import { useQueryClient } from "@tanstack/react-query";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogDescription } from "@/components/ui/dialog";
 import { useLocation } from "wouter";
+import { ExerciseCreator } from "@/components/exercise-creator";
 
 type RoutineExerciseDraft = {
   exerciseId: number;
@@ -26,6 +31,9 @@ type RoutineExerciseDraft = {
   sets: number;
   reps: string;
   weight: number | null;
+  modality: "strength" | "cardio" | "timed";
+  durationSeconds: number | null;
+  distanceKm: number | null;
 };
 
 type RoutineDraft = {
@@ -58,6 +66,7 @@ export default function Programs() {
   const [routineError, setRoutineError] = useState("");
   const [startError, setStartError] = useState("");
   const [baselineProgram, setBaselineProgram] = useState<{ id: number; name: string } | null>(null);
+  const [createExerciseOpen, setCreateExerciseOpen] = useState(false);
 
   const handleCreate = () => {
     if (!newProgram.name) return;
@@ -70,7 +79,7 @@ export default function Programs() {
       }
     }, {
       onSuccess: (program) => {
-        queryClient.invalidateQueries({ queryKey: ["/api/programs"] });
+        queryClient.invalidateQueries({ queryKey: getListProgramsQueryKey() });
         setIsDialogOpen(false);
         setNewProgram({ name: "", description: "", daysPerWeek: "3" });
         setBaselineProgram({ id: program.id, name: program.name });
@@ -81,7 +90,7 @@ export default function Programs() {
   const handleDelete = (id: number) => {
     if (confirm("Delete this program?")) {
       deleteProgram.mutate({ id }, {
-        onSuccess: () => queryClient.invalidateQueries({ queryKey: ["/api/programs"] })
+        onSuccess: () => queryClient.invalidateQueries({ queryKey: getListProgramsQueryKey() })
       });
     }
   };
@@ -97,7 +106,7 @@ export default function Programs() {
       },
     }, {
       onSuccess: () => {
-        queryClient.invalidateQueries({ queryKey: ["/api/programs"] });
+        queryClient.invalidateQueries({ queryKey: getListProgramsQueryKey() });
         setEditingProgram(null);
       },
     });
@@ -107,7 +116,7 @@ export default function Programs() {
     setStartError("");
     updateProgram.mutate({ id: programId, data: { isActive: true } }, {
       onSuccess: () => {
-        queryClient.invalidateQueries({ queryKey: ["/api/programs"] });
+        queryClient.invalidateQueries({ queryKey: getListProgramsQueryKey() });
         const firstRoutine = routines?.find(routine => routine.programId === programId);
         setLocation(firstRoutine
           ? `/workouts/new?routineId=${firstRoutine.id}`
@@ -131,6 +140,9 @@ export default function Programs() {
         sets: exercise.sets ?? profile?.defaultSets ?? 3,
         reps: exercise.reps ?? String(profile?.defaultReps ?? 10),
         weight: exercise.weight ?? null,
+        modality: exercises?.find((item) => item.id === exercise.exerciseId)?.modality ?? "strength",
+        durationSeconds: exercise.durationSeconds ?? null,
+        distanceKm: exercise.distanceKm ?? null,
       })),
     });
   };
@@ -146,6 +158,9 @@ export default function Programs() {
           sets: profile?.defaultSets ?? 3,
           reps: String(profile?.defaultReps ?? 10),
           weight: null,
+          modality: exercise.modality ?? "strength",
+          durationSeconds: null,
+          distanceKm: null,
         }],
       };
     });
@@ -166,16 +181,21 @@ export default function Programs() {
       ...(routineForm.dayOfWeek.trim() ? { dayOfWeek: routineForm.dayOfWeek.trim() } : {}),
       exercises: routineForm.exercises.map((exercise, order) => ({
         exerciseId: exercise.exerciseId,
-        sets: Math.max(1, Math.min(20, exercise.sets || 3)),
-        reps: exercise.reps || String(profile?.defaultReps ?? 10),
-        ...(exercise.weight === null ? {} : { weight: exercise.weight }),
+        sets: exercise.modality === "strength" ? Math.max(1, Math.min(20, exercise.sets || 3)) : 1,
+        ...(exercise.modality === "strength" ? {
+          reps: exercise.reps || String(profile?.defaultReps ?? 10),
+          ...(exercise.weight === null ? {} : { weight: exercise.weight }),
+        } : {
+          ...(exercise.durationSeconds === null ? {} : { durationSeconds: exercise.durationSeconds }),
+          ...(exercise.modality === "cardio" && exercise.distanceKm !== null ? { distanceKm: exercise.distanceKm } : {}),
+        }),
         order,
       })),
     };
 
     const onSuccess = () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/routines"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/programs"] });
+      queryClient.invalidateQueries({ queryKey: getListRoutinesQueryKey() });
+      queryClient.invalidateQueries({ queryKey: getListProgramsQueryKey() });
       setRoutineForm(null);
     };
 
@@ -196,8 +216,8 @@ export default function Programs() {
     if (!confirm("Delete this routine?")) return;
     deleteRoutine.mutate({ id: routineId }, {
       onSuccess: () => {
-        queryClient.invalidateQueries({ queryKey: ["/api/routines"] });
-        queryClient.invalidateQueries({ queryKey: ["/api/programs"] });
+         queryClient.invalidateQueries({ queryKey: getListRoutinesQueryKey() });
+         queryClient.invalidateQueries({ queryKey: getListProgramsQueryKey() });
       },
     });
   };
@@ -291,13 +311,13 @@ export default function Programs() {
                           {[routine.dayOfWeek, `${routine.exercises.length} exercises`].filter(Boolean).join(" · ")}
                         </p>
                       </div>
-                      <Button variant="ghost" size="icon" aria-label={`Start ${routine.name}`} title={`Start ${routine.name}`} onClick={() => setLocation(`/workouts/new?routineId=${routine.id}`)}>
+                       <Button data-testid={`button-start-routine-${routine.id}`} variant="ghost" size="icon" aria-label={`Start ${routine.name}`} title={`Start ${routine.name}`} onClick={() => setLocation(`/workouts/new?routineId=${routine.id}`)}>
                         <Play className="h-4 w-4 text-primary" />
                       </Button>
-                      <Button variant="ghost" size="icon" aria-label={`Edit ${routine.name}`} title={`Edit ${routine.name}`} onClick={() => openRoutineEditor(program.id, routine)}>
+                       <Button data-testid={`button-edit-routine-${routine.id}`} variant="ghost" size="icon" aria-label={`Edit ${routine.name}`} title={`Edit ${routine.name}`} onClick={() => openRoutineEditor(program.id, routine)}>
                         <Pencil className="h-4 w-4" />
                       </Button>
-                      <Button variant="ghost" size="icon" aria-label={`Delete ${routine.name}`} title={`Delete ${routine.name}`} onClick={() => handleDeleteRoutine(routine.id)}>
+                       <Button data-testid={`button-delete-routine-${routine.id}`} variant="ghost" size="icon" aria-label={`Delete ${routine.name}`} title={`Delete ${routine.name}`} onClick={() => handleDeleteRoutine(routine.id)}>
                         <Trash2 className="h-4 w-4 text-destructive" />
                       </Button>
                     </div>
@@ -305,7 +325,7 @@ export default function Programs() {
                   {!(routines ?? []).some(routine => routine.programId === program.id) && (
                     <p className="text-xs text-muted-foreground">No routines yet. Start opens a custom workout until you add structured workout days.</p>
                   )}
-                  <Button variant="ghost" size="sm" className="w-full justify-start text-xs font-bold uppercase tracking-wider text-primary" onClick={() => openRoutineEditor(program.id)}>
+                   <Button data-testid={`button-add-routine-${program.id}`} variant="ghost" size="sm" className="w-full justify-start text-xs font-bold uppercase tracking-wider text-primary" onClick={() => openRoutineEditor(program.id)}>
                     <Plus className="mr-2 h-3.5 w-3.5" /> Add Routine
                   </Button>
                 </div>
@@ -343,11 +363,11 @@ export default function Programs() {
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-2">
                   <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Routine name</label>
-                  <Input value={routineForm.name} onChange={e => setRoutineForm({ ...routineForm, name: e.target.value })} placeholder="Push, Pull, or Legs" />
+                   <Input data-testid="input-routine-name" value={routineForm.name} onChange={e => setRoutineForm({ ...routineForm, name: e.target.value })} placeholder="Push, Pull, or Legs" />
                 </div>
                 <div className="space-y-2">
                   <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Training day</label>
-                  <Input value={routineForm.dayOfWeek} onChange={e => setRoutineForm({ ...routineForm, dayOfWeek: e.target.value })} placeholder="Monday" />
+                   <Input data-testid="input-routine-day" value={routineForm.dayOfWeek} onChange={e => setRoutineForm({ ...routineForm, dayOfWeek: e.target.value })} placeholder="Monday" />
                 </div>
               </div>
 
@@ -355,7 +375,7 @@ export default function Programs() {
                 <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Add exercises</label>
                 <div className="relative">
                   <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                  <Input value={exerciseSearch} onChange={e => setExerciseSearch(e.target.value)} placeholder="Search the exercise library..." className="pl-9" />
+                  <Input data-testid="input-routine-exercise-search" value={exerciseSearch} onChange={e => setExerciseSearch(e.target.value)} placeholder="Search the exercise library..." className="pl-9" />
                 </div>
                 {exerciseSearch.trim() && (
                   <div className="max-h-44 overflow-y-auto rounded-lg border border-border/50">
@@ -363,25 +383,33 @@ export default function Programs() {
                       exercise.name.toLowerCase().includes(exerciseSearch.toLowerCase())
                       && !routineForm.exercises.some(item => item.exerciseId === exercise.id)
                     ).slice(0, 8).map(exercise => (
-                      <button key={exercise.id} type="button" className="flex w-full items-center justify-between border-b border-border/40 px-3 py-2 text-left text-sm last:border-0 hover:bg-secondary/60" onClick={() => addRoutineExercise(exercise)}>
+                      <button data-testid={`button-add-routine-exercise-${exercise.id}`} key={exercise.id} type="button" className="flex w-full items-center justify-between border-b border-border/40 px-3 py-2 text-left text-sm last:border-0 hover:bg-secondary/60" onClick={() => addRoutineExercise(exercise)}>
                         <span className="font-semibold">{exercise.name}</span>
-                        <span className="text-xs text-muted-foreground">{exercise.muscleGroup}</span>
+                        <span className="text-xs uppercase text-muted-foreground">{exercise.modality} · {exercise.muscleGroup}</span>
                       </button>
                     ))}
+                    {!((exercises ?? []).some(exercise => exercise.name.toLowerCase().includes(exerciseSearch.toLowerCase()) && !routineForm.exercises.some(item => item.exerciseId === exercise.id))) && (
+                      <div className="p-3 text-sm text-muted-foreground">
+                        Nothing in the library matches. <button data-testid="button-create-from-routine-search" className="font-bold text-primary underline underline-offset-2" type="button" onClick={() => setCreateExerciseOpen(true)}>Create “{exerciseSearch.trim()}”</button>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
 
               <div className="space-y-2">
-                <div className="grid grid-cols-[1fr_72px_72px_36px] gap-2 px-2 text-[10px] font-black uppercase tracking-wider text-muted-foreground">
-                  <span>Exercise</span><span className="text-center">Sets</span><span className="text-center">Reps</span><span />
-                </div>
                 {routineForm.exercises.map((exercise, index) => (
-                  <div key={exercise.exerciseId} className="grid grid-cols-[1fr_72px_72px_36px] items-center gap-2 rounded-lg bg-secondary/40 p-2">
-                    <span className="truncate text-sm font-semibold">{exercise.exerciseName}</span>
-                    <Input type="number" min="1" max="20" aria-label={`${exercise.exerciseName} sets`} value={exercise.sets} onChange={e => updateRoutineExercise(index, { sets: parseInt(e.target.value, 10) || 1 })} className="h-9 px-2 text-center" />
-                    <Input type="number" min="1" max="100" aria-label={`${exercise.exerciseName} reps`} value={exercise.reps} onChange={e => updateRoutineExercise(index, { reps: e.target.value })} className="h-9 px-2 text-center" />
-                    <Button variant="ghost" size="icon" aria-label={`Remove ${exercise.exerciseName}`} onClick={() => setRoutineForm({ ...routineForm, exercises: routineForm.exercises.filter((_, i) => i !== index) })}>
+                   <div data-testid={`row-routine-exercise-${exercise.exerciseId}`} key={exercise.exerciseId} className="flex flex-wrap items-center gap-2 rounded-lg bg-secondary/40 p-2">
+                    <span className="min-w-[140px] flex-1 truncate text-sm font-semibold">{exercise.exerciseName}<span className="ml-1.5 text-[9px] uppercase text-muted-foreground">{exercise.modality}</span></span>
+                    {exercise.modality === "strength" ? <>
+                      <Input data-testid={`input-routine-sets-${exercise.exerciseId}`} type="number" min="1" max="20" aria-label={`${exercise.exerciseName} sets`} value={exercise.sets} onChange={e => updateRoutineExercise(index, { sets: parseInt(e.target.value, 10) || 1 })} placeholder="sets" className="h-9 w-[60px] px-1 text-center" />
+                      <Input data-testid={`input-routine-reps-${exercise.exerciseId}`} type="number" min="1" max="100" aria-label={`${exercise.exerciseName} reps`} value={exercise.reps} onChange={e => updateRoutineExercise(index, { reps: e.target.value })} placeholder="reps" className="h-9 w-[66px] px-1 text-center" />
+                      <Input data-testid={`input-routine-weight-${exercise.exerciseId}`} type="number" min="0" step="0.5" aria-label={`${exercise.exerciseName} weight`} value={exercise.weight ?? ""} onChange={e => updateRoutineExercise(index, { weight: e.target.value ? Number(e.target.value) : null })} placeholder="kg" className="h-9 w-[66px] px-1 text-center" />
+                    </> : <>
+                      <Input data-testid={`input-routine-duration-${exercise.exerciseId}`} type="number" min="1" aria-label={`${exercise.exerciseName} duration minutes`} value={exercise.durationSeconds === null ? "" : Math.round(exercise.durationSeconds / 60)} placeholder="minutes" onChange={e => updateRoutineExercise(index, { durationSeconds: e.target.value ? Number(e.target.value) * 60 : null })} className="h-9 w-[84px] px-1 text-center" />
+                      {exercise.modality === "cardio" && <Input data-testid={`input-routine-distance-${exercise.exerciseId}`} type="number" min="0" step="0.1" aria-label={`${exercise.exerciseName} distance km`} value={exercise.distanceKm ?? ""} placeholder="km" onChange={e => updateRoutineExercise(index, { distanceKm: e.target.value ? Number(e.target.value) : null })} className="h-9 w-[70px] px-1 text-center" />}
+                    </>}
+                    <Button data-testid={`button-remove-routine-exercise-${exercise.exerciseId}`} variant="ghost" size="icon" aria-label={`Remove ${exercise.exerciseName}`} onClick={() => setRoutineForm({ ...routineForm, exercises: routineForm.exercises.filter((_, i) => i !== index) })}>
                       <X className="h-4 w-4 text-muted-foreground" />
                     </Button>
                   </div>
@@ -392,13 +420,22 @@ export default function Programs() {
               </div>
 
               {routineError && <p role="alert" className="text-sm text-destructive">{routineError}</p>}
-              <Button onClick={handleSaveRoutine} className="w-full font-bold uppercase tracking-widest" disabled={!routineForm.name.trim() || createRoutine.isPending || updateRoutine.isPending}>
+              <Button data-testid="button-save-routine" onClick={handleSaveRoutine} className="w-full font-bold uppercase tracking-widest" disabled={!routineForm.name.trim() || createRoutine.isPending || updateRoutine.isPending}>
                 {createRoutine.isPending || updateRoutine.isPending ? "Saving..." : "Save Routine"}
               </Button>
             </div>
           )}
         </DialogContent>
       </Dialog>
+      <ExerciseCreator
+        open={createExerciseOpen}
+        onOpenChange={setCreateExerciseOpen}
+        initialName={exerciseSearch.trim()}
+        onCreated={(exercise: Exercise) => {
+          addRoutineExercise(exercise);
+          queryClient.invalidateQueries({ queryKey: getListExercisesQueryKey() });
+        }}
+      />
 
       <Dialog open={baselineProgram !== null} onOpenChange={(open) => { if (!open) setBaselineProgram(null); }}>
         <DialogContent className="max-w-md">

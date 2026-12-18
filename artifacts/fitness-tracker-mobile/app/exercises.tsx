@@ -12,6 +12,7 @@ import {
   View,
 } from "react-native";
 
+import { CustomExerciseModal } from "@/components/CustomExerciseModal";
 import { useColors } from "@/hooks/useColors";
 
 const MUSCLE_GROUPS = [
@@ -54,7 +55,7 @@ function ExerciseItem({
           style={[styles.itemMeta, { color: colors.mutedForeground }]}
           numberOfLines={1}
         >
-          {[exercise.muscleGroup, exercise.equipment]
+          {[exercise.muscleGroup, exercise.modality, exercise.equipment]
             .filter(Boolean)
             .join(" · ")}
         </Text>
@@ -67,6 +68,7 @@ export default function ExercisesScreen() {
   const colors = useColors();
   const [search, setSearch] = useState("");
   const [selectedMuscle, setSelectedMuscle] = useState("All");
+  const [customExerciseOpen, setCustomExerciseOpen] = useState(false);
 
   const { data: exercises, isLoading } = useListExercises(
     selectedMuscle !== "All" ? { muscleGroup: selectedMuscle } : {}
@@ -168,10 +170,24 @@ export default function ExercisesScreen() {
               >
                 No exercises found
               </Text>
+              <Pressable
+                testID="add-custom-exercise-from-empty"
+                onPress={() => setCustomExerciseOpen(true)}
+                style={[styles.createButton, { backgroundColor: colors.primary }]}
+              >
+                <Feather name="plus" size={15} color="#fff" />
+                <Text style={styles.createButtonText}>Create “{search.trim() || "custom"}” exercise</Text>
+              </Pressable>
             </View>
           }
         />
       )}
+      <CustomExerciseModal
+        visible={customExerciseOpen}
+        initialName={search.trim()}
+        onClose={() => setCustomExerciseOpen(false)}
+        onCreated={(exercise) => setSearch(exercise.name)}
+      />
     </View>
   );
 }
@@ -223,6 +239,8 @@ const styles = StyleSheet.create({
     marginTop: 2,
     textTransform: "capitalize",
   },
-  empty: { alignItems: "center", paddingTop: 60, gap: 8 },
+  empty: { alignItems: "center", paddingTop: 60, gap: 8, paddingHorizontal: 20 },
   emptyText: { fontSize: 14, fontFamily: "Inter_400Regular" },
+  createButton: { flexDirection: "row", alignItems: "center", gap: 8, borderRadius: 20, paddingHorizontal: 16, paddingVertical: 10, marginTop: 8 },
+  createButtonText: { color: "#fff", fontSize: 13, fontFamily: "Inter_600SemiBold" },
 });

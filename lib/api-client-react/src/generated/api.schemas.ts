@@ -42,11 +42,22 @@ export interface ActivityItem {
   metadata?: ActivityItemMetadata;
 }
 
+export type ExerciseModality = typeof ExerciseModality[keyof typeof ExerciseModality];
+
+
+export const ExerciseModality = {
+  strength: 'strength',
+  cardio: 'cardio',
+  timed: 'timed',
+} as const;
+
 export interface Exercise {
   id: number;
   name: string;
   muscleGroup: string;
   category: string;
+  modality: ExerciseModality;
+  secondaryMuscles: string[];
   /** @nullable */
   equipment?: string | null;
   /** @nullable */
@@ -56,20 +67,42 @@ export interface Exercise {
   isCustom: boolean;
 }
 
+export type ExerciseInputModality = typeof ExerciseInputModality[keyof typeof ExerciseInputModality];
+
+
+export const ExerciseInputModality = {
+  strength: 'strength',
+  cardio: 'cardio',
+  timed: 'timed',
+} as const;
+
 export interface ExerciseInput {
   /** @minLength 1 */
   name: string;
   muscleGroup: string;
   category: string;
+  modality?: ExerciseInputModality;
+  secondaryMuscles?: string[];
   equipment?: string;
   notes?: string;
   videoUrl?: string;
 }
 
+export type ExerciseUpdateModality = typeof ExerciseUpdateModality[keyof typeof ExerciseUpdateModality];
+
+
+export const ExerciseUpdateModality = {
+  strength: 'strength',
+  cardio: 'cardio',
+  timed: 'timed',
+} as const;
+
 export interface ExerciseUpdate {
   name?: string;
   muscleGroup?: string;
   category?: string;
+  modality?: ExerciseUpdateModality;
+  secondaryMuscles?: string[];
   equipment?: string;
   notes?: string;
   videoUrl?: string;
@@ -116,6 +149,10 @@ export interface RoutineExercise {
   /** @nullable */
   restSeconds?: number | null;
   /** @nullable */
+  durationSeconds?: number | null;
+  /** @nullable */
+  distanceKm?: number | null;
+  /** @nullable */
   notes?: string | null;
   order: number;
 }
@@ -137,6 +174,8 @@ export interface RoutineExerciseInput {
   reps?: string;
   weight?: number;
   restSeconds?: number;
+  durationSeconds?: number;
+  distanceKm?: number;
   notes?: string;
   order: number;
 }
@@ -155,17 +194,29 @@ export interface RoutineUpdate {
   exercises?: RoutineExerciseInput[];
 }
 
+export type WorkoutSetModality = typeof WorkoutSetModality[keyof typeof WorkoutSetModality];
+
+
+export const WorkoutSetModality = {
+  strength: 'strength',
+  cardio: 'cardio',
+  timed: 'timed',
+} as const;
+
 export interface WorkoutSet {
   exerciseId: number;
   /** @nullable */
   exerciseName?: string | null;
   setNumber: number;
-  reps: number;
+  reps?: number;
   /** @nullable */
   weight?: number | null;
   /** @nullable */
   rpe?: number | null;
   completed: boolean;
+  modality?: WorkoutSetModality;
+  durationSeconds?: number;
+  distanceKm?: number;
 }
 
 export interface Workout {
@@ -184,13 +235,26 @@ export interface Workout {
   createdAt: string;
 }
 
+export type WorkoutSetInputModality = typeof WorkoutSetInputModality[keyof typeof WorkoutSetInputModality];
+
+
+export const WorkoutSetInputModality = {
+  strength: 'strength',
+  cardio: 'cardio',
+  timed: 'timed',
+} as const;
+
 export interface WorkoutSetInput {
   exerciseId: number;
+  exerciseName?: string;
   setNumber: number;
-  reps: number;
+  reps?: number;
   weight?: number;
   rpe?: number;
   completed: boolean;
+  modality?: WorkoutSetInputModality;
+  durationSeconds?: number;
+  distanceKm?: number;
 }
 
 export interface WorkoutInput {
@@ -554,8 +618,18 @@ export interface ProfileUpdate {
 export type ListExercisesParams = {
 muscleGroup?: string;
 equipment?: string;
+modality?: ListExercisesModality;
 search?: string;
 };
+
+export type ListExercisesModality = typeof ListExercisesModality[keyof typeof ListExercisesModality];
+
+
+export const ListExercisesModality = {
+  strength: 'strength',
+  cardio: 'cardio',
+  timed: 'timed',
+} as const;
 
 export type ListRoutinesParams = {
 programId?: number;

@@ -26,11 +26,19 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 
 import { useColors } from "@/hooks/useColors";
+import { CustomExerciseModal, type ExerciseModality } from "@/components/CustomExerciseModal";
 
-type WorkoutSet = { weight: string; reps: string; done: boolean };
+type WorkoutSet = {
+  weight: string;
+  reps: string;
+  duration: string;
+  distance: string;
+  done: boolean;
+};
 type ExerciseBlock = {
   exerciseId: number;
   exerciseName: string;
+  modality: ExerciseModality;
   sets: WorkoutSet[];
 };
 
@@ -51,6 +59,8 @@ function useTimer() {
 function SetRow({
   setIndex,
   set,
+  modality,
+  distanceUnit,
   onUpdate,
   onRemove,
   onToggleDone,
@@ -63,7 +73,9 @@ function SetRow({
 }: {
   setIndex: number;
   set: WorkoutSet;
-  onUpdate: (f: "weight" | "reps", v: string) => void;
+  modality: ExerciseModality;
+  distanceUnit: "km" | "mi";
+  onUpdate: (f: "weight" | "reps" | "duration" | "distance", v: string) => void;
   onRemove: () => void;
   onToggleDone: () => void;
   onDoneButtonRef: (node: any) => void;
@@ -78,28 +90,61 @@ function SetRow({
       <Text style={[styles.setNum, { color: colors.mutedForeground }]}>
         {setIndex + 1}
       </Text>
-      <TextInput
-        style={[
-          styles.setInput,
-          { backgroundColor: colors.muted, color: colors.foreground },
-        ]}
-        placeholder="kg"
-        placeholderTextColor={colors.mutedForeground}
-        value={set.weight}
-        onChangeText={(v) => onUpdate("weight", v)}
-        keyboardType="numeric"
-      />
-      <TextInput
-        style={[
-          styles.setInput,
-          { backgroundColor: colors.muted, color: colors.foreground },
-        ]}
-        placeholder="reps"
-        placeholderTextColor={colors.mutedForeground}
-        value={set.reps}
-        onChangeText={(v) => onUpdate("reps", v)}
-        keyboardType="numeric"
-      />
+      {modality === "strength" ? (
+        <>
+          <TextInput
+            style={[
+              styles.setInput,
+              { backgroundColor: colors.muted, color: colors.foreground },
+            ]}
+            placeholder="kg"
+            placeholderTextColor={colors.mutedForeground}
+            value={set.weight}
+            onChangeText={(v) => onUpdate("weight", v)}
+            keyboardType="numeric"
+          />
+          <TextInput
+            style={[
+              styles.setInput,
+              { backgroundColor: colors.muted, color: colors.foreground },
+            ]}
+            placeholder="reps"
+            placeholderTextColor={colors.mutedForeground}
+            value={set.reps}
+            onChangeText={(v) => onUpdate("reps", v)}
+            keyboardType="numeric"
+          />
+        </>
+      ) : (
+        <>
+          <TextInput
+            style={[
+              styles.setInput,
+              { backgroundColor: colors.muted, color: colors.foreground },
+            ]}
+            placeholder="min"
+            placeholderTextColor={colors.mutedForeground}
+            value={set.duration}
+            onChangeText={(v) => onUpdate("duration", v)}
+            keyboardType="decimal-pad"
+            accessibilityLabel="Duration in minutes"
+          />
+          {modality === "cardio" && (
+            <TextInput
+              style={[
+                styles.setInput,
+                { backgroundColor: colors.muted, color: colors.foreground },
+              ]}
+              placeholder={distanceUnit}
+              placeholderTextColor={colors.mutedForeground}
+              value={set.distance}
+              onChangeText={(v) => onUpdate("distance", v)}
+              keyboardType="decimal-pad"
+              accessibilityLabel={`Distance in ${distanceUnit}`}
+            />
+          )}
+        </>
+      )}
       <Pressable
         ref={onDoneButtonRef}
         testID={`complete-set-${setIndex + 1}`}
@@ -149,10 +194,12 @@ export default function WorkoutNewScreen() {
   const defaultSets = (profile as any)?.defaultSets ?? 3;
   const defaultReps = (profile as any)?.defaultReps ?? 10;
   const defaultRestSeconds = (profile as any)?.defaultRestSeconds ?? 90;
+  const distanceUnit = (profile as any)?.unitSystem === "imperial" ? "mi" : "km";
 
   const [blocks, setBlocks] = useState<ExerciseBlock[]>([]);
   const [search, setSearch] = useState("");
   const [showSearch, setShowSearch] = useState(false);
+  const [customExerciseOpen, setCustomExerciseOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [restOpen, setRestOpen] = useState(false);
   const [restRemaining, setRestRemaining] = useState(0);
@@ -174,14 +221,21 @@ export default function WorkoutNewScreen() {
         const ex = (allExercises as any[]).find(
           (e: any) => e.id === re.exerciseId
         );
-        const sets = re.sets ?? defaultSets;
+        const modality: ExerciseModality = ex?.modality ?? "strength";
+        const sets = modality === "strength" ? (re.sets ?? defaultSets) : Math.max(1, re.sets ?? 1);
         const reps = re.reps ?? defaultReps;
+        const distance = re.distanceKm == null
+          ? ""
+          : String(distanceUnit === "mi" ? re.distanceKm / 1.609344 : re.distanceKm);
         return {
           exerciseId: re.exerciseId,
           exerciseName: ex?.name ?? `Exercise ${re.exerciseId}`,
+          modality,
           sets: Array.from({ length: sets }, () => ({
             weight: "",
             reps: String(reps),
+            duration: re.durationSeconds ? String(re.durationSeconds / 60) : "",
+            distance,
             done: false,
           })),
         };
@@ -189,7 +243,7 @@ export default function WorkoutNewScreen() {
       setBlocks(preloaded);
       routineLoaded.current = true;
     }
-  }, [routineId, routines, allExercises, defaultSets, defaultReps]);
+  }, [routineId, routines, allExercises, defaultSets, defaultReps, distanceUnit]);
 
   useEffect(() => {
     void setAudioModeAsync({ playsInSilentMode: true }).catch(() => undefined);
@@ -261,6 +315,8 @@ export default function WorkoutNewScreen() {
           {
             weight: last?.weight ?? "",
             reps: last?.reps ?? String(defaultReps),
+            duration: last?.duration ?? "",
+            distance: last?.distance ?? "",
             done: false,
           },
         ],
@@ -272,7 +328,7 @@ export default function WorkoutNewScreen() {
   const updateSet = (
     blockIdx: number,
     setIdx: number,
-    field: "weight" | "reps",
+    field: "weight" | "reps" | "duration" | "distance",
     value: string
   ) => {
     setBlocks((prev) => {
@@ -347,9 +403,12 @@ export default function WorkoutNewScreen() {
       {
         exerciseId: exercise.id,
         exerciseName: exercise.name,
-        sets: Array.from({ length: defaultSets }, () => ({
+        modality: exercise.modality ?? "strength",
+        sets: Array.from({ length: exercise.modality === "strength" || !exercise.modality ? defaultSets : 1 }, () => ({
           weight: "",
           reps: String(defaultReps),
+          duration: "",
+          distance: "",
           done: false,
         })),
       },
@@ -364,10 +423,26 @@ export default function WorkoutNewScreen() {
         .filter((s) => s.done)
         .map((s, index) => ({
           exerciseId: block.exerciseId,
+          exerciseName: block.exerciseName,
           setNumber: index + 1,
-          reps: parseInt(s.reps) || 0,
-          ...(s.weight.trim() ? { weight: parseFloat(s.weight) } : {}),
+          modality: block.modality,
           completed: true,
+          ...(block.modality === "strength"
+            ? {
+                reps: parseInt(s.reps, 10) || 0,
+                ...(s.weight.trim() ? { weight: parseFloat(s.weight) } : {}),
+              }
+            : {
+                ...(s.duration.trim()
+                  ? { durationSeconds: Math.round(parseFloat(s.duration) * 60) }
+                  : {}),
+                ...(block.modality === "cardio" && s.distance.trim()
+                  ? {
+                      distanceKm: parseFloat(s.distance) *
+                        (distanceUnit === "mi" ? 1.609344 : 1),
+                    }
+                  : {}),
+              }),
         }))
     );
 
@@ -510,7 +585,7 @@ export default function WorkoutNewScreen() {
                   },
                 ]}
               >
-                kg
+                {block.modality === "strength" ? "kg" : "min"}
               </Text>
               <Text
                 style={[
@@ -522,7 +597,7 @@ export default function WorkoutNewScreen() {
                   },
                 ]}
               >
-                reps
+                {block.modality === "strength" ? "reps" : block.modality === "cardio" ? distanceUnit : ""}
               </Text>
               <View style={{ width: 60 }} />
             </View>
@@ -532,6 +607,8 @@ export default function WorkoutNewScreen() {
                 key={setIdx}
                 setIndex={setIdx}
                 set={set}
+                modality={block.modality}
+                distanceUnit={distanceUnit}
                 onUpdate={(f, v) => updateSet(blockIdx, setIdx, f, v)}
                 onRemove={() => removeSet(blockIdx, setIdx)}
                 onToggleDone={() => toggleDone(blockIdx, setIdx)}
@@ -642,6 +719,21 @@ export default function WorkoutNewScreen() {
               </Pressable>
             )}
             style={{ maxHeight: 260 }}
+            ListEmptyComponent={
+              <View style={styles.noSearchResults}>
+                <Text style={[styles.searchItemMeta, { color: colors.mutedForeground }]}>
+                  No matching exercises.
+                </Text>
+                <Pressable
+                  testID="create-exercise-from-workout"
+                  onPress={() => setCustomExerciseOpen(true)}
+                  style={[styles.createExerciseButton, { backgroundColor: colors.primary }]}
+                >
+                  <Feather name="plus" size={14} color="#fff" />
+                  <Text style={styles.createExerciseText}>Create “{search.trim() || "custom"}” exercise</Text>
+                </Pressable>
+              </View>
+            }
           />
         </View>
       )}
@@ -675,6 +767,12 @@ export default function WorkoutNewScreen() {
           </View>
         </View>
       )}
+      <CustomExerciseModal
+        visible={customExerciseOpen}
+        initialName={search.trim()}
+        onClose={() => setCustomExerciseOpen(false)}
+        onCreated={addExercise}
+      />
     </View>
   );
 }
@@ -800,6 +898,9 @@ const styles = StyleSheet.create({
     marginTop: 2,
     textTransform: "capitalize",
   },
+  noSearchResults: { alignItems: "center", paddingHorizontal: 20, paddingVertical: 18, gap: 10 },
+  createExerciseButton: { flexDirection: "row", alignItems: "center", gap: 7, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 9 },
+  createExerciseText: { color: "#fff", fontSize: 13, fontFamily: "Inter_600SemiBold" },
   restOverlay: {
     ...StyleSheet.absoluteFillObject,
     zIndex: 20,
