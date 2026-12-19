@@ -91,23 +91,26 @@ export default function Nutrition() {
                     </Button>
                   ))}
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-end gap-2">
                   <div className="relative flex-1">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                    <Input 
+                    <Input
                       placeholder="Search foods..." 
                       className="pl-9"
                       value={search}
                       onChange={(e) => setSearch(e.target.value)}
                     />
                   </div>
-                  <Input 
-                    type="number" 
-                    placeholder="Servings" 
-                    value={servings} 
-                    onChange={(e) => setServings(e.target.value)}
-                    className="w-24"
-                  />
+                  <div className="w-28 space-y-1">
+                    <label htmlFor="food-serving-count" className="block text-xs font-semibold text-muted-foreground">Number of servings</label>
+                    <Input
+                      id="food-serving-count"
+                      type="number"
+                      value={servings}
+                      onChange={(e) => setServings(e.target.value)}
+                      className="w-full"
+                    />
+                  </div>
                 </div>
                 <div className="h-64 overflow-y-auto space-y-2 pr-2">
                   {foodsError ? (
