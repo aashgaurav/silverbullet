@@ -3,3 +3,4 @@
 - [Codegen tool versions](codegen-tool-versions.md) — align installed generators with the pnpm lockfile before regenerating clients to avoid unrelated output churn.
 - [GitHub Dependabot snapshots](github-dependabot-snapshots.md) — use cursor pagination and re-query alert states after pushes; push notices may lag status updates.
 - [Expo Go OAuth limits](expo-go-oauth.md) — Expo Go cannot complete browser OAuth redirects that require an app-specific URI scheme; validate those flows in a development build.
+- [Workout plate setup](workout-plate-setup.md) — keep plate calculations beside each barbell exercise and base them on the workout's set loads and selected gym.
