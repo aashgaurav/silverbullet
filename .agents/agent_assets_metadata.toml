@@ -47,3 +47,17 @@ mtime_ms = 1797608480312
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:726c8390-4971-4ad6-a767-9f07037cd346/ff730b23-ddf8-48e1-b4cf-16ea22b246cc/7296c58a-6971-4355-a009-8ea17c5f5994"
 storage_version_token = "1797608565082413"
 content_type = "text/csv"
+
+[[outputs]]
+id = "POHBLafP1WAhBnJeyM3_E"
+uri = "file://.agents/outputs/dependabot-alerts-open-2026-12-19.csv"
+type = "table"
+title = "Open GitHub Dependabot alerts"
+description = "The 35 open Dependabot alert records fetched from the connected GitHub repository, including severity, package, manifest, patched version, advisory ID, and alert URL."
+logical_id = "bc4fa77d-095b-4dbb-badf-d7c97aeb20fb"
+content_hash = "sha256:0a605f92caa5643458ebd893c6c774fbb070086137fd82fb96dd3ded08e2a003"
+size = 13140
+mtime_ms = 1797669824554
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:726c8390-4971-4ad6-a767-9f07037cd346/bc4fa77d-095b-4dbb-badf-d7c97aeb20fb/fc505e0d-3726-4ee0-aaf1-d2827cfcb365"
+storage_version_token = "1797669881015408"
+content_type = "text/csv"
