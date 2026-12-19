@@ -159,6 +159,10 @@ overrides:
   "@esbuild-kit/esm-loader": "npm:tsx@^4.21.0"
   esbuild: "^0.28.1"
   # Security CVE overrides (major-bounded caret ranges to avoid breaking upgrades)
+  # Expo SDK 58's fingerprint package still requests minimatch 10; use a patched release.
+  "@expo/fingerprint>minimatch": "^11.0.18"
+  # react-native-svg's css-select chain needs css-what 8.1.0 for the selector advisories.
+  "css-select>css-what": "^8.1.0"
   "@babel/core@7": "^7.29.6"
   "js-yaml@4": "^4.3.3"
   "js-yaml@3": "^3.15.3"
