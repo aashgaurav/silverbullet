@@ -21,6 +21,7 @@ import DataPortability from "@/pages/data-portability";
 import AdminUsers from "@/pages/admin-users";
 import { PendingAccess, PublicHome } from "@/pages/access-pages";
 import BodyHeatmapPreview from "@/pages/body-heatmap-preview";
+import GymProfiles from "@/pages/gym-profiles";
 import { getGetCurrentAccountQueryKey, useGetCurrentAccount } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 
@@ -175,6 +176,7 @@ function AppRoutes() {
       <Route path="/exercises"><ProtectedRoute><Exercises/></ProtectedRoute></Route>
       <Route path="/data"><ProtectedRoute><DataPortability/></ProtectedRoute></Route>
       <Route path="/profile"><ProtectedRoute><Profile/></ProtectedRoute></Route>
+      <Route path="/gym-profiles"><ProtectedRoute><GymProfiles/></ProtectedRoute></Route>
       <Route path="/admin/users"><ProtectedRoute administrator><AdminUsers/></ProtectedRoute></Route>
       <Route component={NotFound}/>
     </Switch>

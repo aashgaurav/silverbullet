@@ -6,3 +6,4 @@ export * from "./body-metrics";
 export * from "./profile";
 export * from "./account-access";
 export * from "./body-photos";
+export * from "./gym-profiles";

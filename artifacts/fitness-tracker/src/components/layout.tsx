@@ -25,6 +25,7 @@ const navItems = [
   { name: "Exercises", href: "/exercises", icon: List },
   { name: "Data", href: "/data", icon: ArrowLeftRight },
   { name: "Profile", href: "/profile", icon: User },
+  { name: "Gym profiles", href: "/gym-profiles", icon: Dumbbell },
 ];
 
 export function Layout({ children }: { children: React.ReactNode }) {

@@ -27,6 +27,8 @@ tags:
     description: Body measurements and weight tracking
   - name: dashboard
     description: Dashboard summary and stats
+  - name: gym-profiles
+    description: User-owned equipment profiles for different gyms
 paths:
   /healthz:
     get:
@@ -894,6 +896,84 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Profile"
+
+  /gym-profiles:
+    get:
+      operationId: listGymProfiles
+      tags: [gym-profiles]
+      summary: List the signed-in user's gym and equipment profiles
+      responses:
+        "200":
+          description: Gym profiles and their equipment inventory
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/GymProfile"
+    post:
+      operationId: createGymProfile
+      tags: [gym-profiles]
+      summary: Create a gym profile and its equipment inventory
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GymProfileInput"
+      responses:
+        "201":
+          description: Created gym profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GymProfile"
+        "409":
+          description: A profile with that name already exists
+
+  /gym-profiles/{id}:
+    patch:
+      operationId: updateGymProfile
+      tags: [gym-profiles]
+      summary: Update a gym profile or replace its equipment inventory
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GymProfileUpdate"
+      responses:
+        "200":
+          description: Updated gym profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GymProfile"
+        "404":
+          description: Gym profile not found
+        "409":
+          description: A profile with that name already exists
+    delete:
+      operationId: deleteGymProfile
+      tags: [gym-profiles]
+      summary: Delete a gym profile and its equipment inventory
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+        "404":
+          description: Gym profile not found
 
   /data/import/preview:
     post:
@@ -1958,6 +2038,115 @@ components:
           minimum: 15
           maximum: 900
       required: [id, name, dailyCalorieGoal, proteinGoal, carbsGoal, fatGoal, unitSystem, timezone, theme, defaultSets, defaultReps, defaultRestSeconds]
+
+    GymProfile:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        isDefault:
+          type: boolean
+        equipmentItems:
+          type: array
+          items:
+            $ref: "#/components/schemas/GymEquipmentItem"
+      required: [id, name, isDefault, equipmentItems]
+
+    GymEquipmentType:
+      type: string
+      enum:
+        - barbell
+        - dumbbell
+        - kettlebell
+        - macebell
+        - rings
+        - bodyweight
+        - bodyweight+weight
+        - cable
+        - machine
+        - bands
+        - trx
+        - sandbag
+        - plate
+        - landmine
+        - foam roller
+        - mini band/glute loop
+        - heavy bag
+        - double-ended bag
+        - cardio
+        - other
+
+    GymEquipmentItem:
+      type: object
+      properties:
+        id:
+          type: integer
+        equipmentType:
+          $ref: "#/components/schemas/GymEquipmentType"
+        label:
+          type: string
+        quantity:
+          type: integer
+        weightKg:
+          type: ["number", "null"]
+        details:
+          type: ["string", "null"]
+      required: [id, equipmentType, label, quantity, weightKg, details]
+
+    GymEquipmentItemInput:
+      type: object
+      properties:
+        equipmentType:
+          $ref: "#/components/schemas/GymEquipmentType"
+        label:
+          type: string
+          minLength: 1
+          maxLength: 100
+        quantity:
+          type: integer
+          minimum: 1
+          maximum: 1000
+        weightKg:
+          type: ["number", "null"]
+          exclusiveMinimum: 0
+          maximum: 1000
+        details:
+          type: ["string", "null"]
+          maxLength: 500
+      required: [equipmentType, label, quantity, weightKg, details]
+
+    GymProfileInput:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 50
+        isDefault:
+          type: boolean
+        equipmentItems:
+          type: array
+          maxItems: 100
+          items:
+            $ref: "#/components/schemas/GymEquipmentItemInput"
+      required: [name, equipmentItems]
+
+    GymProfileUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 50
+        isDefault:
+          type: boolean
+        equipmentItems:
+          type: array
+          maxItems: 100
+          items:
+            $ref: "#/components/schemas/GymEquipmentItemInput"
 
     ProfileUpdate:
       type: object

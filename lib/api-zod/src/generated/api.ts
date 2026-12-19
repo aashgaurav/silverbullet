@@ -1263,6 +1263,135 @@ export const UpdateProfileResponse = zod.object({
 
 
 /**
+ * @summary List the signed-in user's gym and equipment profiles
+ */
+export const ListGymProfilesResponseItem = zod.object({
+  "id": zod.int(),
+  "name": zod.string(),
+  "isDefault": zod.boolean(),
+  "equipmentItems": zod.array(zod.object({
+  "id": zod.int(),
+  "equipmentType": zod.enum(['barbell', 'dumbbell', 'kettlebell', 'macebell', 'rings', 'bodyweight', 'bodyweight+weight', 'cable', 'machine', 'bands', 'trx', 'sandbag', 'plate', 'landmine', 'foam roller', 'mini band/glute loop', 'heavy bag', 'double-ended bag', 'cardio', 'other']),
+  "label": zod.string(),
+  "quantity": zod.int(),
+  "weightKg": zod.number().nullable(),
+  "details": zod.string().nullable()
+}))
+})
+export const ListGymProfilesResponse = zod.array(ListGymProfilesResponseItem)
+
+
+/**
+ * @summary Create a gym profile and its equipment inventory
+ */
+export const createGymProfileBodyNameMin = 1;
+export const createGymProfileBodyNameMax = 50;
+
+export const createGymProfileBodyEquipmentItemsItemLabelMin = 1;
+export const createGymProfileBodyEquipmentItemsItemLabelMax = 100;
+
+export const createGymProfileBodyEquipmentItemsItemQuantityMin = 1;
+export const createGymProfileBodyEquipmentItemsItemQuantityMax = 1000;
+
+export const createGymProfileBodyEquipmentItemsItemWeightKgExclusiveMin = 0;
+export const createGymProfileBodyEquipmentItemsItemWeightKgMax = 1000;
+
+export const createGymProfileBodyEquipmentItemsItemDetailsMax = 500;
+
+export const createGymProfileBodyEquipmentItemsMax = 100;
+
+
+
+export const CreateGymProfileBody = zod.object({
+  "name": zod.string().min(createGymProfileBodyNameMin).max(createGymProfileBodyNameMax),
+  "isDefault": zod.boolean().optional(),
+  "equipmentItems": zod.array(zod.object({
+  "equipmentType": zod.enum(['barbell', 'dumbbell', 'kettlebell', 'macebell', 'rings', 'bodyweight', 'bodyweight+weight', 'cable', 'machine', 'bands', 'trx', 'sandbag', 'plate', 'landmine', 'foam roller', 'mini band/glute loop', 'heavy bag', 'double-ended bag', 'cardio', 'other']),
+  "label": zod.string().min(createGymProfileBodyEquipmentItemsItemLabelMin).max(createGymProfileBodyEquipmentItemsItemLabelMax),
+  "quantity": zod.int().min(createGymProfileBodyEquipmentItemsItemQuantityMin).max(createGymProfileBodyEquipmentItemsItemQuantityMax),
+  "weightKg": zod.number().gt(createGymProfileBodyEquipmentItemsItemWeightKgExclusiveMin).max(createGymProfileBodyEquipmentItemsItemWeightKgMax).nullable(),
+  "details": zod.string().max(createGymProfileBodyEquipmentItemsItemDetailsMax).nullable()
+})).max(createGymProfileBodyEquipmentItemsMax)
+})
+
+export const CreateGymProfileResponse = zod.object({
+  "id": zod.int(),
+  "name": zod.string(),
+  "isDefault": zod.boolean(),
+  "equipmentItems": zod.array(zod.object({
+  "id": zod.int(),
+  "equipmentType": zod.enum(['barbell', 'dumbbell', 'kettlebell', 'macebell', 'rings', 'bodyweight', 'bodyweight+weight', 'cable', 'machine', 'bands', 'trx', 'sandbag', 'plate', 'landmine', 'foam roller', 'mini band/glute loop', 'heavy bag', 'double-ended bag', 'cardio', 'other']),
+  "label": zod.string(),
+  "quantity": zod.int(),
+  "weightKg": zod.number().nullable(),
+  "details": zod.string().nullable()
+}))
+})
+
+
+/**
+ * @summary Update a gym profile or replace its equipment inventory
+ */
+export const UpdateGymProfileParams = zod.object({
+  "id": zod.coerce.number().int()
+})
+
+export const updateGymProfileBodyNameMin = 1;
+export const updateGymProfileBodyNameMax = 50;
+
+export const updateGymProfileBodyEquipmentItemsItemLabelMin = 1;
+export const updateGymProfileBodyEquipmentItemsItemLabelMax = 100;
+
+export const updateGymProfileBodyEquipmentItemsItemQuantityMin = 1;
+export const updateGymProfileBodyEquipmentItemsItemQuantityMax = 1000;
+
+export const updateGymProfileBodyEquipmentItemsItemWeightKgExclusiveMin = 0;
+export const updateGymProfileBodyEquipmentItemsItemWeightKgMax = 1000;
+
+export const updateGymProfileBodyEquipmentItemsItemDetailsMax = 500;
+
+export const updateGymProfileBodyEquipmentItemsMax = 100;
+
+
+
+export const UpdateGymProfileBody = zod.object({
+  "name": zod.string().min(updateGymProfileBodyNameMin).max(updateGymProfileBodyNameMax).optional(),
+  "isDefault": zod.boolean().optional(),
+  "equipmentItems": zod.array(zod.object({
+  "equipmentType": zod.enum(['barbell', 'dumbbell', 'kettlebell', 'macebell', 'rings', 'bodyweight', 'bodyweight+weight', 'cable', 'machine', 'bands', 'trx', 'sandbag', 'plate', 'landmine', 'foam roller', 'mini band/glute loop', 'heavy bag', 'double-ended bag', 'cardio', 'other']),
+  "label": zod.string().min(updateGymProfileBodyEquipmentItemsItemLabelMin).max(updateGymProfileBodyEquipmentItemsItemLabelMax),
+  "quantity": zod.int().min(updateGymProfileBodyEquipmentItemsItemQuantityMin).max(updateGymProfileBodyEquipmentItemsItemQuantityMax),
+  "weightKg": zod.number().gt(updateGymProfileBodyEquipmentItemsItemWeightKgExclusiveMin).max(updateGymProfileBodyEquipmentItemsItemWeightKgMax).nullable(),
+  "details": zod.string().max(updateGymProfileBodyEquipmentItemsItemDetailsMax).nullable()
+})).max(updateGymProfileBodyEquipmentItemsMax).optional()
+})
+
+export const UpdateGymProfileResponse = zod.object({
+  "id": zod.int(),
+  "name": zod.string(),
+  "isDefault": zod.boolean(),
+  "equipmentItems": zod.array(zod.object({
+  "id": zod.int(),
+  "equipmentType": zod.enum(['barbell', 'dumbbell', 'kettlebell', 'macebell', 'rings', 'bodyweight', 'bodyweight+weight', 'cable', 'machine', 'bands', 'trx', 'sandbag', 'plate', 'landmine', 'foam roller', 'mini band/glute loop', 'heavy bag', 'double-ended bag', 'cardio', 'other']),
+  "label": zod.string(),
+  "quantity": zod.int(),
+  "weightKg": zod.number().nullable(),
+  "details": zod.string().nullable()
+}))
+})
+
+
+/**
+ * @summary Delete a gym profile and its equipment inventory
+ */
+export const DeleteGymProfileParams = zod.object({
+  "id": zod.coerce.number().int()
+})
+
+export const DeleteGymProfileResponse = zod.void()
+
+
+/**
  * @summary Parse and preview workout history CSV before importing
  */
 export const previewWorkoutImportBodyCsvContentMin = 1;

@@ -8,7 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { getGetCurrentAccountQueryKey, useGetProfile, useUpdateProfile } from "@workspace/api-client-react";
 import { calculateAge, fromMetricLength, fromMetricWeight, toMetricLength, toMetricWeight } from "@workspace/body-composition";
 import { useQueryClient } from "@tanstack/react-query";
-import { Activity, ArrowLeftRight, Globe, Ruler, SunMoon, Target, UserRound } from "lucide-react";
+import { Activity, ArrowLeftRight, Globe, Ruler, SunMoon, Target, UserRound, Dumbbell } from "lucide-react";
 
 const COMMON_TIMEZONES = [
   "UTC",
@@ -163,6 +163,7 @@ export default function Profile() {
     </CardContent></Card>
     <Card className="border-border/70 shadow-sm"><CardHeader className="border-b bg-secondary/35"><CardTitle className="flex items-center gap-2 text-xl font-black"><SunMoon className="h-5 w-5 text-primary"/>Appearance</CardTitle><CardDescription>Choose how SilverBullet looks on this device.</CardDescription></CardHeader><CardContent className="grid gap-3 p-5 sm:grid-cols-3 sm:p-7">{(["light","dark","system"] as const).map((option)=><Button key={option} data-testid={`theme-${option}`} variant={theme===option?"default":"outline"} onClick={()=>setTheme(option)} className="h-11 capitalize">{option}</Button>)}</CardContent></Card>
     <Card className="border-border/70 shadow-sm"><CardHeader className="border-b bg-secondary/35"><CardTitle className="flex items-center gap-2 text-xl font-black"><ArrowLeftRight className="h-5 w-5 text-primary"/>Data portability</CardTitle><CardDescription>Import workout history from Hevy, Strong, or Fitbod CSVs, and export your SilverBullet records.</CardDescription></CardHeader><CardContent className="flex flex-wrap items-center justify-between gap-4 p-5 sm:p-7"><p className="text-sm text-muted-foreground">Preview exercise mappings before importing, or download JSON and CSV exports of your history.</p><Link href="/data"><Button variant="outline" className="rounded-full font-bold" data-testid="link-profile-data">Open Import &amp; Export</Button></Link></CardContent></Card>
+     <Card className="border-border/70 shadow-sm"><CardHeader className="border-b bg-secondary/35"><CardTitle className="flex items-center gap-2 text-xl font-black"><Dumbbell className="h-5 w-5 text-primary"/>Gym equipment</CardTitle><CardDescription>Keep a separate equipment list for home, office, and the gyms you visit.</CardDescription></CardHeader><CardContent className="flex flex-wrap items-center justify-between gap-4 p-5 sm:p-7"><p className="text-sm text-muted-foreground">Record weights and quantities in your preferred units. Your saved inventory stays in kilograms.</p><Link href="/gym-profiles"><Button variant="outline" className="rounded-full font-bold" data-testid="link-profile-gym-profiles">Manage gym profiles</Button></Link></CardContent></Card>
     {(formError || updateProfile.isError) && <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">{formError || "Your changes could not be saved. Check your connection and try again."}</p>}
     <p className="flex items-center gap-2 text-xs text-muted-foreground"><Ruler size={14}/>Changes are stored in centimeters and kilograms so your history stays consistent across unit preferences.</p>
   </main>;

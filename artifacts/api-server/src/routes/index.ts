@@ -13,6 +13,7 @@ import { requireAppAccess } from "../middlewares/access";
 import bodyPhotosRouter from "./body-photos";
 import publicStorageRouter from "./storage-public";
 import dataPortabilityRouter from "./data-portability";
+import gymProfilesRouter from "./gym-profiles";
 
 const router: IRouter = Router();
 
@@ -30,5 +31,6 @@ router.use(nutritionRouter);
 router.use(bodyMetricsRouter);
 router.use(profileRouter);
 router.use(dataPortabilityRouter);
+router.use(gymProfilesRouter);
 
 export default router;

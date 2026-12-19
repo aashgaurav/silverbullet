@@ -44,6 +44,10 @@ function AppStack() {
         options={{ title: "Programs", headerBackTitle: "Back" }}
       />
       <Stack.Screen
+        name="gym-equipment"
+        options={{ title: "Gym Equipment", headerBackTitle: "Back" }}
+      />
+      <Stack.Screen
         name="workout-new"
         options={{
           title: "New Workout",

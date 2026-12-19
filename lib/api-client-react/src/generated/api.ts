@@ -49,6 +49,9 @@ import type {
   FoodCatalogSearch,
   FoodInput,
   GetDailyNutritionSummaryParams,
+  GymProfile,
+  GymProfileInput,
+  GymProfileUpdate,
   HealthStatus,
   ListBodyMetricsParams,
   ListExercisesParams,
@@ -4233,6 +4236,325 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getUpdateProfileMutationOptions(options), queryClient);
+    }
+
+export const getListGymProfilesUrl = () => {
+
+
+
+
+  return `/api/gym-profiles`
+}
+
+/**
+ * @summary List the signed-in user's gym and equipment profiles
+ */
+export const listGymProfiles = async ( options?: Parameters<typeof customFetch>[1]): Promise<GymProfile[]> => {
+
+  return customFetch<GymProfile[]>(getListGymProfilesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListGymProfilesQueryKey = () => {
+    const queryKey = [
+    `/api/gym-profiles`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof listGymProfiles>>, ErrorType<unknown>>;
+    }
+
+
+export const getListGymProfilesQueryOptions = <TData = Awaited<ReturnType<typeof listGymProfiles>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listGymProfiles>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListGymProfilesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listGymProfiles>>> = ({ signal }) => listGymProfiles({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listGymProfiles>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listGymProfiles>>, TError> }
+}
+
+export type ListGymProfilesQueryResult = NonNullable<Awaited<ReturnType<typeof listGymProfiles>>>
+export type ListGymProfilesQueryError = ErrorType<unknown>
+
+
+/** @summary List the signed-in user's gym and equipment profiles */
+export function useListGymProfiles<TData = Awaited<ReturnType<typeof listGymProfiles>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listGymProfiles>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listGymProfiles>>,
+          TError,
+          Awaited<ReturnType<typeof listGymProfiles>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listGymProfiles>>, TError> }
+/** @summary List the signed-in user's gym and equipment profiles */
+export function useListGymProfiles<TData = Awaited<ReturnType<typeof listGymProfiles>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listGymProfiles>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listGymProfiles>>,
+          TError,
+          Awaited<ReturnType<typeof listGymProfiles>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listGymProfiles>>, TError> }
+/** @summary List the signed-in user's gym and equipment profiles */
+export function useListGymProfiles<TData = Awaited<ReturnType<typeof listGymProfiles>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listGymProfiles>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listGymProfiles>>, TError> }
+/** @summary List the signed-in user's gym and equipment profiles */
+export function useListGymProfiles<TData = Awaited<ReturnType<typeof listGymProfiles>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listGymProfiles>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listGymProfiles>>, TError> } {
+
+  const queryOptions = getListGymProfilesQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof listGymProfiles>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateGymProfileUrl = () => {
+
+
+
+
+  return `/api/gym-profiles`
+}
+
+/**
+ * @summary Create a gym profile and its equipment inventory
+ */
+export const createGymProfile = async (gymProfileInput: GymProfileInput, options?: Parameters<typeof customFetch>[1]): Promise<GymProfile> => {
+
+  return customFetch<GymProfile>(getCreateGymProfileUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(gymProfileInput)
+  }
+);}
+
+
+
+
+
+export const getCreateGymProfileMutationKey = () => ['createGymProfile'] as const;
+
+export const getCreateGymProfileMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createGymProfile>>, TError,CreateGymProfileMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createGymProfile>>, TError,CreateGymProfileMutationVariables, TContext> => {
+
+const mutationKey = getCreateGymProfileMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createGymProfile>>, CreateGymProfileMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createGymProfile(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateGymProfileMutationResult = NonNullable<Awaited<ReturnType<typeof createGymProfile>>>
+    export type CreateGymProfileMutationBody = BodyType<GymProfileInput>
+    export type CreateGymProfileMutationError = ErrorType<void>
+    export type CreateGymProfileMutationVariables = {data: BodyType<GymProfileInput>}
+
+    /** @summary Create a gym profile and its equipment inventory */
+export const useCreateGymProfile = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createGymProfile>>, TError,CreateGymProfileMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createGymProfile>>,
+        TError,
+        CreateGymProfileMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateGymProfileMutationOptions(options), queryClient);
+    }
+
+export const getUpdateGymProfileUrl = (id: number,) => {
+
+
+
+
+  return `/api/gym-profiles/${id}`
+}
+
+/**
+ * @summary Update a gym profile or replace its equipment inventory
+ */
+export const updateGymProfile = async (id: number,
+    gymProfileUpdate: GymProfileUpdate, options?: Parameters<typeof customFetch>[1]): Promise<GymProfile> => {
+
+  return customFetch<GymProfile>(getUpdateGymProfileUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(gymProfileUpdate)
+  }
+);}
+
+
+
+
+
+export const getUpdateGymProfileMutationKey = () => ['updateGymProfile'] as const;
+
+export const getUpdateGymProfileMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateGymProfile>>, TError,UpdateGymProfileMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateGymProfile>>, TError,UpdateGymProfileMutationVariables, TContext> => {
+
+const mutationKey = getUpdateGymProfileMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateGymProfile>>, UpdateGymProfileMutationVariables> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateGymProfile(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateGymProfileMutationResult = NonNullable<Awaited<ReturnType<typeof updateGymProfile>>>
+    export type UpdateGymProfileMutationBody = BodyType<GymProfileUpdate>
+    export type UpdateGymProfileMutationError = ErrorType<void>
+    export type UpdateGymProfileMutationVariables = {id: number;data: BodyType<GymProfileUpdate>}
+
+    /** @summary Update a gym profile or replace its equipment inventory */
+export const useUpdateGymProfile = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateGymProfile>>, TError,UpdateGymProfileMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateGymProfile>>,
+        TError,
+        UpdateGymProfileMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUpdateGymProfileMutationOptions(options), queryClient);
+    }
+
+export const getDeleteGymProfileUrl = (id: number,) => {
+
+
+
+
+  return `/api/gym-profiles/${id}`
+}
+
+/**
+ * @summary Delete a gym profile and its equipment inventory
+ */
+export const deleteGymProfile = async (id: number, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getDeleteGymProfileUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteGymProfileMutationKey = () => ['deleteGymProfile'] as const;
+
+export const getDeleteGymProfileMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteGymProfile>>, TError,DeleteGymProfileMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteGymProfile>>, TError,DeleteGymProfileMutationVariables, TContext> => {
+
+const mutationKey = getDeleteGymProfileMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteGymProfile>>, DeleteGymProfileMutationVariables> = (props) => {
+          const {id} = props ?? {};
+
+          return  deleteGymProfile(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteGymProfileMutationResult = NonNullable<Awaited<ReturnType<typeof deleteGymProfile>>>
+
+    export type DeleteGymProfileMutationError = ErrorType<void>
+    export type DeleteGymProfileMutationVariables = {id: number}
+
+    /** @summary Delete a gym profile and its equipment inventory */
+export const useDeleteGymProfile = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteGymProfile>>, TError,DeleteGymProfileMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteGymProfile>>,
+        TError,
+        DeleteGymProfileMutationVariables,
+        TContext
+      > => {
+      return useMutation(getDeleteGymProfileMutationOptions(options), queryClient);
     }
 
 export const getPreviewWorkoutImportUrl = () => {

@@ -767,6 +767,97 @@ export interface Profile {
   defaultRestSeconds: number;
 }
 
+export type GymEquipmentType = typeof GymEquipmentType[keyof typeof GymEquipmentType];
+
+
+export const GymEquipmentType = {
+  barbell: 'barbell',
+  dumbbell: 'dumbbell',
+  kettlebell: 'kettlebell',
+  macebell: 'macebell',
+  rings: 'rings',
+  bodyweight: 'bodyweight',
+  'bodyweight+weight': 'bodyweight+weight',
+  cable: 'cable',
+  machine: 'machine',
+  bands: 'bands',
+  trx: 'trx',
+  sandbag: 'sandbag',
+  plate: 'plate',
+  landmine: 'landmine',
+  foam_roller: 'foam roller',
+  'mini_band/glute_loop': 'mini band/glute loop',
+  heavy_bag: 'heavy bag',
+  'double-ended_bag': 'double-ended bag',
+  cardio: 'cardio',
+  other: 'other',
+} as const;
+
+export interface GymEquipmentItem {
+  id: number;
+  equipmentType: GymEquipmentType;
+  label: string;
+  quantity: number;
+  /** @nullable */
+  weightKg: number | null;
+  /** @nullable */
+  details: string | null;
+}
+
+export interface GymProfile {
+  id: number;
+  name: string;
+  isDefault: boolean;
+  equipmentItems: GymEquipmentItem[];
+}
+
+export interface GymEquipmentItemInput {
+  equipmentType: GymEquipmentType;
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
+  label: string;
+  /**
+     * @minimum 1
+     * @maximum 1000
+     */
+  quantity: number;
+  /**
+     * @maximum 1000
+     * @exclusiveMinimum 0
+     * @nullable
+     */
+  weightKg: number | null;
+  /**
+     * @maxLength 500
+     * @nullable
+     */
+  details: string | null;
+}
+
+export interface GymProfileInput {
+  /**
+     * @minLength 1
+     * @maxLength 50
+     */
+  name: string;
+  isDefault?: boolean;
+  /** @maxItems 100 */
+  equipmentItems: GymEquipmentItemInput[];
+}
+
+export interface GymProfileUpdate {
+  /**
+     * @minLength 1
+     * @maxLength 50
+     */
+  name?: string;
+  isDefault?: boolean;
+  /** @maxItems 100 */
+  equipmentItems?: GymEquipmentItemInput[];
+}
+
 /**
  * @nullable
  */
