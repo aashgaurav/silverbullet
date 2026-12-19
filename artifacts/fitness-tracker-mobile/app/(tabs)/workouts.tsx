@@ -64,6 +64,12 @@ function WorkoutCard({
           <Text style={[styles.cardDate, { color: colors.mutedForeground }]}>
             {label}
           </Text>
+          {workout.gymProfileName && (
+            <View style={styles.gymLabel} testID={`text-workout-gym-${workout.id}`}>
+              <Feather name="map-pin" size={12} color={colors.primary} />
+              <Text style={[styles.cardDate, { color: colors.mutedForeground }]}>{workout.gymProfileName}</Text>
+            </View>
+          )}
         </View>
         {durationMin && (
           <View style={[styles.badge, { backgroundColor: colors.muted }]}>
@@ -241,6 +247,7 @@ const styles = StyleSheet.create({
     fontFamily: "Inter_400Regular",
     marginTop: 2,
   },
+  gymLabel: { flexDirection: "row", alignItems: "center", gap: 4, marginTop: 4 },
   badge: {
     flexDirection: "row",
     alignItems: "center",

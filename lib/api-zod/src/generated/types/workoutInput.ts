@@ -9,6 +9,7 @@ import type { WorkoutSetInput } from './workoutSetInput';
 
 export interface WorkoutInput {
   routineId?: number;
+  gymProfileId?: number;
   date: string;
   durationMinutes?: number;
   notes?: string;

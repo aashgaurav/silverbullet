@@ -1,14 +1,15 @@
 import { useState, useEffect, useRef } from "react";
-import { matchesExerciseSearch, useCreateWorkout, useListExercises, useGetProfile, useGetRoutine, getGetRoutineQueryKey, getListExercisesQueryKey, getListWorkoutsQueryKey, getGetDashboardSummaryQueryKey, getGetRecentActivityQueryKey } from "@workspace/api-client-react";
+import { matchesExerciseSearch, useCreateWorkout, useListExercises, useGetProfile, useGetRoutine, useListGymProfiles, getGetRoutineQueryKey, getListExercisesQueryKey, getListWorkoutsQueryKey, getGetDashboardSummaryQueryKey, getGetRecentActivityQueryKey } from "@workspace/api-client-react";
 import type { Exercise } from "@workspace/api-client-react";
 import { useLocation, useSearch } from "wouter";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Dumbbell, Plus, Save, Trash2, X, Check, ChevronLeft, Clock, Search, Timer, ArrowDown, ArrowUp, Bell, Minus } from "lucide-react";
+import { Dumbbell, Plus, Save, Trash2, X, Check, ChevronLeft, Clock, Search, Timer, ArrowDown, ArrowUp, Bell, Minus, MapPin } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ExerciseCreator } from "@/components/exercise-creator";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 type SetRow = {
   weight: number | "";
@@ -285,6 +286,7 @@ export default function NewWorkout() {
 
   const { data: exercises } = useListExercises();
   const { data: profile } = useGetProfile();
+  const { data: gymProfiles } = useListGymProfiles();
   const { data: routine } = useGetRoutine(
     routineId ?? 0,
     { query: { enabled: !!routineId, queryKey: getGetRoutineQueryKey(routineId ?? 0) } }
@@ -295,6 +297,8 @@ export default function NewWorkout() {
   const defaultRestSeconds = profile?.defaultRestSeconds ?? 90;
 
   const [date, setDate] = useState(new Date().toISOString().split("T")[0]);
+  const [gymProfileId, setGymProfileId] = useState<number | null>(null);
+  const gymDefaultInitialized = useRef(false);
   const [duration, setDuration] = useState("");
   const [groups, setGroups] = useState<ExerciseGroup[]>([]);
   const [createExerciseOpen, setCreateExerciseOpen] = useState(false);
@@ -312,6 +316,12 @@ export default function NewWorkout() {
   const exerciseSearchRef = useRef<HTMLInputElement>(null);
   const nextFocusTarget = useRef<{ groupIndex: number; setIndex: number } | null>(null);
   const shouldAdvanceFocus = useRef(false);
+  useEffect(() => {
+    if (!gymProfiles || gymDefaultInitialized.current) return;
+    const defaultGym = gymProfiles.find((gym) => gym.isDefault);
+    setGymProfileId(defaultGym?.id ?? null);
+    gymDefaultInitialized.current = true;
+  }, [gymProfiles]);
   const prepareRestAudio = () => {
     if (typeof window === "undefined") return null;
     const AudioContextConstructor = window.AudioContext
@@ -536,6 +546,7 @@ export default function NewWorkout() {
       {
         data: {
           routineId: routineId ?? undefined,
+          gymProfileId: gymProfileId ?? undefined,
           notes: !routineId && programName ? `Program: ${programName}` : undefined,
           date,
           durationMinutes: parseInt(duration) || Math.round(elapsedSec / 60) || undefined,
@@ -594,7 +605,7 @@ export default function NewWorkout() {
       {/* Date + duration */}
       <Card className="border-border/50 shadow-sm bg-card">
         <CardContent className="p-4">
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid gap-4 sm:grid-cols-3">
             <div className="space-y-1.5">
               <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Date</label>
               <Input
@@ -603,6 +614,27 @@ export default function NewWorkout() {
                 onChange={e => setDate(e.target.value)}
                 className="bg-secondary/50 border-0 focus-visible:ring-1 h-9"
               />
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground flex items-center gap-1">
+                <MapPin className="h-3 w-3" /> Gym (optional)
+              </label>
+              <Select
+                value={gymProfileId == null ? "none" : String(gymProfileId)}
+                onValueChange={(value) => setGymProfileId(value === "none" ? null : Number(value))}
+              >
+                <SelectTrigger data-testid="select-workout-gym" className="h-9 bg-secondary/50 border-0 focus-visible:ring-1">
+                  <SelectValue placeholder="No gym selected" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">No gym selected</SelectItem>
+                  {(gymProfiles ?? []).map((gym) => (
+                    <SelectItem key={gym.id} value={String(gym.id)}>
+                      {gym.name}{gym.isDefault ? " · Default" : ""}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
             <div className="space-y-1.5">
               <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground flex items-center gap-1">

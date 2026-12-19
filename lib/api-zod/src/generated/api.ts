@@ -555,6 +555,8 @@ export const ListWorkoutsResponseItem = zod.object({
   "id": zod.int(),
   "routineId": zod.int().nullish(),
   "routineName": zod.string().nullish(),
+  "gymProfileId": zod.int().nullable(),
+  "gymProfileName": zod.string().nullable(),
   "date": zod.string(),
   "durationMinutes": zod.int().nullish(),
   "notes": zod.string().nullish(),
@@ -581,6 +583,7 @@ export const ListWorkoutsResponse = zod.array(ListWorkoutsResponseItem)
  */
 export const CreateWorkoutBody = zod.object({
   "routineId": zod.int().optional(),
+  "gymProfileId": zod.int().optional(),
   "date": zod.string(),
   "durationMinutes": zod.int().optional(),
   "notes": zod.string().optional(),
@@ -602,6 +605,8 @@ export const CreateWorkoutResponse = zod.object({
   "id": zod.int(),
   "routineId": zod.int().nullish(),
   "routineName": zod.string().nullish(),
+  "gymProfileId": zod.int().nullable(),
+  "gymProfileName": zod.string().nullable(),
   "date": zod.string(),
   "durationMinutes": zod.int().nullish(),
   "notes": zod.string().nullish(),
@@ -630,6 +635,8 @@ export const GetWorkoutResponse = zod.object({
   "id": zod.int(),
   "routineId": zod.int().nullish(),
   "routineName": zod.string().nullish(),
+  "gymProfileId": zod.int().nullable(),
+  "gymProfileName": zod.string().nullable(),
   "date": zod.string(),
   "durationMinutes": zod.int().nullish(),
   "notes": zod.string().nullish(),
@@ -655,6 +662,7 @@ export const UpdateWorkoutParams = zod.object({
 })
 
 export const UpdateWorkoutBody = zod.object({
+  "gymProfileId": zod.int().nullish(),
   "date": zod.string().optional(),
   "durationMinutes": zod.int().optional(),
   "notes": zod.string().optional(),
@@ -676,6 +684,8 @@ export const UpdateWorkoutResponse = zod.object({
   "id": zod.int(),
   "routineId": zod.int().nullish(),
   "routineName": zod.string().nullish(),
+  "gymProfileId": zod.int().nullable(),
+  "gymProfileName": zod.string().nullable(),
   "date": zod.string(),
   "durationMinutes": zod.int().nullish(),
   "notes": zod.string().nullish(),
@@ -1543,6 +1553,8 @@ export const ExportFitnessDataResponse = zod.object({
   "id": zod.int(),
   "routineId": zod.int().nullish(),
   "routineName": zod.string().nullish(),
+  "gymProfileId": zod.int().nullable(),
+  "gymProfileName": zod.string().nullable(),
   "date": zod.string(),
   "durationMinutes": zod.int().nullish(),
   "notes": zod.string().nullish(),

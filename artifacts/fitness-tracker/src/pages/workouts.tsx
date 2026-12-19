@@ -4,7 +4,7 @@ import { Link } from "wouter";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Dumbbell, Plus, Trash2, Calendar, Clock, Settings2, Play, ChevronRight, Zap } from "lucide-react";
+import { Dumbbell, Plus, Trash2, Calendar, Clock, Settings2, Play, ChevronRight, Zap, MapPin } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 
@@ -281,6 +281,12 @@ export default function Workouts() {
                         <Calendar className="h-3.5 w-3.5" />
                         {new Date(workout.date + "T12:00:00").toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })}
                       </span>
+                      {workout.gymProfileName && (
+                        <span className="flex items-center gap-1" data-testid={`text-workout-gym-${workout.id}`}>
+                          <MapPin className="h-3.5 w-3.5" />
+                          {workout.gymProfileName}
+                        </span>
+                      )}
                       {workout.durationMinutes && (
                         <span className="flex items-center gap-1">
                           <Clock className="h-3.5 w-3.5" />

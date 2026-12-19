@@ -1450,6 +1450,10 @@ components:
           type: ["integer", "null"]
         routineName:
           type: ["string", "null"]
+        gymProfileId:
+          type: ["integer", "null"]
+        gymProfileName:
+          type: ["string", "null"]
         date:
           type: string
         durationMinutes:
@@ -1464,7 +1468,7 @@ components:
           type: number
         createdAt:
           type: string
-      required: [id, date, sets, totalVolume, createdAt]
+      required: [id, gymProfileId, gymProfileName, date, sets, totalVolume, createdAt]
 
     WorkoutSet:
       type: object
@@ -1496,6 +1500,8 @@ components:
       type: object
       properties:
         routineId:
+          type: integer
+        gymProfileId:
           type: integer
         date:
           type: string
@@ -1538,6 +1544,8 @@ components:
     WorkoutUpdate:
       type: object
       properties:
+        gymProfileId:
+          type: ["integer", "null"]
         date:
           type: string
         durationMinutes:

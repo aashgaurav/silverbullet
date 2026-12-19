@@ -13,6 +13,10 @@ export interface Workout {
   routineId?: number | null;
   /** @nullable */
   routineName?: string | null;
+  /** @nullable */
+  gymProfileId: number | null;
+  /** @nullable */
+  gymProfileName: string | null;
   date: string;
   /** @nullable */
   durationMinutes?: number | null;

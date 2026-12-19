@@ -3,6 +3,7 @@ import {
   useListExercises,
   useCreateWorkout,
   useListRoutines,
+  useListGymProfiles,
   useGetProfile,
 } from "@workspace/api-client-react";
 import { Feather, MaterialCommunityIcons } from "@expo/vector-icons";
@@ -191,6 +192,7 @@ export default function WorkoutNewScreen() {
   const { data: profile } = useGetProfile();
   const { data: allExercises } = useListExercises({});
   const { data: routines } = useListRoutines();
+  const { data: gymProfiles } = useListGymProfiles();
   const createWorkout = useCreateWorkout();
   const selectedRoutine = (routines as any[] | undefined)?.find((routine) => String(routine.id) === routineId);
 
@@ -204,6 +206,7 @@ export default function WorkoutNewScreen() {
   const [showSearch, setShowSearch] = useState(false);
   const [customExerciseOpen, setCustomExerciseOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [gymProfileId, setGymProfileId] = useState<number | null>(null);
   const [restOpen, setRestOpen] = useState(false);
   const [restRemaining, setRestRemaining] = useState(0);
   const restDeadline = useRef<number | null>(null);
@@ -213,6 +216,14 @@ export default function WorkoutNewScreen() {
   const nextFocusTarget = useRef<{ blockIdx: number; setIdx: number } | null>(null);
   const shouldAdvanceFocus = useRef(false);
   const routineLoaded = useRef(false);
+  const gymDefaultInitialized = useRef(false);
+
+  useEffect(() => {
+    if (!gymProfiles || gymDefaultInitialized.current) return;
+    const defaultGym = gymProfiles.find((gym) => gym.isDefault);
+    setGymProfileId(defaultGym?.id ?? null);
+    gymDefaultInitialized.current = true;
+  }, [gymProfiles]);
 
   useEffect(() => {
     if (routineId && routines && allExercises && !routineLoaded.current) {
@@ -463,6 +474,7 @@ export default function WorkoutNewScreen() {
         data: {
           date: new Date().toISOString().slice(0, 10),
           routineId: routineId ? Number(routineId) : undefined,
+          gymProfileId: gymProfileId ?? undefined,
           durationMinutes: Math.max(1, Math.round(seconds / 60)),
           notes: !routineId && programName ? `Program: ${programName}` : undefined,
           sets: doneSets,
@@ -531,6 +543,38 @@ export default function WorkoutNewScreen() {
         }}
         keyboardShouldPersistTaps="handled"
       >
+        <View style={[styles.gymPicker, { backgroundColor: colors.card, borderColor: colors.border }]} testID="workout-gym-picker">
+          <View style={styles.gymPickerHeading}>
+            <Feather name="map-pin" size={14} color={colors.primary} />
+            <Text style={[styles.gymPickerLabel, { color: colors.mutedForeground }]}>GYM · OPTIONAL</Text>
+          </View>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.gymChoices}>
+            <Pressable
+              testID="select-workout-gym-none"
+              accessibilityRole="button"
+              accessibilityState={{ selected: gymProfileId === null }}
+              style={[styles.gymChoice, { borderColor: gymProfileId === null ? colors.primary : colors.border, backgroundColor: gymProfileId === null ? colors.primary : colors.muted }]}
+              onPress={() => setGymProfileId(null)}
+            >
+              <Text style={[styles.gymChoiceText, { color: gymProfileId === null ? "#fff" : colors.foreground }]}>No gym</Text>
+            </Pressable>
+            {(gymProfiles ?? []).map((gym) => {
+              const selected = gymProfileId === gym.id;
+              return (
+                <Pressable
+                  key={gym.id}
+                  testID={`select-workout-gym-${gym.id}`}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected }}
+                  style={[styles.gymChoice, { borderColor: selected ? colors.primary : colors.border, backgroundColor: selected ? colors.primary : colors.muted }]}
+                  onPress={() => setGymProfileId(gym.id)}
+                >
+                  <Text style={[styles.gymChoiceText, { color: selected ? "#fff" : colors.foreground }]}>{gym.name}{gym.isDefault ? " · Default" : ""}</Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        </View>
         {blocks.length === 0 && (
           <View style={styles.emptyState}>
             <MaterialCommunityIcons
@@ -788,6 +832,12 @@ const styles = StyleSheet.create({
     padding: 12,
     borderBottomWidth: 1,
   },
+  gymPicker: { borderWidth: 1, borderRadius: 12, padding: 12, gap: 10 },
+  gymPickerHeading: { flexDirection: "row", alignItems: "center", gap: 6 },
+  gymPickerLabel: { fontSize: 10, fontFamily: "Inter_600SemiBold", letterSpacing: 1 },
+  gymChoices: { gap: 8 },
+  gymChoice: { borderWidth: 1, borderRadius: 18, paddingHorizontal: 12, paddingVertical: 8 },
+  gymChoiceText: { fontSize: 13, fontFamily: "Inter_500Medium" },
   timer: {
     flexDirection: "row",
     alignItems: "center",

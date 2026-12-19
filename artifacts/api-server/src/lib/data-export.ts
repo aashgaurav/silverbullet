@@ -171,6 +171,8 @@ export async function buildFitnessExport(params: {
         id: w.id,
         routineId: w.routineId ?? null,
         routineName: w.routineId ? (routineMap.get(w.routineId) ?? null) : null,
+        gymProfileId: w.gymProfileId ?? null,
+        gymProfileName: w.gymProfileName ?? null,
         date: w.date,
         durationMinutes: w.durationMinutes ?? null,
         notes: w.notes ?? null,
@@ -184,7 +186,7 @@ export async function buildFitnessExport(params: {
 
     if (format === "csv") {
       const headers = [
-        "workout_id", "date", "routine_id", "routine_name", "duration_minutes", "total_volume_kg",
+        "workout_id", "date", "routine_id", "routine_name", "gym_profile_id", "gym_profile_name", "duration_minutes", "total_volume_kg",
         "workout_notes", "set_order", "exercise_id", "exercise_name", "modality", "set_number",
         "reps", "weight_kg", "rpe", "duration_seconds", "distance_km", "completed", "created_at",
       ];
@@ -193,6 +195,7 @@ export async function buildFitnessExport(params: {
         if (w.sets.length === 0) {
           csvRows.push([
             csvCell(w.id), csvCell(w.date), csvCell(w.routineId), csvCell(w.routineName),
+            csvCell(w.gymProfileId), csvCell(w.gymProfileName),
             csvCell(w.durationMinutes), csvCell(w.totalVolume), csvCell(w.notes),
             "", "", "", "", "", "", "", "", "", "", "", csvCell(w.createdAt),
           ]);
@@ -200,6 +203,7 @@ export async function buildFitnessExport(params: {
           w.sets.forEach((s, idx) => {
             csvRows.push([
               csvCell(w.id), csvCell(w.date), csvCell(w.routineId), csvCell(w.routineName),
+              csvCell(w.gymProfileId), csvCell(w.gymProfileName),
               csvCell(w.durationMinutes), csvCell(w.totalVolume), csvCell(w.notes),
               csvCell(idx + 1), csvCell(s.exerciseId), csvCell(s.exerciseName), csvCell(s.modality),
               csvCell(s.setNumber), csvCell(s.reps), csvCell(s.weight), csvCell(s.rpe),

@@ -14,6 +14,7 @@ import {
   GetWeeklyWorkoutStatsResponse,
 } from "@workspace/api-zod";
 import type { ExerciseModality, WorkoutSet } from "./types";
+import { getOwnedWorkoutGym } from "../lib/workout-gym";
 
 const router: IRouter = Router();
 
@@ -121,6 +122,8 @@ router.get("/workouts", async (req, res): Promise<void> => {
     id: w.id,
     routineId: w.routineId ?? null,
     routineName: w.routineId ? (routineMap.get(w.routineId) ?? null) : null,
+    gymProfileId: w.gymProfileId ?? null,
+    gymProfileName: w.gymProfileName ?? null,
     date: w.date,
     durationMinutes: w.durationMinutes ?? null,
     notes: w.notes ?? null,
@@ -153,12 +156,21 @@ router.post("/workouts", async (req, res): Promise<void> => {
       return;
     }
   }
+  const gymProfile = parsed.data.gymProfileId == null
+    ? null
+    : await getOwnedWorkoutGym(userId, parsed.data.gymProfileId);
+  if (parsed.data.gymProfileId != null && !gymProfile) {
+    res.status(404).json({ error: "Gym profile not found" });
+    return;
+  }
   const [sets] = await enrichWorkoutSetGroups([rawSets], userId);
   const totalVolume = calcVolume(sets);
 
   const [workout] = await db.insert(workoutsTable).values({
     userId,
     routineId: parsed.data.routineId ?? null,
+    gymProfileId: gymProfile?.id ?? null,
+    gymProfileName: gymProfile?.name ?? null,
     date: (parsed.data.date ?? new Date().toISOString()).split("T")[0],
     durationMinutes: parsed.data.durationMinutes ?? null,
     notes: parsed.data.notes ?? null,
@@ -175,6 +187,8 @@ router.post("/workouts", async (req, res): Promise<void> => {
     ...workout,
     routineId: workout.routineId ?? null,
     routineName,
+    gymProfileId: workout.gymProfileId ?? null,
+    gymProfileName: workout.gymProfileName ?? null,
     durationMinutes: workout.durationMinutes ?? null,
     notes: workout.notes ?? null,
     sets: (workout.sets as WorkoutSet[]) || [],
@@ -210,6 +224,8 @@ router.get("/workouts/:id", async (req, res): Promise<void> => {
     ...workout,
     routineId: workout.routineId ?? null,
     routineName,
+    gymProfileId: workout.gymProfileId ?? null,
+    gymProfileName: workout.gymProfileName ?? null,
     durationMinutes: workout.durationMinutes ?? null,
     notes: workout.notes ?? null,
     sets,
@@ -232,6 +248,20 @@ router.patch("/workouts/:id", async (req, res): Promise<void> => {
   }
 
   const updateData: Record<string, unknown> = {};
+  if (parsed.data.gymProfileId !== undefined) {
+    if (parsed.data.gymProfileId === null) {
+      updateData.gymProfileId = null;
+      updateData.gymProfileName = null;
+    } else {
+      const gymProfile = await getOwnedWorkoutGym(req.appUser!.clerkUserId, parsed.data.gymProfileId);
+      if (!gymProfile) {
+        res.status(404).json({ error: "Gym profile not found" });
+        return;
+      }
+      updateData.gymProfileId = gymProfile.id;
+      updateData.gymProfileName = gymProfile.name;
+    }
+  }
   if (parsed.data.date !== undefined) updateData.date = parsed.data.date;
   if (parsed.data.durationMinutes !== undefined) updateData.durationMinutes = parsed.data.durationMinutes;
   if (parsed.data.notes !== undefined) updateData.notes = parsed.data.notes;
@@ -266,6 +296,8 @@ router.patch("/workouts/:id", async (req, res): Promise<void> => {
     ...workout,
     routineId: workout.routineId ?? null,
     routineName,
+    gymProfileId: workout.gymProfileId ?? null,
+    gymProfileName: workout.gymProfileName ?? null,
     durationMinutes: workout.durationMinutes ?? null,
     notes: workout.notes ?? null,
     sets,

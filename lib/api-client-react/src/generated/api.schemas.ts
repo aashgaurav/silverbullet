@@ -380,6 +380,10 @@ export interface Workout {
   routineId?: number | null;
   /** @nullable */
   routineName?: string | null;
+  /** @nullable */
+  gymProfileId: number | null;
+  /** @nullable */
+  gymProfileName: string | null;
   date: string;
   /** @nullable */
   durationMinutes?: number | null;
@@ -423,6 +427,7 @@ export interface WorkoutSetInput {
 
 export interface WorkoutInput {
   routineId?: number;
+  gymProfileId?: number;
   date: string;
   durationMinutes?: number;
   notes?: string;
@@ -430,6 +435,8 @@ export interface WorkoutInput {
 }
 
 export interface WorkoutUpdate {
+  /** @nullable */
+  gymProfileId?: number | null;
   date?: string;
   durationMinutes?: number;
   notes?: string;

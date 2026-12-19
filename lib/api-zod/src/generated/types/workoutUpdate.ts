@@ -8,6 +8,8 @@
 import type { WorkoutSetInput } from './workoutSetInput';
 
 export interface WorkoutUpdate {
+  /** @nullable */
+  gymProfileId?: number | null;
   date?: string;
   durationMinutes?: number;
   notes?: string;
