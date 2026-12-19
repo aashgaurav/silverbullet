@@ -18,6 +18,8 @@
     "@workspace/db": "workspace:*",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.6",
+    "csv-parse": "^7.0.3",
+    "csv-stringify": "^6.9.0",
     "drizzle-orm": "catalog:",
     "express": "^5.2.1",
     "google-auth-library": "^9.15.1",

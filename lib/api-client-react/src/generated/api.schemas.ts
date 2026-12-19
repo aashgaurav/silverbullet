@@ -324,15 +324,18 @@ export interface WorkoutSet {
   /** @nullable */
   exerciseName?: string | null;
   setNumber: number;
-  reps?: number;
+  /** @nullable */
+  reps?: number | null;
   /** @nullable */
   weight?: number | null;
   /** @nullable */
   rpe?: number | null;
   completed: boolean;
   modality?: WorkoutSetModality;
-  durationSeconds?: number;
-  distanceKm?: number;
+  /** @nullable */
+  durationSeconds?: number | null;
+  /** @nullable */
+  distanceKm?: number | null;
 }
 
 export interface Workout {
@@ -668,6 +671,7 @@ export interface Profile {
   carbsGoal: number;
   fatGoal: number;
   unitSystem: ProfileUnitSystem;
+  timezone: string;
   theme: ProfileTheme;
   defaultSets: number;
   defaultReps: number;
@@ -721,6 +725,7 @@ export interface ProfileUpdate {
   carbsGoal?: number;
   fatGoal?: number;
   unitSystem?: ProfileUpdateUnitSystem;
+  timezone?: string;
   theme?: ProfileUpdateTheme;
   defaultSets?: number;
   defaultReps?: number;
@@ -729,6 +734,327 @@ export interface ProfileUpdate {
      * @maximum 900
      */
   defaultRestSeconds?: number;
+}
+
+export type WorkoutImportPreviewInputSource = typeof WorkoutImportPreviewInputSource[keyof typeof WorkoutImportPreviewInputSource];
+
+
+export const WorkoutImportPreviewInputSource = {
+  hevy: 'hevy',
+  strong: 'strong',
+  fitbod: 'fitbod',
+} as const;
+
+export interface WorkoutImportPreviewInput {
+  source: WorkoutImportPreviewInputSource;
+  /** @minLength 1 */
+  csvContent: string;
+  timezone?: string;
+}
+
+export interface ImportFieldMapping {
+  sourceColumn: string;
+  targetField: string;
+  /** @nullable */
+  note?: string | null;
+}
+
+export type ImportExerciseCandidateModality = typeof ImportExerciseCandidateModality[keyof typeof ImportExerciseCandidateModality];
+
+
+export const ImportExerciseCandidateModality = {
+  strength: 'strength',
+  cardio: 'cardio',
+  timed: 'timed',
+} as const;
+
+export interface ImportExerciseCandidate {
+  id: number;
+  name: string;
+  muscleGroup: string;
+  modality: ImportExerciseCandidateModality;
+  /** @nullable */
+  equipment?: string | null;
+}
+
+export type ImportExerciseMatchStatus = typeof ImportExerciseMatchStatus[keyof typeof ImportExerciseMatchStatus];
+
+
+export const ImportExerciseMatchStatus = {
+  matched: 'matched',
+  ambiguous: 'ambiguous',
+  unmatched: 'unmatched',
+} as const;
+
+export type ImportExerciseMatchConfidence = typeof ImportExerciseMatchConfidence[keyof typeof ImportExerciseMatchConfidence];
+
+
+export const ImportExerciseMatchConfidence = {
+  exact: 'exact',
+  alias: 'alias',
+  ambiguous: 'ambiguous',
+  none: 'none',
+} as const;
+
+export type ImportExerciseMatchInferredModality = typeof ImportExerciseMatchInferredModality[keyof typeof ImportExerciseMatchInferredModality];
+
+
+export const ImportExerciseMatchInferredModality = {
+  strength: 'strength',
+  cardio: 'cardio',
+  timed: 'timed',
+} as const;
+
+export interface ImportExerciseMatch {
+  sourceName: string;
+  normalizedName: string;
+  status: ImportExerciseMatchStatus;
+  confidence: ImportExerciseMatchConfidence;
+  /** @nullable */
+  suggestedExerciseId?: number | null;
+  /** @nullable */
+  suggestedExerciseName?: string | null;
+  candidates: ImportExerciseCandidate[];
+  inferredModality: ImportExerciseMatchInferredModality;
+  occurrenceCount: number;
+}
+
+export interface ImportPreviewSet {
+  sourceExerciseName: string;
+  setNumber: number;
+  /** @nullable */
+  setType?: string | null;
+  /** @nullable */
+  reps?: number | null;
+  /** @nullable */
+  weight?: number | null;
+  /** @nullable */
+  rpe?: number | null;
+  /** @nullable */
+  durationSeconds?: number | null;
+  /** @nullable */
+  distanceKm?: number | null;
+  /** @nullable */
+  notes?: string | null;
+}
+
+export interface ImportPreviewSession {
+  sessionKey: string;
+  title: string;
+  date: string;
+  sourceTimestamp: string;
+  /** @nullable */
+  sourceTimezone?: string | null;
+  resolvedTimezone: string;
+  /** @nullable */
+  durationMinutes?: number | null;
+  /** @nullable */
+  notes?: string | null;
+  /** @nullable */
+  duplicateWarning?: string | null;
+  sets: ImportPreviewSet[];
+}
+
+export interface ImportPreviewDateRange {
+  /** @nullable */
+  start: string | null;
+  /** @nullable */
+  end: string | null;
+}
+
+export interface ImportPreviewSummary {
+  totalRows: number;
+  sessionCount: number;
+  setCount: number;
+  matchedExerciseCount: number;
+  needsResolutionCount: number;
+  duplicateWarningCount: number;
+  dateRange: ImportPreviewDateRange;
+}
+
+export type WorkoutImportPreviewSource = typeof WorkoutImportPreviewSource[keyof typeof WorkoutImportPreviewSource];
+
+
+export const WorkoutImportPreviewSource = {
+  hevy: 'hevy',
+  strong: 'strong',
+  fitbod: 'fitbod',
+} as const;
+
+export interface WorkoutImportPreview {
+  source: WorkoutImportPreviewSource;
+  effectiveTimezone: string;
+  fieldMappings: ImportFieldMapping[];
+  summary: ImportPreviewSummary;
+  exerciseMatches: ImportExerciseMatch[];
+  sessions: ImportPreviewSession[];
+  warnings: string[];
+}
+
+export type ImportExerciseResolutionAction = typeof ImportExerciseResolutionAction[keyof typeof ImportExerciseResolutionAction];
+
+
+export const ImportExerciseResolutionAction = {
+  map: 'map',
+  create: 'create',
+} as const;
+
+export interface ImportExerciseResolution {
+  sourceName: string;
+  action: ImportExerciseResolutionAction;
+  /** @nullable */
+  targetExerciseId?: number | null;
+  newExercise?: ExerciseInput;
+}
+
+export type WorkoutImportCommitInputSource = typeof WorkoutImportCommitInputSource[keyof typeof WorkoutImportCommitInputSource];
+
+
+export const WorkoutImportCommitInputSource = {
+  hevy: 'hevy',
+  strong: 'strong',
+  fitbod: 'fitbod',
+} as const;
+
+export interface WorkoutImportCommitInput {
+  source: WorkoutImportCommitInputSource;
+  /** @minLength 1 */
+  csvContent: string;
+  timezone?: string;
+  skipDuplicates?: boolean;
+  exerciseMappings: ImportExerciseResolution[];
+}
+
+export interface WorkoutImportCommitResult {
+  importedWorkoutsCount: number;
+  importedSetsCount: number;
+  createdExercisesCount: number;
+  skippedDuplicatesCount: number;
+  workoutIds: number[];
+  createdExerciseIds: number[];
+}
+
+export interface ExportNutritionEntry {
+  id: number;
+  date: string;
+  meal: string;
+  servings: number;
+  foodId: number;
+  foodName: string;
+  /** @nullable */
+  brand?: string | null;
+  servingSize: number;
+  servingUnit: string;
+  caloriesPerServing: number;
+  proteinPerServing: number;
+  carbsPerServing: number;
+  fatPerServing: number;
+  /** @nullable */
+  fiberPerServing?: number | null;
+  isCustomFood: boolean;
+  calories: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+  createdAt: string;
+}
+
+export interface ExportBodyMetric {
+  id: number;
+  date: string;
+  /** @nullable */
+  programId?: number | null;
+  /** @nullable */
+  programName?: string | null;
+  /** @nullable */
+  weight?: number | null;
+  /** @nullable */
+  bodyFat?: number | null;
+  /** @nullable */
+  chest?: number | null;
+  /** @nullable */
+  neck?: number | null;
+  /** @nullable */
+  waist?: number | null;
+  /** @nullable */
+  hips?: number | null;
+  /** @nullable */
+  shoulders?: number | null;
+  /** @nullable */
+  leftBiceps?: number | null;
+  /** @nullable */
+  rightBiceps?: number | null;
+  /** @nullable */
+  leftTriceps?: number | null;
+  /** @nullable */
+  rightTriceps?: number | null;
+  /** @nullable */
+  leftForearm?: number | null;
+  /** @nullable */
+  rightForearm?: number | null;
+  /** @nullable */
+  leftArm?: number | null;
+  /** @nullable */
+  rightArm?: number | null;
+  /** @nullable */
+  leftThigh?: number | null;
+  /** @nullable */
+  rightThigh?: number | null;
+  /** @nullable */
+  leftCalf?: number | null;
+  /** @nullable */
+  rightCalf?: number | null;
+  /** @nullable */
+  notes?: string | null;
+  createdAt: string;
+}
+
+export interface ExportRoutine {
+  id: number;
+  /** @nullable */
+  programId?: number | null;
+  /** @nullable */
+  programName?: string | null;
+  name: string;
+  /** @nullable */
+  dayOfWeek?: string | null;
+  exercises: RoutineExercise[];
+  createdAt: string;
+}
+
+export type FitnessDataExportCategory = typeof FitnessDataExportCategory[keyof typeof FitnessDataExportCategory];
+
+
+export const FitnessDataExportCategory = {
+  workouts: 'workouts',
+  nutrition: 'nutrition',
+  body_metrics: 'body_metrics',
+  exercises: 'exercises',
+  programs: 'programs',
+  routines: 'routines',
+  all: 'all',
+} as const;
+
+export type FitnessDataExportUnits = {
+  weight: string;
+  length: string;
+  distance: string;
+  duration: string;
+};
+
+export interface FitnessDataExport {
+  schemaVersion: string;
+  exportedAt: string;
+  timezone: string;
+  category: FitnessDataExportCategory;
+  units: FitnessDataExportUnits;
+  dateRange?: ImportPreviewDateRange;
+  workouts?: Workout[];
+  nutrition?: ExportNutritionEntry[];
+  bodyMetrics?: ExportBodyMetric[];
+  exercises?: Exercise[];
+  programs?: Program[];
+  routines?: ExportRoutine[];
 }
 
 export type ListExercisesParams = {
@@ -772,4 +1098,32 @@ export type ListFoodsParams = {
 export type ListBodyMetricsParams = {
   limit?: number;
 };
+
+export type ExportFitnessDataParams = {
+  category: ExportFitnessDataCategory;
+  format?: ExportFitnessDataFormat;
+  startDate?: string;
+  endDate?: string;
+};
+
+export type ExportFitnessDataCategory = typeof ExportFitnessDataCategory[keyof typeof ExportFitnessDataCategory];
+
+
+export const ExportFitnessDataCategory = {
+  workouts: 'workouts',
+  nutrition: 'nutrition',
+  body_metrics: 'body_metrics',
+  exercises: 'exercises',
+  programs: 'programs',
+  routines: 'routines',
+  all: 'all',
+} as const;
+
+export type ExportFitnessDataFormat = typeof ExportFitnessDataFormat[keyof typeof ExportFitnessDataFormat];
+
+
+export const ExportFitnessDataFormat = {
+  json: 'json',
+  csv: 'csv',
+} as const;
 

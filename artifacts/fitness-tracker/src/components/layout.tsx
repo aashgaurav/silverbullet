@@ -8,7 +8,8 @@ import {
   List,
   Scale,
   ShieldCheck,
-  LogOut
+  LogOut,
+  ArrowLeftRight
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useClerk } from "@clerk/react";
@@ -22,6 +23,7 @@ const navItems = [
   { name: "Programs", href: "/programs", icon: CalendarDays },
   { name: "Body", href: "/body", icon: Scale },
   { name: "Exercises", href: "/exercises", icon: List },
+  { name: "Data", href: "/data", icon: ArrowLeftRight },
   { name: "Profile", href: "/profile", icon: User },
 ];
 

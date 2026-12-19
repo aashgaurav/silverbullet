@@ -837,6 +837,81 @@ paths:
               schema:
                 $ref: "#/components/schemas/Profile"
 
+  /data/import/preview:
+    post:
+      operationId: previewWorkoutImport
+      tags: [data]
+      summary: Parse and preview workout history CSV before importing
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkoutImportPreviewInput"
+      responses:
+        "200":
+          description: Parsed workout import preview
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkoutImportPreview"
+
+  /data/import/commit:
+    post:
+      operationId: commitWorkoutImport
+      tags: [data]
+      summary: Commit reviewed workout import and optional custom exercises
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkoutImportCommitInput"
+      responses:
+        "201":
+          description: Committed workout import summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkoutImportCommitResult"
+
+  /data/export:
+    get:
+      operationId: exportFitnessData
+      tags: [data]
+      summary: Export user-scoped fitness data in JSON or CSV
+      parameters:
+        - name: category
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [workouts, nutrition, body_metrics, exercises, programs, routines, all]
+        - name: format
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [json, csv]
+            default: json
+        - name: startDate
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: endDate
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Exported fitness data payload
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FitnessDataExport"
+
 components:
   schemas:
     HealthStatus:
@@ -1263,7 +1338,7 @@ components:
         setNumber:
           type: integer
         reps:
-          type: integer
+          type: ["integer", "null"]
         weight:
           type: ["number", "null"]
         rpe:
@@ -1274,9 +1349,9 @@ components:
           type: string
           enum: [strength, cardio, timed]
         durationSeconds:
-          type: integer
+          type: ["integer", "null"]
         distanceKm:
-          type: number
+          type: ["number", "null"]
       required: [exerciseId, setNumber, completed]
 
     WorkoutInput:
@@ -1740,6 +1815,8 @@ components:
         unitSystem:
           type: string
           enum: [metric, imperial]
+        timezone:
+          type: string
         theme:
           type: string
           enum: [light, dark, system]
@@ -1751,7 +1828,7 @@ components:
           type: integer
           minimum: 15
           maximum: 900
-      required: [id, name, dailyCalorieGoal, proteinGoal, carbsGoal, fatGoal, unitSystem, theme, defaultSets, defaultReps, defaultRestSeconds]
+      required: [id, name, dailyCalorieGoal, proteinGoal, carbsGoal, fatGoal, unitSystem, timezone, theme, defaultSets, defaultReps, defaultRestSeconds]
 
     ProfileUpdate:
       type: object
@@ -1782,6 +1859,8 @@ components:
         unitSystem:
           type: string
           enum: [metric, imperial]
+        timezone:
+          type: string
         theme:
           type: string
           enum: [light, dark, system]
@@ -1793,3 +1872,404 @@ components:
           type: integer
           minimum: 15
           maximum: 900
+
+    WorkoutImportPreviewInput:
+      type: object
+      properties:
+        source:
+          type: string
+          enum: [hevy, strong, fitbod]
+        csvContent:
+          type: string
+          minLength: 1
+        timezone:
+          type: string
+      required: [source, csvContent]
+
+    ImportFieldMapping:
+      type: object
+      properties:
+        sourceColumn:
+          type: string
+        targetField:
+          type: string
+        note:
+          type: ["string", "null"]
+      required: [sourceColumn, targetField]
+
+    ImportExerciseCandidate:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        muscleGroup:
+          type: string
+        modality:
+          type: string
+          enum: [strength, cardio, timed]
+        equipment:
+          type: ["string", "null"]
+      required: [id, name, muscleGroup, modality]
+
+    ImportExerciseMatch:
+      type: object
+      properties:
+        sourceName:
+          type: string
+        normalizedName:
+          type: string
+        status:
+          type: string
+          enum: [matched, ambiguous, unmatched]
+        confidence:
+          type: string
+          enum: [exact, alias, ambiguous, none]
+        suggestedExerciseId:
+          type: ["integer", "null"]
+        suggestedExerciseName:
+          type: ["string", "null"]
+        candidates:
+          type: array
+          items:
+            $ref: "#/components/schemas/ImportExerciseCandidate"
+        inferredModality:
+          type: string
+          enum: [strength, cardio, timed]
+        occurrenceCount:
+          type: integer
+      required: [sourceName, normalizedName, status, confidence, candidates, inferredModality, occurrenceCount]
+
+    ImportPreviewSet:
+      type: object
+      properties:
+        sourceExerciseName:
+          type: string
+        setNumber:
+          type: integer
+        setType:
+          type: ["string", "null"]
+        reps:
+          type: ["integer", "null"]
+        weight:
+          type: ["number", "null"]
+        rpe:
+          type: ["number", "null"]
+        durationSeconds:
+          type: ["integer", "null"]
+        distanceKm:
+          type: ["number", "null"]
+        notes:
+          type: ["string", "null"]
+      required: [sourceExerciseName, setNumber]
+
+    ImportPreviewSession:
+      type: object
+      properties:
+        sessionKey:
+          type: string
+        title:
+          type: string
+        date:
+          type: string
+        sourceTimestamp:
+          type: string
+        sourceTimezone:
+          type: ["string", "null"]
+        resolvedTimezone:
+          type: string
+        durationMinutes:
+          type: ["integer", "null"]
+        notes:
+          type: ["string", "null"]
+        duplicateWarning:
+          type: ["string", "null"]
+        sets:
+          type: array
+          items:
+            $ref: "#/components/schemas/ImportPreviewSet"
+      required: [sessionKey, title, date, sourceTimestamp, resolvedTimezone, sets]
+
+    ImportPreviewDateRange:
+      type: object
+      properties:
+        start:
+          type: ["string", "null"]
+        end:
+          type: ["string", "null"]
+      required: [start, end]
+
+    ImportPreviewSummary:
+      type: object
+      properties:
+        totalRows:
+          type: integer
+        sessionCount:
+          type: integer
+        setCount:
+          type: integer
+        matchedExerciseCount:
+          type: integer
+        needsResolutionCount:
+          type: integer
+        duplicateWarningCount:
+          type: integer
+        dateRange:
+          $ref: "#/components/schemas/ImportPreviewDateRange"
+      required: [totalRows, sessionCount, setCount, matchedExerciseCount, needsResolutionCount, duplicateWarningCount, dateRange]
+
+    WorkoutImportPreview:
+      type: object
+      properties:
+        source:
+          type: string
+          enum: [hevy, strong, fitbod]
+        effectiveTimezone:
+          type: string
+        fieldMappings:
+          type: array
+          items:
+            $ref: "#/components/schemas/ImportFieldMapping"
+        summary:
+          $ref: "#/components/schemas/ImportPreviewSummary"
+        exerciseMatches:
+          type: array
+          items:
+            $ref: "#/components/schemas/ImportExerciseMatch"
+        sessions:
+          type: array
+          items:
+            $ref: "#/components/schemas/ImportPreviewSession"
+        warnings:
+          type: array
+          items:
+            type: string
+      required: [source, effectiveTimezone, fieldMappings, summary, exerciseMatches, sessions, warnings]
+
+    ImportExerciseResolution:
+      type: object
+      properties:
+        sourceName:
+          type: string
+        action:
+          type: string
+          enum: [map, create]
+        targetExerciseId:
+          type: ["integer", "null"]
+        newExercise:
+          $ref: "#/components/schemas/ExerciseInput"
+      required: [sourceName, action]
+
+    WorkoutImportCommitInput:
+      type: object
+      properties:
+        source:
+          type: string
+          enum: [hevy, strong, fitbod]
+        csvContent:
+          type: string
+          minLength: 1
+        timezone:
+          type: string
+        skipDuplicates:
+          type: boolean
+        exerciseMappings:
+          type: array
+          items:
+            $ref: "#/components/schemas/ImportExerciseResolution"
+      required: [source, csvContent, exerciseMappings]
+
+    WorkoutImportCommitResult:
+      type: object
+      properties:
+        importedWorkoutsCount:
+          type: integer
+        importedSetsCount:
+          type: integer
+        createdExercisesCount:
+          type: integer
+        skippedDuplicatesCount:
+          type: integer
+        workoutIds:
+          type: array
+          items:
+            type: integer
+        createdExerciseIds:
+          type: array
+          items:
+            type: integer
+      required: [importedWorkoutsCount, importedSetsCount, createdExercisesCount, skippedDuplicatesCount, workoutIds, createdExerciseIds]
+
+    ExportNutritionEntry:
+      type: object
+      properties:
+        id:
+          type: integer
+        date:
+          type: string
+        meal:
+          type: string
+        servings:
+          type: number
+        foodId:
+          type: integer
+        foodName:
+          type: string
+        brand:
+          type: ["string", "null"]
+        servingSize:
+          type: number
+        servingUnit:
+          type: string
+        caloriesPerServing:
+          type: number
+        proteinPerServing:
+          type: number
+        carbsPerServing:
+          type: number
+        fatPerServing:
+          type: number
+        fiberPerServing:
+          type: ["number", "null"]
+        isCustomFood:
+          type: boolean
+        calories:
+          type: number
+        protein:
+          type: number
+        carbs:
+          type: number
+        fat:
+          type: number
+        createdAt:
+          type: string
+      required: [id, date, meal, servings, foodId, foodName, servingSize, servingUnit, caloriesPerServing, proteinPerServing, carbsPerServing, fatPerServing, isCustomFood, calories, protein, carbs, fat, createdAt]
+
+    ExportBodyMetric:
+      type: object
+      properties:
+        id:
+          type: integer
+        date:
+          type: string
+        programId:
+          type: ["integer", "null"]
+        programName:
+          type: ["string", "null"]
+        weight:
+          type: ["number", "null"]
+        bodyFat:
+          type: ["number", "null"]
+        chest:
+          type: ["number", "null"]
+        neck:
+          type: ["number", "null"]
+        waist:
+          type: ["number", "null"]
+        hips:
+          type: ["number", "null"]
+        shoulders:
+          type: ["number", "null"]
+        leftBiceps:
+          type: ["number", "null"]
+        rightBiceps:
+          type: ["number", "null"]
+        leftTriceps:
+          type: ["number", "null"]
+        rightTriceps:
+          type: ["number", "null"]
+        leftForearm:
+          type: ["number", "null"]
+        rightForearm:
+          type: ["number", "null"]
+        leftArm:
+          type: ["number", "null"]
+        rightArm:
+          type: ["number", "null"]
+        leftThigh:
+          type: ["number", "null"]
+        rightThigh:
+          type: ["number", "null"]
+        leftCalf:
+          type: ["number", "null"]
+        rightCalf:
+          type: ["number", "null"]
+        notes:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+      required: [id, date, createdAt]
+
+    ExportRoutine:
+      type: object
+      properties:
+        id:
+          type: integer
+        programId:
+          type: ["integer", "null"]
+        programName:
+          type: ["string", "null"]
+        name:
+          type: string
+        dayOfWeek:
+          type: ["string", "null"]
+        exercises:
+          type: array
+          items:
+            $ref: "#/components/schemas/RoutineExercise"
+        createdAt:
+          type: string
+      required: [id, name, exercises, createdAt]
+
+    FitnessDataExport:
+      type: object
+      properties:
+        schemaVersion:
+          type: string
+        exportedAt:
+          type: string
+        timezone:
+          type: string
+        category:
+          type: string
+          enum: [workouts, nutrition, body_metrics, exercises, programs, routines, all]
+        units:
+          type: object
+          properties:
+            weight:
+              type: string
+            length:
+              type: string
+            distance:
+              type: string
+            duration:
+              type: string
+          required: [weight, length, distance, duration]
+        dateRange:
+          $ref: "#/components/schemas/ImportPreviewDateRange"
+        workouts:
+          type: array
+          items:
+            $ref: "#/components/schemas/Workout"
+        nutrition:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExportNutritionEntry"
+        bodyMetrics:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExportBodyMetric"
+        exercises:
+          type: array
+          items:
+            $ref: "#/components/schemas/Exercise"
+        programs:
+          type: array
+          items:
+            $ref: "#/components/schemas/Program"
+        routines:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExportRoutine"
+      required: [schemaVersion, exportedAt, timezone, category, units]

@@ -12,13 +12,16 @@ export interface WorkoutSet {
   /** @nullable */
   exerciseName?: string | null;
   setNumber: number;
-  reps?: number;
+  /** @nullable */
+  reps?: number | null;
   /** @nullable */
   weight?: number | null;
   /** @nullable */
   rpe?: number | null;
   completed: boolean;
   modality?: WorkoutSetModality;
-  durationSeconds?: number;
-  distanceKm?: number;
+  /** @nullable */
+  durationSeconds?: number | null;
+  /** @nullable */
+  distanceKm?: number | null;
 }

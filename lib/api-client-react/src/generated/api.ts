@@ -41,6 +41,8 @@ import type {
   Exercise,
   ExerciseInput,
   ExerciseUpdate,
+  ExportFitnessDataParams,
+  FitnessDataExport,
   Food,
   FoodInput,
   GetDailyNutritionSummaryParams,
@@ -65,6 +67,10 @@ import type {
   RoutineUpdate,
   WeeklyWorkoutStat,
   Workout,
+  WorkoutImportCommitInput,
+  WorkoutImportCommitResult,
+  WorkoutImportPreview,
+  WorkoutImportPreviewInput,
   WorkoutInput,
   WorkoutUpdate
 } from './api.schemas';
@@ -4043,4 +4049,257 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       > => {
       return useMutation(getUpdateProfileMutationOptions(options), queryClient);
     }
+
+export const getPreviewWorkoutImportUrl = () => {
+
+
+
+
+  return `/api/data/import/preview`
+}
+
+/**
+ * @summary Parse and preview workout history CSV before importing
+ */
+export const previewWorkoutImport = async (workoutImportPreviewInput: WorkoutImportPreviewInput, options?: Parameters<typeof customFetch>[1]): Promise<WorkoutImportPreview> => {
+
+  return customFetch<WorkoutImportPreview>(getPreviewWorkoutImportUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(workoutImportPreviewInput)
+  }
+);}
+
+
+
+
+
+export const getPreviewWorkoutImportMutationKey = () => ['previewWorkoutImport'] as const;
+
+export const getPreviewWorkoutImportMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewWorkoutImport>>, TError,PreviewWorkoutImportMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof previewWorkoutImport>>, TError,PreviewWorkoutImportMutationVariables, TContext> => {
+
+const mutationKey = getPreviewWorkoutImportMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof previewWorkoutImport>>, PreviewWorkoutImportMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  previewWorkoutImport(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PreviewWorkoutImportMutationResult = NonNullable<Awaited<ReturnType<typeof previewWorkoutImport>>>
+    export type PreviewWorkoutImportMutationBody = BodyType<WorkoutImportPreviewInput>
+    export type PreviewWorkoutImportMutationError = ErrorType<unknown>
+    export type PreviewWorkoutImportMutationVariables = {data: BodyType<WorkoutImportPreviewInput>}
+
+    /** @summary Parse and preview workout history CSV before importing */
+export const usePreviewWorkoutImport = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewWorkoutImport>>, TError,PreviewWorkoutImportMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof previewWorkoutImport>>,
+        TError,
+        PreviewWorkoutImportMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPreviewWorkoutImportMutationOptions(options), queryClient);
+    }
+
+export const getCommitWorkoutImportUrl = () => {
+
+
+
+
+  return `/api/data/import/commit`
+}
+
+/**
+ * @summary Commit reviewed workout import and optional custom exercises
+ */
+export const commitWorkoutImport = async (workoutImportCommitInput: WorkoutImportCommitInput, options?: Parameters<typeof customFetch>[1]): Promise<WorkoutImportCommitResult> => {
+
+  return customFetch<WorkoutImportCommitResult>(getCommitWorkoutImportUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(workoutImportCommitInput)
+  }
+);}
+
+
+
+
+
+export const getCommitWorkoutImportMutationKey = () => ['commitWorkoutImport'] as const;
+
+export const getCommitWorkoutImportMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commitWorkoutImport>>, TError,CommitWorkoutImportMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof commitWorkoutImport>>, TError,CommitWorkoutImportMutationVariables, TContext> => {
+
+const mutationKey = getCommitWorkoutImportMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof commitWorkoutImport>>, CommitWorkoutImportMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  commitWorkoutImport(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CommitWorkoutImportMutationResult = NonNullable<Awaited<ReturnType<typeof commitWorkoutImport>>>
+    export type CommitWorkoutImportMutationBody = BodyType<WorkoutImportCommitInput>
+    export type CommitWorkoutImportMutationError = ErrorType<unknown>
+    export type CommitWorkoutImportMutationVariables = {data: BodyType<WorkoutImportCommitInput>}
+
+    /** @summary Commit reviewed workout import and optional custom exercises */
+export const useCommitWorkoutImport = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commitWorkoutImport>>, TError,CommitWorkoutImportMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof commitWorkoutImport>>,
+        TError,
+        CommitWorkoutImportMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCommitWorkoutImportMutationOptions(options), queryClient);
+    }
+
+export const getExportFitnessDataUrl = (params: ExportFitnessDataParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/data/export?${stringifiedParams}` : `/api/data/export`
+}
+
+/**
+ * @summary Export user-scoped fitness data in JSON or CSV
+ */
+export const exportFitnessData = async (params: ExportFitnessDataParams, options?: Parameters<typeof customFetch>[1]): Promise<FitnessDataExport> => {
+
+  return customFetch<FitnessDataExport>(getExportFitnessDataUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getExportFitnessDataQueryKey = (params?: ExportFitnessDataParams,) => {
+    const queryKey = [
+    `/api/data/export`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof exportFitnessData>>, ErrorType<unknown>>;
+    }
+
+
+export const getExportFitnessDataQueryOptions = <TData = Awaited<ReturnType<typeof exportFitnessData>>, TError = ErrorType<unknown>>(params: ExportFitnessDataParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportFitnessData>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getExportFitnessDataQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof exportFitnessData>>> = ({ signal }) => exportFitnessData(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof exportFitnessData>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof exportFitnessData>>, TError> }
+}
+
+export type ExportFitnessDataQueryResult = NonNullable<Awaited<ReturnType<typeof exportFitnessData>>>
+export type ExportFitnessDataQueryError = ErrorType<unknown>
+
+
+/** @summary Export user-scoped fitness data in JSON or CSV */
+export function useExportFitnessData<TData = Awaited<ReturnType<typeof exportFitnessData>>, TError = ErrorType<unknown>>(
+ params: ExportFitnessDataParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportFitnessData>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof exportFitnessData>>,
+          TError,
+          Awaited<ReturnType<typeof exportFitnessData>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof exportFitnessData>>, TError> }
+/** @summary Export user-scoped fitness data in JSON or CSV */
+export function useExportFitnessData<TData = Awaited<ReturnType<typeof exportFitnessData>>, TError = ErrorType<unknown>>(
+ params: ExportFitnessDataParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportFitnessData>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof exportFitnessData>>,
+          TError,
+          Awaited<ReturnType<typeof exportFitnessData>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof exportFitnessData>>, TError> }
+/** @summary Export user-scoped fitness data in JSON or CSV */
+export function useExportFitnessData<TData = Awaited<ReturnType<typeof exportFitnessData>>, TError = ErrorType<unknown>>(
+ params: ExportFitnessDataParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportFitnessData>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof exportFitnessData>>, TError> }
+/** @summary Export user-scoped fitness data in JSON or CSV */
+export function useExportFitnessData<TData = Awaited<ReturnType<typeof exportFitnessData>>, TError = ErrorType<unknown>>(
+ params: ExportFitnessDataParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof exportFitnessData>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof exportFitnessData>>, TError> } {
+
+  const queryOptions = getExportFitnessDataQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof exportFitnessData>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 

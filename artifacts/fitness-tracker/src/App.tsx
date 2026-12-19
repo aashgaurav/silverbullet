@@ -17,6 +17,7 @@ import Programs from "@/pages/programs";
 import Body from "@/pages/body";
 import Exercises from "@/pages/exercises";
 import Profile from "@/pages/profile";
+import DataPortability from "@/pages/data-portability";
 import AdminUsers from "@/pages/admin-users";
 import { PendingAccess, PublicHome } from "@/pages/access-pages";
 import BodyHeatmapPreview from "@/pages/body-heatmap-preview";
@@ -172,6 +173,7 @@ function AppRoutes() {
       <Route path="/programs"><ProtectedRoute><Programs/></ProtectedRoute></Route>
       <Route path="/body"><ProtectedRoute><Body/></ProtectedRoute></Route>
       <Route path="/exercises"><ProtectedRoute><Exercises/></ProtectedRoute></Route>
+      <Route path="/data"><ProtectedRoute><DataPortability/></ProtectedRoute></Route>
       <Route path="/profile"><ProtectedRoute><Profile/></ProtectedRoute></Route>
       <Route path="/admin/users"><ProtectedRoute administrator><AdminUsers/></ProtectedRoute></Route>
       <Route component={NotFound}/>

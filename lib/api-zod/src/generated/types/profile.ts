@@ -29,6 +29,7 @@ export interface Profile {
   carbsGoal: number;
   fatGoal: number;
   unitSystem: ProfileUnitSystem;
+  timezone: string;
   theme: ProfileTheme;
   defaultSets: number;
   defaultReps: number;

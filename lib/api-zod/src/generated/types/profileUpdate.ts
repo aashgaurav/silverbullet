@@ -24,6 +24,7 @@ export interface ProfileUpdate {
   carbsGoal?: number;
   fatGoal?: number;
   unitSystem?: ProfileUpdateUnitSystem;
+  timezone?: string;
   theme?: ProfileUpdateTheme;
   defaultSets?: number;
   defaultReps?: number;

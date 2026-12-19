@@ -17,6 +17,7 @@ export const profileTable = pgTable("profile", {
   carbsGoal: integer("carbs_goal").notNull().default(200),
   fatGoal: integer("fat_goal").notNull().default(65),
   unitSystem: text("unit_system").notNull().default("metric"),
+  timezone: text("timezone").notNull().default("UTC"),
   theme: text("theme").notNull().default("system"),
   defaultSets: integer("default_sets").notNull().default(3),
   defaultReps: integer("default_reps").notNull().default(10),

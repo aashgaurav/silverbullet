@@ -6,6 +6,7 @@ import {
   UpdateProfileBody,
   GetProfileResponse,
 } from "@workspace/api-zod";
+import { isValidIanaTimezone } from "../lib/timezone";
 
 const router: IRouter = Router();
 
@@ -21,6 +22,7 @@ async function ensureProfile(userId: string) {
     carbsGoal: 200,
     fatGoal: 65,
     unitSystem: "metric",
+    timezone: "UTC",
     theme: "system",
     defaultSets: 3,
     defaultReps: 10,
@@ -46,6 +48,7 @@ function serializeProfile(profile: typeof profileTable.$inferSelect) {
     carbsGoal: profile.carbsGoal,
     fatGoal: profile.fatGoal,
     unitSystem: profile.unitSystem as "metric" | "imperial",
+    timezone: profile.timezone || "UTC",
     theme: profile.theme as "light" | "dark" | "system",
     defaultSets: profile.defaultSets ?? 3,
     defaultReps: profile.defaultReps ?? 10,
@@ -65,10 +68,15 @@ router.patch("/profile", async (req, res): Promise<void> => {
     return;
   }
 
+  if (parsed.data.timezone !== undefined && !isValidIanaTimezone(parsed.data.timezone)) {
+    res.status(400).json({ error: "Invalid IANA timezone. Use a valid zone such as Asia/Kolkata or America/New_York." });
+    return;
+  }
+
   const userId = req.appUser!.clerkUserId;
   const existing = await ensureProfile(userId);
   const updateData: Record<string, unknown> = { updatedAt: new Date() };
-  const fields = ["name", "age", "dateOfBirth", "biologicalSex", "gender", "heightCm", "weightGoal", "dailyCalorieGoal", "proteinGoal", "carbsGoal", "fatGoal", "unitSystem", "theme", "defaultSets", "defaultReps", "defaultRestSeconds"] as const;
+  const fields = ["name", "age", "dateOfBirth", "biologicalSex", "gender", "heightCm", "weightGoal", "dailyCalorieGoal", "proteinGoal", "carbsGoal", "fatGoal", "unitSystem", "timezone", "theme", "defaultSets", "defaultReps", "defaultRestSeconds"] as const;
   for (const field of fields) {
     if ((parsed.data as Record<string, unknown>)[field] !== undefined) {
       updateData[field] = (parsed.data as Record<string, unknown>)[field];
