@@ -3,10 +3,17 @@ import { type Href, Link, router } from "expo-router";
 import React, { useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useColors } from "@/hooks/useColors";
+import { useGoogleSSO } from "@/hooks/useGoogleSSO";
 
 export default function SignInScreen() {
   const colors = useColors();
   const { signIn, errors, fetchStatus } = useSignIn();
+  const {
+    startGoogleSSO,
+    clearGoogleSSOError,
+    isLoading: isGoogleLoading,
+    error: googleError,
+  } = useGoogleSSO();
   const [emailAddress, setEmailAddress] = useState("");
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
@@ -28,6 +35,7 @@ export default function SignInScreen() {
 
   const handleSignIn = async () => {
     setMessage("");
+    clearGoogleSSOError();
     const { error } = await signIn.password({ emailAddress: emailAddress.trim(), password });
     if (error) {
       setMessage(error.message || "We could not sign you in. Check your details and try again.");
@@ -50,6 +58,7 @@ export default function SignInScreen() {
 
   const verifyCode = async () => {
     setMessage("");
+    clearGoogleSSOError();
     const { error } = await signIn.mfa.verifyEmailCode({ code });
     if (error) {
       setMessage(error.message || "That verification code did not work.");
@@ -91,6 +100,28 @@ export default function SignInScreen() {
           </>
         ) : (
           <>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Continue with Google"
+              testID="google-sign-in"
+              onPress={startGoogleSSO}
+              disabled={busy || isGoogleLoading}
+              style={[
+                styles.oauthButton,
+                { borderColor: colors.border, opacity: busy || isGoogleLoading ? 0.65 : 1 },
+              ]}
+            >
+              {isGoogleLoading ? (
+                <ActivityIndicator color={colors.foreground} />
+              ) : (
+                <Text style={[styles.oauthButtonText, { color: colors.foreground }]}>
+                  Continue with Google
+                </Text>
+              )}
+            </Pressable>
+            <Text style={[styles.divider, { color: colors.mutedForeground }]}>
+              or sign in with email
+            </Text>
             <Text style={[styles.label, { color: colors.foreground }]}>Email address</Text>
             <TextInput
               value={emailAddress}
@@ -112,8 +143,8 @@ export default function SignInScreen() {
               placeholderTextColor={colors.mutedForeground}
               style={[styles.input, { color: colors.foreground, backgroundColor: colors.background, borderColor: colors.border }]}
             />
-            <Pressable onPress={handleSignIn} disabled={!emailAddress || !password || busy} style={[styles.submit, { backgroundColor: colors.primary, opacity: busy ? 0.65 : 1 }]}>
-              {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.submitText}>Sign in</Text>}
+            <Pressable onPress={handleSignIn} disabled={!emailAddress || !password || busy || isGoogleLoading} style={[styles.submit, { backgroundColor: colors.primary, opacity: busy || isGoogleLoading ? 0.65 : 1 }]}>
+              {busy || isGoogleLoading ? <ActivityIndicator color="#fff" /> : <Text style={styles.submitText}>Sign in</Text>}
             </Pressable>
             <View style={styles.footer}>
               <Text style={[styles.subtitle, { color: colors.mutedForeground }]}>New to SilverBullet? </Text>
@@ -122,9 +153,9 @@ export default function SignInScreen() {
           </>
         )}
 
-        {(message || errors.fields.identifier || errors.fields.password || errors.fields.code) && (
+        {(message || googleError || errors.fields.identifier || errors.fields.password || errors.fields.code) && (
           <Text accessibilityRole="alert" style={[styles.error, { color: colors.destructive }]}>
-            {message || errors.fields.identifier?.message || errors.fields.password?.message || errors.fields.code?.message}
+            {message || googleError || errors.fields.identifier?.message || errors.fields.password?.message || errors.fields.code?.message}
           </Text>
         )}
       </View>
@@ -142,6 +173,9 @@ const styles = StyleSheet.create({
   input: { minHeight: 48, borderWidth: 1, borderRadius: 12, paddingHorizontal: 13, fontSize: 15 },
   submit: { minHeight: 48, borderRadius: 12, alignItems: "center", justifyContent: "center", marginTop: 20 },
   submitText: { color: "#fff", fontSize: 14, fontWeight: "800" },
+  oauthButton: { minHeight: 48, borderRadius: 12, alignItems: "center", justifyContent: "center", borderWidth: 1, marginTop: 4 },
+  oauthButtonText: { fontSize: 14, fontWeight: "700" },
+  divider: { alignSelf: "center", fontSize: 12, marginTop: 16 },
   linkButton: { alignSelf: "flex-start", marginTop: 12 },
   linkText: { fontSize: 13, fontWeight: "700" },
   footer: { flexDirection: "row", alignItems: "center", justifyContent: "center", marginTop: 24 },

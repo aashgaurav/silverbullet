@@ -1,7 +1,7 @@
 import { BlurView } from "expo-blur";
 import { isLiquidGlassAvailable } from "expo-glass-effect";
 import { Tabs } from "expo-router";
-import { Icon, Label, NativeTabs } from "expo-router/unstable-native-tabs";
+import { NativeTabs } from "expo-router/native-tabs";
 import { SymbolView } from "expo-symbols";
 import { Feather, MaterialCommunityIcons } from "@expo/vector-icons";
 import React from "react";
@@ -13,24 +13,24 @@ function NativeTabLayout() {
   return (
     <NativeTabs>
       <NativeTabs.Trigger name="index">
-        <Icon sf={{ default: "house", selected: "house.fill" }} />
-        <Label>Home</Label>
+        <NativeTabs.Trigger.Icon sf={{ default: "house", selected: "house.fill" }} />
+        <NativeTabs.Trigger.Label>Home</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="workouts">
-        <Icon sf={{ default: "dumbbell", selected: "dumbbell.fill" }} />
-        <Label>Workouts</Label>
+        <NativeTabs.Trigger.Icon sf={{ default: "dumbbell", selected: "dumbbell.fill" }} />
+        <NativeTabs.Trigger.Label>Workouts</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="nutrition">
-        <Icon sf={{ default: "fork.knife", selected: "fork.knife" }} />
-        <Label>Nutrition</Label>
+        <NativeTabs.Trigger.Icon sf={{ default: "fork.knife", selected: "fork.knife" }} />
+        <NativeTabs.Trigger.Label>Nutrition</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="body">
-        <Icon sf={{ default: "figure", selected: "figure.stand" }} />
-        <Label>Body</Label>
+        <NativeTabs.Trigger.Icon sf={{ default: "figure", selected: "figure.stand" }} />
+        <NativeTabs.Trigger.Label>Body</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="profile">
-        <Icon sf={{ default: "person", selected: "person.fill" }} />
-        <Label>Profile</Label>
+        <NativeTabs.Trigger.Icon sf={{ default: "person", selected: "person.fill" }} />
+        <NativeTabs.Trigger.Label>Profile</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
     </NativeTabs>
   );
@@ -42,6 +42,8 @@ function ClassicTabLayout() {
   const isDark = colorScheme === "dark";
   const isIOS = Platform.OS === "ios";
   const isWeb = Platform.OS === "web";
+  const getIconColor = (focused: boolean) =>
+    focused ? colors.primary : colors.mutedForeground;
 
   return (
     <Tabs
@@ -78,11 +80,15 @@ function ClassicTabLayout() {
         name="index"
         options={{
           title: "Home",
-          tabBarIcon: ({ color }) =>
+          tabBarIcon: ({ focused }) =>
             isIOS ? (
-              <SymbolView name="house" tintColor={color} size={24} />
+              <SymbolView
+                name="house"
+                tintColor={getIconColor(focused)}
+                size={24}
+              />
             ) : (
-              <Feather name="home" size={22} color={color} />
+              <Feather name="home" size={22} color={getIconColor(focused)} />
             ),
         }}
       />
@@ -90,11 +96,19 @@ function ClassicTabLayout() {
         name="workouts"
         options={{
           title: "Workouts",
-          tabBarIcon: ({ color }) =>
+          tabBarIcon: ({ focused }) =>
             isIOS ? (
-              <SymbolView name="dumbbell" tintColor={color} size={24} />
+              <SymbolView
+                name="dumbbell"
+                tintColor={getIconColor(focused)}
+                size={24}
+              />
             ) : (
-              <MaterialCommunityIcons name="dumbbell" size={22} color={color} />
+              <MaterialCommunityIcons
+                name="dumbbell"
+                size={22}
+                color={getIconColor(focused)}
+              />
             ),
         }}
       />
@@ -102,14 +116,18 @@ function ClassicTabLayout() {
         name="nutrition"
         options={{
           title: "Nutrition",
-          tabBarIcon: ({ color }) =>
+          tabBarIcon: ({ focused }) =>
             isIOS ? (
-              <SymbolView name="fork.knife" tintColor={color} size={24} />
+              <SymbolView
+                name="fork.knife"
+                tintColor={getIconColor(focused)}
+                size={24}
+              />
             ) : (
               <MaterialCommunityIcons
                 name="food-apple-outline"
                 size={22}
-                color={color}
+                color={getIconColor(focused)}
               />
             ),
         }}
@@ -118,11 +136,19 @@ function ClassicTabLayout() {
         name="body"
         options={{
           title: "Body",
-          tabBarIcon: ({ color }) =>
+          tabBarIcon: ({ focused }) =>
             isIOS ? (
-              <SymbolView name="figure" tintColor={color} size={24} />
+              <SymbolView
+                name="figure"
+                tintColor={getIconColor(focused)}
+                size={24}
+              />
             ) : (
-              <MaterialCommunityIcons name="human" size={22} color={color} />
+              <MaterialCommunityIcons
+                name="human"
+                size={22}
+                color={getIconColor(focused)}
+              />
             ),
         }}
       />
@@ -130,11 +156,15 @@ function ClassicTabLayout() {
         name="profile"
         options={{
           title: "Profile",
-          tabBarIcon: ({ color }) =>
+          tabBarIcon: ({ focused }) =>
             isIOS ? (
-              <SymbolView name="person" tintColor={color} size={24} />
+              <SymbolView
+                name="person"
+                tintColor={getIconColor(focused)}
+                size={24}
+              />
             ) : (
-              <Feather name="user" size={22} color={color} />
+              <Feather name="user" size={22} color={getIconColor(focused)} />
             ),
         }}
       />

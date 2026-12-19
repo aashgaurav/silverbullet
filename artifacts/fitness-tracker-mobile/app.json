@@ -7,12 +7,6 @@
     "icon": "./assets/images/icon.png",
     "scheme": "fitness-tracker-mobile",
     "userInterfaceStyle": "automatic",
-    "newArchEnabled": true,
-    "splash": {
-      "image": "./assets/images/icon.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#fafafa"
-    },
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "com.replit.fittrackermobile"
@@ -21,16 +15,26 @@
       "package": "com.replit.fittrackermobile"
     },
     "web": {
-      "favicon": "./assets/images/icon.png"
+      "favicon": "./assets/images/icon.png",
+      "output": "static"
     },
     "plugins": [
       [
         "expo-router",
         {
-          "origin": "https://replit.com/"
+          "origin": "https://replit.com/",
+          "apiRoutes": true
         }
       ],
       "expo-font",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/images/icon.png",
+          "resizeMode": "contain",
+          "backgroundColor": "#fafafa"
+        }
+      ],
       "expo-web-browser",
       "expo-audio",
       "expo-secure-store",
@@ -39,7 +43,8 @@
         {
           "photosPermission": "Allow SilverBullet to select progress photos for your private body gallery."
         }
-      ]
+      ],
+      "expo-asset"
     ],
     "experiments": {
       "typedRoutes": true,

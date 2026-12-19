@@ -3,10 +3,17 @@ import { type Href, Link, router } from "expo-router";
 import React, { useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useColors } from "@/hooks/useColors";
+import { useGoogleSSO } from "@/hooks/useGoogleSSO";
 
 export default function SignUpScreen() {
   const colors = useColors();
   const { signUp, errors, fetchStatus } = useSignUp();
+  const {
+    startGoogleSSO,
+    clearGoogleSSOError,
+    isLoading: isGoogleLoading,
+    error: googleError,
+  } = useGoogleSSO();
   const [emailAddress, setEmailAddress] = useState("");
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
@@ -16,6 +23,7 @@ export default function SignUpScreen() {
 
   const startSignUp = async () => {
     setMessage("");
+    clearGoogleSSOError();
     const { error } = await signUp.password({ emailAddress: emailAddress.trim(), password });
     if (error) {
       setMessage(error.message || "We could not create this account. Check the details and try again.");
@@ -31,6 +39,7 @@ export default function SignUpScreen() {
 
   const verifyEmail = async () => {
     setMessage("");
+    clearGoogleSSOError();
     const { error } = await signUp.verifications.verifyEmailCode({ code });
     if (error) {
       setMessage(error.message || "That verification code did not work.");
@@ -79,6 +88,28 @@ export default function SignUpScreen() {
           </>
         ) : (
           <>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Continue with Google"
+              testID="google-sign-up"
+              onPress={startGoogleSSO}
+              disabled={busy || isGoogleLoading}
+              style={[
+                styles.oauthButton,
+                { borderColor: colors.border, opacity: busy || isGoogleLoading ? 0.65 : 1 },
+              ]}
+            >
+              {isGoogleLoading ? (
+                <ActivityIndicator color={colors.foreground} />
+              ) : (
+                <Text style={[styles.oauthButtonText, { color: colors.foreground }]}>
+                  Continue with Google
+                </Text>
+              )}
+            </Pressable>
+            <Text style={[styles.divider, { color: colors.mutedForeground }]}>
+              or sign up with email
+            </Text>
             <Text style={[styles.label, { color: colors.foreground }]}>Email address</Text>
             <TextInput
               value={emailAddress}
@@ -100,8 +131,8 @@ export default function SignUpScreen() {
               placeholderTextColor={colors.mutedForeground}
               style={[styles.input, { color: colors.foreground, backgroundColor: colors.background, borderColor: colors.border }]}
             />
-            <Pressable onPress={startSignUp} disabled={!emailAddress || !password || busy} style={[styles.submit, { backgroundColor: colors.primary, opacity: busy ? 0.65 : 1 }]}>
-              {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.submitText}>Create account</Text>}
+            <Pressable onPress={startSignUp} disabled={!emailAddress || !password || busy || isGoogleLoading} style={[styles.submit, { backgroundColor: colors.primary, opacity: busy || isGoogleLoading ? 0.65 : 1 }]}>
+              {busy || isGoogleLoading ? <ActivityIndicator color="#fff" /> : <Text style={styles.submitText}>Create account</Text>}
             </Pressable>
             <View style={styles.footer}>
               <Text style={[styles.subtitle, { color: colors.mutedForeground }]}>Already have an account? </Text>
@@ -110,9 +141,9 @@ export default function SignUpScreen() {
           </>
         )}
 
-        {(message || errors.fields.emailAddress || errors.fields.password || errors.fields.code) && (
+        {(message || googleError || errors.fields.emailAddress || errors.fields.password || errors.fields.code) && (
           <Text accessibilityRole="alert" style={[styles.error, { color: colors.destructive }]}>
-            {message || errors.fields.emailAddress?.message || errors.fields.password?.message || errors.fields.code?.message}
+            {message || googleError || errors.fields.emailAddress?.message || errors.fields.password?.message || errors.fields.code?.message}
           </Text>
         )}
         <View nativeID="clerk-captcha" />
@@ -131,6 +162,9 @@ const styles = StyleSheet.create({
   input: { minHeight: 48, borderWidth: 1, borderRadius: 12, paddingHorizontal: 13, fontSize: 15 },
   submit: { minHeight: 48, borderRadius: 12, alignItems: "center", justifyContent: "center", marginTop: 20 },
   submitText: { color: "#fff", fontSize: 14, fontWeight: "800" },
+  oauthButton: { minHeight: 48, borderRadius: 12, alignItems: "center", justifyContent: "center", borderWidth: 1, marginTop: 4 },
+  oauthButtonText: { fontSize: 14, fontWeight: "700" },
+  divider: { alignSelf: "center", fontSize: 12, marginTop: 16 },
   linkButton: { alignSelf: "flex-start", marginTop: 12 },
   linkText: { fontSize: 13, fontWeight: "700" },
   footer: { flexDirection: "row", alignItems: "center", justifyContent: "center", marginTop: 24 },

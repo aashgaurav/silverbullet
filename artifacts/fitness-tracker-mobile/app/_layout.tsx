@@ -9,6 +9,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ClerkProvider, ClerkLoaded, useAuth } from "@clerk/expo";
 import { tokenCache } from "@clerk/expo/token-cache";
 import { getGetCurrentAccountQueryKey, setAuthTokenGetter, setBaseUrl, useGetCurrentAccount } from "@workspace/api-client-react";
+import * as WebBrowser from "expo-web-browser";
 import { type Href, Stack, useRouter, useSegments } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import React, { useEffect, useRef } from "react";
@@ -24,6 +25,7 @@ const domain = process.env.EXPO_PUBLIC_DOMAIN;
 if (domain) setBaseUrl(`https://${domain}`);
 
 SplashScreen.preventAutoHideAsync();
+WebBrowser.maybeCompleteAuthSession();
 
 const queryClient = new QueryClient();
 
@@ -159,5 +161,5 @@ export default function RootLayout() {
 
 const styles = StyleSheet.create({
   gate: { flex: 1, alignItems: "center", justifyContent: "center", padding: 28, gap: 14 },
-  gateCover: { ...StyleSheet.absoluteFillObject, alignItems: "center", justifyContent: "center", zIndex: 999 },
+  gateCover: { ...StyleSheet.absoluteFill, alignItems: "center", justifyContent: "center", zIndex: 999 },
 });

@@ -904,7 +904,7 @@ const styles = StyleSheet.create({
   createExerciseButton: { flexDirection: "row", alignItems: "center", gap: 7, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 9 },
   createExerciseText: { color: "#fff", fontSize: 13, fontFamily: "Inter_600SemiBold" },
   restOverlay: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     zIndex: 20,
     backgroundColor: "rgba(0,0,0,0.55)",
     alignItems: "center",
