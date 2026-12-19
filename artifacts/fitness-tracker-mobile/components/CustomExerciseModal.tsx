@@ -1,4 +1,5 @@
 import { getListExercisesQueryKey, useCreateExercise } from "@workspace/api-client-react";
+import type { ExerciseInput } from "@workspace/api-client-react";
 import { Feather } from "@expo/vector-icons";
 import React, { useEffect, useState } from "react";
 import {
@@ -30,7 +31,7 @@ const EQUIPMENT_OPTIONS = [
   "Mini band/Glute loop", "Heavy Bag", "Double-ended Bag", "Cardio", "Other",
 ];
 
-const MODALITIES: { value: ExerciseModality; label: string }[] = [
+const MODALITIES: { value: ExerciseInput["modality"]; label: string }[] = [
   { value: "strength", label: "Strength" },
   { value: "power", label: "Power" },
   { value: "cardio", label: "Cardio" },
@@ -38,20 +39,23 @@ const MODALITIES: { value: ExerciseModality; label: string }[] = [
   { value: "yoga", label: "Yoga" },
   { value: "stretching", label: "Stretching" },
   { value: "hiit", label: "HIIT" },
-  { value: "amrap", label: "AMRAP" },
-  { value: "emom", label: "EMOM" },
-  { value: "ladders", label: "Ladders" },
-  { value: "for-time", label: "For Time" },
 ];
 const CATEGORY_OPTIONS = ["compound", "isolation", "cardio", "mobility", "timed/effort"];
-const defaultCategoryForModality = (value: ExerciseModality) => {
+const defaultCategoryForModality = (value: string) => {
   if (value === "cardio") return "cardio";
   if (value === "yoga" || value === "stretching") return "mobility";
   if (["hiit", "amrap", "emom", "for-time", "timed"].includes(value)) return "timed/effort";
   return "compound";
 };
+const LEGACY_MODALITY_LABELS: Record<string, string> = {
+  amrap: "AMRAP · legacy",
+  emom: "EMOM · legacy",
+  ladders: "Ladders · legacy",
+  "for-time": "For Time · legacy",
+  timed: "For Time · legacy",
+};
 export const modalityLabel = (value: ExerciseModality) =>
-  MODALITIES.find((item) => item.value === value)?.label ?? (value === "timed" ? "For Time" : value);
+  MODALITIES.find((item) => item.value === value)?.label ?? LEGACY_MODALITY_LABELS[value] ?? value;
 
 type CreatedExercise = {
   id: number;
@@ -78,7 +82,7 @@ export function CustomExerciseModal({
   const queryClient = useQueryClient();
   const createExercise = useCreateExercise();
   const [name, setName] = useState(initialName);
-  const [modality, setModality] = useState<ExerciseModality>("strength");
+  const [modality, setModality] = useState<ExerciseInput["modality"]>("strength");
   const [category, setCategory] = useState("compound");
   const [muscleGroup, setMuscleGroup] = useState("chest");
   const [secondaryMuscles, setSecondaryMuscles] = useState<string[]>([]);
@@ -206,7 +210,7 @@ export function CustomExerciseModal({
                 testID={`exercise-modality-${item.value}`}
                 label={item.label}
                 selected={modality === item.value}
-                onPress={() => { setModality(item.value); setCategory(defaultCategoryForModality(item.value)); }}
+                onPress={() => { const nextModality = item.value ?? "strength"; setModality(nextModality); setCategory(defaultCategoryForModality(nextModality)); }}
               />
             ))}
           </View>

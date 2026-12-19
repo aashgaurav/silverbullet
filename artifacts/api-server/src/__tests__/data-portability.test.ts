@@ -235,6 +235,13 @@ async function runTests() {
       date: "2026-12-10",
       durationMinutes: 52,
       notes: "Solid session",
+      setup: {
+        type: "amrap",
+        amrapMode: "reps",
+        intervalSeconds: 60,
+        exercises: [{ exerciseId: exA.id, exerciseName: exA.name }],
+        results: [{ kind: "round", index: 1, exerciseId: exA.id, reps: 14, completed: true }],
+      },
       sets: [
         { exerciseId: exA.id, exerciseName: exA.name, setNumber: 1, reps: 12, weight: 12.5, rpe: 8, completed: true, modality: "strength", durationSeconds: null, distanceKm: null },
       ],
@@ -307,12 +314,25 @@ async function runTests() {
     assert.equal(parsedListWorkoutsA.length, 1);
     assert.equal(parsedListWorkoutsA[0].sets[0].durationSeconds, null);
     assert.equal(parsedListWorkoutsA[0].sets[0].distanceKm, null);
+    assert.equal(parsedListWorkoutsA[0].setup?.results?.[0].reps, 14);
 
     const exportedWorkouts = parsedAllExportA.workouts ?? [];
     assert.equal(exportedWorkouts.length, 1);
     assert.equal(exportedWorkouts[0].routineName, "Upper A");
     assert.equal(exportedWorkouts[0].sets[0].durationSeconds, null);
     assert.equal(exportedWorkouts[0].sets[0].weight, 12.5);
+    assert.equal((exportedWorkouts[0].setup as any).amrapMode, "reps");
+    assert.equal((exportedWorkouts[0].setup as any).results[0].reps, 14);
+
+    const workoutCsv = await buildFitnessExport({
+      userId: userA,
+      category: "workouts",
+      format: "csv",
+      startDate: "2026-01-01",
+      endDate: "2026-12-19",
+    });
+    if (workoutCsv.kind !== "csv") throw new Error("Expected a CSV workout export");
+    assert.match(workoutCsv.csv, /"amrap"/, "CSV export includes the workout setup and results");
 
     const exportedNutrition = allExportA.payload.nutrition as any[];
     assert.equal(exportedNutrition.length, 1);

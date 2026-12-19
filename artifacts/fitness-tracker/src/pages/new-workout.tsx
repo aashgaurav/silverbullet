@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { calculatePlateLoad } from "@workspace/body-composition";
 import { matchesExerciseSearch, useCreateWorkout, useListExercises, useGetProfile, useGetRoutine, useListGymProfiles, getGetRoutineQueryKey, getListExercisesQueryKey, getListWorkoutsQueryKey, getGetDashboardSummaryQueryKey, getGetRecentActivityQueryKey } from "@workspace/api-client-react";
 import type { Exercise, GymProfile } from "@workspace/api-client-react";
+import type { WorkoutSetup } from "@workspace/api-client-react";
 import { useLocation, useSearch } from "wouter";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -29,6 +30,15 @@ type ExerciseGroup = {
   sets: SetRow[];
 };
 
+function getIntervalPosition(groups: ExerciseGroup[], position: number) {
+  let remaining = position - 1;
+  for (let groupIndex = 0; groupIndex < groups.length; groupIndex += 1) {
+    if (remaining < groups[groupIndex].sets.length) return { groupIndex, setIndex: remaining };
+    remaining -= groups[groupIndex].sets.length;
+  }
+  return null;
+}
+
 const modalityLabel = (value: Exercise["modality"]) => ({
   "for-time": "For Time",
   timed: "For Time",
@@ -49,6 +59,32 @@ const isDurationOnlyModality = (modality: Exercise["modality"]) =>
   !isWeightedModality(modality) && modality !== "cardio";
 const isBarbellEquipment = (...values: Array<string | null | undefined>) =>
   values.some((value) => value?.trim().toLowerCase() === "barbell");
+
+type LadderDirection = "ascending" | "descending" | "both";
+function buildLadderRungs(direction: LadderDirection, startRaw: string | number, stepRaw: string | number, stopRaw: string | number): number[] {
+  const start = Math.max(1, Math.min(100, Math.floor(Number(startRaw) || 1)));
+  const step = Math.max(1, Math.min(100, Math.floor(Number(stepRaw) || 1)));
+  const stop = Math.max(1, Math.min(100, Math.floor(Number(stopRaw) || start)));
+  if (direction === "descending") {
+    const top = Math.max(start, stop);
+    const bottom = Math.min(start, stop);
+    const rungs: number[] = [];
+    for (let reps = top; reps > bottom && rungs.length < 99; reps -= step) {
+      rungs.push(reps);
+    }
+    rungs.push(bottom);
+    return rungs;
+  }
+  const low = Math.min(start, stop);
+  const high = Math.max(start, stop);
+  const ascending: number[] = [];
+  for (let reps = low; reps < high && ascending.length < 99; reps += step) {
+    ascending.push(reps);
+  }
+  ascending.push(high);
+  if (direction === "ascending") return ascending;
+  return [...ascending, ...ascending.slice(0, -1).reverse()].slice(0, 100);
+}
 
 function BarbellPlateSetup({ group, gymProfile }: { group: ExerciseGroup; gymProfile?: GymProfile }) {
   const [open, setOpen] = useState(false);
@@ -127,6 +163,10 @@ function SetTable({
   onMoveSet,
   onRemoveGroup,
   onDoneButtonRef,
+  setupType,
+  onChangeIntervalCount,
+  locked = false,
+  repsOnly = false,
 }: {
   group: ExerciseGroup;
   groupIndex: number;
@@ -136,6 +176,10 @@ function SetTable({
   onMoveSet: (gi: number, si: number, direction: -1 | 1) => void;
   onRemoveGroup: (gi: number) => void;
   onDoneButtonRef: (gi: number, si: number, node: HTMLButtonElement | null) => void;
+  setupType: WorkoutSetup["type"];
+  onChangeIntervalCount: (gi: number, count: number) => void;
+  locked?: boolean;
+  repsOnly?: boolean;
 }) {
   const updateSet = (si: number, field: keyof SetRow, value: SetRow[typeof field]) => {
     const next = group.sets.map((s, i) => i === si ? { ...s, [field]: value } : s);
@@ -162,7 +206,7 @@ function SetTable({
 
   return (
     <Card className="overflow-hidden border-border/50 shadow-sm">
-      <div className="px-4 py-3 bg-secondary/40 border-b border-border/50 flex items-center justify-between">
+      <div className="px-4 py-3 bg-secondary/40 border-b border-border/50 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-3 min-w-0">
           <div className="w-7 h-7 rounded-lg bg-primary/15 flex items-center justify-center shrink-0">
             <Dumbbell className="h-3.5 w-3.5 text-primary" />
@@ -178,22 +222,36 @@ function SetTable({
             )}
           </div>
         </div>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="h-7 w-7 text-destructive/50 hover:text-destructive hover:bg-destructive/10 shrink-0"
-          onClick={() => onRemoveGroup(groupIndex)}
-        >
-          <X className="h-3.5 w-3.5" />
-        </Button>
+        <div className="flex items-center gap-3">
+          {setupType === "emom" && <div className="flex items-center gap-1 rounded-lg border border-border/60 bg-background/60 px-1.5 py-1" aria-label={`${group.exerciseName} interval count`}>
+            <span className="px-1 text-[9px] font-black uppercase tracking-wider text-muted-foreground">Intervals</span>
+            <Button type="button" variant="ghost" size="icon" className="h-7 w-7" aria-label={`Reduce ${group.exerciseName} intervals`} disabled={group.sets.length <= 1} onClick={() => onChangeIntervalCount(groupIndex, group.sets.length - 1)}>
+              <Minus className="h-3 w-3" />
+            </Button>
+            <span className="min-w-5 text-center text-sm font-black tabular-nums" data-testid={`emom-interval-count-${group.exerciseId}-${groupIndex}`}>{group.sets.length}</span>
+            <Button type="button" variant="ghost" size="icon" className="h-7 w-7" aria-label={`Add ${group.exerciseName} interval`} disabled={group.sets.length >= 100} onClick={() => onChangeIntervalCount(groupIndex, group.sets.length + 1)}>
+              <Plus className="h-3 w-3" />
+            </Button>
+          </div>}
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-7 w-7 text-destructive/50 hover:text-destructive hover:bg-destructive/10 shrink-0"
+            onClick={() => onRemoveGroup(groupIndex)}
+            disabled={locked}
+            aria-label={`Remove ${group.exerciseName}`}
+          >
+            <X className="h-3.5 w-3.5" />
+          </Button>
+        </div>
       </div>
 
       <CardContent className="p-0">
         {/* Column header */}
-        <div className={`grid ${isDurationOnlyModality(group.modality) ? "grid-cols-[32px_1fr_48px_68px]" : "grid-cols-[32px_1fr_1fr_48px_68px]"} gap-2 px-4 py-2 text-[10px] font-black uppercase tracking-widest text-muted-foreground border-b border-border/30`}>
+        <div className={`grid ${repsOnly || isDurationOnlyModality(group.modality) ? "grid-cols-[32px_1fr_48px_112px]" : "grid-cols-[32px_1fr_1fr_48px_112px]"} gap-2 px-4 py-2 text-[10px] font-black uppercase tracking-widest text-muted-foreground border-b border-border/30`}>
           <span className="text-center">#</span>
-          <span className="text-center">{isWeightedModality(group.modality) ? "kg" : "min"}</span>
-          {!isDurationOnlyModality(group.modality) && <span className="text-center">{isWeightedModality(group.modality) ? "reps" : "km"}</span>}
+          <span className="text-center">{repsOnly ? "reps" : isWeightedModality(group.modality) ? "kg" : "min"}</span>
+          {!repsOnly && !isDurationOnlyModality(group.modality) && <span className="text-center">{isWeightedModality(group.modality) ? "reps" : "km"}</span>}
           <span className="text-center">done</span>
           <span />
         </div>
@@ -202,12 +260,21 @@ function SetTable({
           {group.sets.map((set, si) => (
             <div
               key={si}
-              className={`grid ${isDurationOnlyModality(group.modality) ? "grid-cols-[32px_1fr_48px_68px]" : "grid-cols-[32px_1fr_1fr_48px_68px]"} gap-2 items-center px-4 py-2.5 transition-colors ${set.completed ? "bg-primary/5" : ""}`}
+              className={`grid ${repsOnly || isDurationOnlyModality(group.modality) ? "grid-cols-[32px_1fr_48px_112px]" : "grid-cols-[32px_1fr_1fr_48px_112px]"} gap-2 items-center px-4 py-2.5 transition-colors ${set.completed ? "bg-primary/5" : ""}`}
             >
               <span className={`text-center text-xs font-black ${set.completed ? "text-primary" : "text-muted-foreground"}`}>
                 {si + 1}
               </span>
-              {isWeightedModality(group.modality) ? <>
+              {repsOnly ? <Input
+                data-testid={`input-workout-reps-${group.exerciseId}-${si}`}
+                type="number"
+                min="0"
+                value={set.reps === "" ? "" : set.reps}
+                onChange={e => updateSet(si, "reps", e.target.value === "" ? "" : parseInt(e.target.value))}
+                placeholder="reps"
+                disabled={locked || set.completed}
+                className="h-8 text-center font-bold text-sm bg-secondary/50 border-0 focus-visible:ring-1 disabled:opacity-50"
+              /> : isWeightedModality(group.modality) ? <>
               <Input
                 data-testid={`input-workout-weight-${group.exerciseId}-${si}`}
                 type="number"
@@ -242,18 +309,20 @@ function SetTable({
               >
                 {set.completed ? <Check className="h-3.5 w-3.5" /> : <span className="text-[10px] font-black">GO</span>}
               </Button>
-              <div className="flex items-center justify-end gap-0.5">
+              <div className="flex items-center justify-end gap-1.5">
                 <Button variant="ghost" size="icon" aria-label={`Move set ${si + 1} up`} disabled={si === 0} className="h-7 w-7" onClick={() => onMoveSet(groupIndex, si, -1)}>
                   <ArrowUp className="h-3 w-3" />
                 </Button>
                 <Button variant="ghost" size="icon" aria-label={`Move set ${si + 1} down`} disabled={si === group.sets.length - 1} className="h-7 w-7" onClick={() => onMoveSet(groupIndex, si, 1)}>
                   <ArrowDown className="h-3 w-3" />
                 </Button>
+                <span aria-hidden="true" className="mx-1 h-5 border-l border-border/70" />
                 <Button
                   variant="ghost"
                   size="icon"
                   aria-label={`Remove set ${si + 1}`}
-                  className="h-7 w-7 text-destructive/40 hover:text-destructive hover:bg-destructive/10"
+                  disabled={locked}
+                  className="ml-1 h-7 w-7 text-destructive/40 hover:text-destructive hover:bg-destructive/10"
                   onClick={() => removeSet(si)}
                 >
                   <Trash2 className="h-3 w-3" />
@@ -265,7 +334,7 @@ function SetTable({
 
         {isBarbellEquipment(group.equipment, group.primaryEquipment) && <BarbellPlateSetup group={group} gymProfile={gymProfile} />}
 
-        <div className="p-3 border-t border-border/30">
+        {!repsOnly && <div className="p-3 border-t border-border/30">
           <Button
             variant="ghost"
             size="sm"
@@ -274,7 +343,7 @@ function SetTable({
           >
             <Plus className="h-3 w-3 mr-1" /> Add Set
           </Button>
-        </div>
+        </div>}
       </CardContent>
     </Card>
   );
@@ -379,6 +448,29 @@ export default function NewWorkout() {
   const gymDefaultInitialized = useRef(false);
   const [duration, setDuration] = useState("");
   const [groups, setGroups] = useState<ExerciseGroup[]>([]);
+  const [setupType, setSetupType] = useState<WorkoutSetup["type"]>("strength");
+  const [amrapMode, setAmrapMode] = useState<"reps" | "rounds">("reps");
+  const [intervalMinutes, setIntervalMinutes] = useState("1");
+  const [amrapExercisesConfirmed, setAmrapExercisesConfirmed] = useState(false);
+  const [amrapRoundActive, setAmrapRoundActive] = useState(false);
+  const [amrapRoundRemaining, setAmrapRoundRemaining] = useState(0);
+  const [amrapRoundExpired, setAmrapRoundExpired] = useState(false);
+  const [ladderDirection, setLadderDirection] = useState<LadderDirection>("ascending");
+  const [ladderStartReps, setLadderStartReps] = useState("2");
+  const [ladderIncrement, setLadderIncrement] = useState("2");
+  const [ladderStopAt, setLadderStopAt] = useState("10");
+  const [timeCapMinutes, setTimeCapMinutes] = useState("");
+  const [restBetweenRounds, setRestBetweenRounds] = useState(false);
+  const [setupResults, setSetupResults] = useState<NonNullable<WorkoutSetup["results"]>>([]);
+  const [activeInterval, setActiveInterval] = useState<number | null>(null);
+  const [intervalRemaining, setIntervalRemaining] = useState(0);
+  const intervalDeadline = useRef<number | null>(null);
+  const amrapRoundDeadline = useRef<number | null>(null);
+  const [forTimeCountdown, setForTimeCountdown] = useState<number | null>(null);
+  const [forTimeRunning, setForTimeRunning] = useState(false);
+  const [forTimeElapsed, setForTimeElapsed] = useState(0);
+  const forTimeCountdownDeadline = useRef<number | null>(null);
+  const forTimeStart = useRef<number | null>(null);
   const [createExerciseOpen, setCreateExerciseOpen] = useState(false);
   const [customExerciseName, setCustomExerciseName] = useState("");
   const [initialized, setInitialized] = useState(false);
@@ -388,6 +480,10 @@ export default function NewWorkout() {
   const [restRemaining, setRestRemaining] = useState(0);
   const restDeadline = useRef<number | null>(null);
   const countdownDingsPlayed = useRef(new Set<number>());
+  const intervalDingsPlayed = useRef(new Set<number>());
+  const amrapRoundDingsPlayed = useRef(new Set<number>());
+  const forTimeCountdownDingsPlayed = useRef(new Set<number>());
+  const forTimeCapDingsPlayed = useRef(new Set<number>());
   const bellAudio = useRef<HTMLAudioElement | null>(null);
   const restAudioContext = useRef<AudioContext | null>(null);
   const doneButtonRefs = useRef(new Map<string, HTMLButtonElement>());
@@ -412,6 +508,14 @@ export default function NewWorkout() {
       void restAudioContext.current.resume().catch(() => undefined);
     }
     return restAudioContext.current;
+  };
+  const playWorkoutHorn = () => {
+    const bell = bellAudio.current;
+    if (bell) {
+      bell.pause();
+      bell.currentTime = 0;
+      void bell.play().catch(() => playRestBell(restAudioContext.current));
+    } else playRestBell(restAudioContext.current);
   };
 
   // Timer tick
@@ -468,6 +572,138 @@ export default function NewWorkout() {
     setRestOpen(true);
   };
 
+  useEffect(() => {
+    if (activeInterval === null || intervalDeadline.current === null) return;
+    const timer = setInterval(() => {
+      const remaining = Math.max(0, Math.ceil((intervalDeadline.current! - Date.now()) / 1000));
+      setIntervalRemaining(remaining);
+      if ([5, 3, 1].includes(remaining) && !intervalDingsPlayed.current.has(remaining)) {
+        intervalDingsPlayed.current.add(remaining);
+        playRestCountdownDing(remaining === 5 ? 0 : remaining === 3 ? 1 : 2, restAudioContext.current);
+      }
+      if (remaining !== 0) return;
+      const target = getIntervalPosition(groups, activeInterval);
+      if (!target) {
+        intervalDeadline.current = null;
+        setActiveInterval(null);
+        return;
+      }
+      const group = groups[target.groupIndex];
+      const localIndex = target.setIndex + 1;
+      const completedType = setupType === "emom" ? "interval" : "round";
+      setGroups((current) => current.map((item, groupIndex) => groupIndex === target.groupIndex
+        ? { ...item, sets: item.sets.map((set, setIndex) => setIndex === target.setIndex ? { ...set, completed: true } : set) }
+        : item));
+      setSetupResults((current) => [
+        ...current.filter((result) => !(result.kind === completedType && result.exerciseId === group.exerciseId && result.index === localIndex)),
+        { kind: completedType, index: localIndex, exerciseId: group.exerciseId, reps: Number(group.sets[target.setIndex]?.reps) || 0, completed: true },
+      ]);
+      playWorkoutHorn();
+      const totalIntervals = groups.reduce((sum, item) => sum + item.sets.length, 0);
+      if (activeInterval >= totalIntervals) {
+        intervalDeadline.current = null;
+        setActiveInterval(null);
+        return;
+      }
+      intervalDingsPlayed.current = new Set();
+      setActiveInterval(activeInterval + 1);
+      intervalDeadline.current = Date.now() + (setupType === "emom" ? 60 : Math.max(1, Number(intervalMinutes) * 60)) * 1000;
+      setIntervalRemaining(setupType === "emom" ? 60 : Math.max(1, Number(intervalMinutes) * 60));
+    }, 200);
+    return () => clearInterval(timer);
+  }, [activeInterval, setupType, intervalMinutes, groups]);
+
+  useEffect(() => {
+    if (activeInterval === null || (setupType !== "emom" && !(setupType === "amrap" && amrapMode === "reps"))) return;
+    const intervalCount = setupType === "emom"
+      ? groups.reduce((sum, group) => sum + group.sets.length, 0)
+      : groups[0]?.sets.length ?? 0;
+    if (intervalCount === 0 || activeInterval > intervalCount) {
+      intervalDeadline.current = null;
+      setActiveInterval(null);
+      setIntervalRemaining(0);
+    }
+  }, [activeInterval, setupType, amrapMode, groups]);
+
+  useEffect(() => {
+    if (!amrapRoundActive || amrapRoundDeadline.current === null) return;
+    const timer = setInterval(() => {
+      const remaining = Math.max(0, Math.ceil((amrapRoundDeadline.current! - Date.now()) / 1000));
+      setAmrapRoundRemaining(remaining);
+      if ([5, 3, 1].includes(remaining) && !amrapRoundDingsPlayed.current.has(remaining)) {
+        amrapRoundDingsPlayed.current.add(remaining);
+        playRestCountdownDing(remaining === 5 ? 0 : remaining === 3 ? 1 : 2, restAudioContext.current);
+      }
+      if (remaining > 0) return;
+      amrapRoundDeadline.current = null;
+      setAmrapRoundActive(false);
+      setAmrapRoundExpired(true);
+      playWorkoutHorn();
+      setSetupResults((current) => {
+        const index = new Set(current.filter((item) => item.kind === "round").map((item) => item.index)).size + 1;
+        return [...current, ...groups.map((group) => ({ kind: "round" as const, index, exerciseId: group.exerciseId, completed: false }))];
+      });
+      setGroups((current) => current.map((group) => ({ ...group, sets: group.sets.map((set) => ({ ...set, completed: false })) })));
+      if (restBetweenRounds) startRestTimer();
+    }, 200);
+    return () => clearInterval(timer);
+  }, [amrapRoundActive, groups, restBetweenRounds]);
+
+  useEffect(() => {
+    if (forTimeCountdown === null || forTimeCountdownDeadline.current === null) return;
+    const timer = setInterval(() => {
+      const remaining = Math.max(0, Math.ceil((forTimeCountdownDeadline.current! - Date.now()) / 1000));
+      setForTimeCountdown(remaining);
+      if ([3, 2, 1].includes(remaining) && !forTimeCountdownDingsPlayed.current.has(remaining)) {
+        forTimeCountdownDingsPlayed.current.add(remaining);
+        playRestCountdownDing(remaining === 3 ? 0 : remaining === 2 ? 1 : 2, restAudioContext.current);
+      }
+      if (remaining > 0) return;
+      forTimeCountdownDeadline.current = null;
+      setForTimeCountdown(null);
+      forTimeCapDingsPlayed.current = new Set();
+      forTimeStart.current = Date.now();
+      setForTimeRunning(true);
+      const bell = bellAudio.current;
+      if (bell) {
+        bell.currentTime = 0;
+        void bell.play().catch(() => playRestBell(restAudioContext.current));
+      } else playRestBell(restAudioContext.current);
+    }, 100);
+    return () => clearInterval(timer);
+  }, [forTimeCountdown]);
+
+  useEffect(() => {
+    if (!forTimeRunning || forTimeStart.current === null) return;
+    const timer = setInterval(() => {
+      const elapsed = Math.floor((Date.now() - forTimeStart.current!) / 1000);
+      setForTimeElapsed(elapsed);
+      const cap = timeCapMinutes ? Number(timeCapMinutes) * 60 : null;
+      if (cap) {
+        const remainingToCap = Math.max(0, cap - elapsed);
+        if ([5, 3, 1].includes(remainingToCap) && !forTimeCapDingsPlayed.current.has(remainingToCap)) {
+          forTimeCapDingsPlayed.current.add(remainingToCap);
+          playRestCountdownDing(remainingToCap === 5 ? 0 : remainingToCap === 3 ? 1 : 2, restAudioContext.current);
+        }
+      }
+      if (cap && elapsed >= cap) {
+        setForTimeRunning(false);
+        playWorkoutHorn();
+        setSetupResults((current) => {
+          const index = current.filter((result) => result.kind === "attempt" && result.exerciseId == null).length + 1;
+          return [
+            ...current,
+            { kind: "attempt", index, elapsedSeconds: cap, completed: true },
+            ...groups.map((group) => ({ kind: "attempt" as const, index, exerciseId: group.exerciseId, reps: Number(group.sets[0]?.reps) || 0, completed: true })),
+          ];
+        });
+        forTimeStart.current = null;
+        if (groups.length > 0) startRestTimer();
+      }
+    }, 200);
+    return () => clearInterval(timer);
+  }, [forTimeRunning, timeCapMinutes, groups]);
+
   const adjustRestTimer = (delta: number) => {
     prepareRestAudio();
     const next = Math.max(15, restRemaining + delta);
@@ -496,7 +732,7 @@ export default function NewWorkout() {
     updateGroupSets(gi, groups[gi].sets.map((set, i) =>
       i === si ? { ...set, completed: !set.completed } : set
     ));
-    if (!isCompleted) startRestTimer();
+    if (!isCompleted && setupType === "strength") startRestTimer();
   };
 
   const focusNextWorkoutControl = () => {
@@ -560,6 +796,16 @@ export default function NewWorkout() {
 
   const addExercise = (ex: Exercise) => {
     const modality = ex.modality ?? "strength";
+    if (setupType === "amrap" && amrapMode === "reps" && groups.length > 0) return;
+    if ((setupType === "emom" || (setupType === "amrap" && amrapMode === "rounds")) && groups.some((group) => group.exerciseId === ex.id)) {
+      window.alert("This exercise is already in the workout.");
+      return;
+    }
+    const ladderRungs = buildLadderRungs(ladderDirection, ladderStartReps, ladderIncrement, ladderStopAt);
+    const repsOnly = setupType !== "strength";
+    const initialSets = setupType === "emom" || (setupType === "amrap" && amrapMode === "reps")
+      ? 5
+      : setupType === "ladders" ? ladderRungs.length : repsOnly ? 1 : isWeightedModality(modality) ? defaultSets : 1;
     if (groups.some(g => g.exerciseId === ex.id)) {
       // Exercise already added — scroll to it or just add another set block anyway
     }
@@ -571,29 +817,151 @@ export default function NewWorkout() {
         modality,
         equipment: ex.equipment,
         primaryEquipment: ex.primaryEquipment,
-        sets: Array.from({ length: isWeightedModality(modality) ? defaultSets : 1 }, () => ({
+        sets: Array.from({ length: initialSets }, (_, index) => ({
           weight: "",
-          reps: isWeightedModality(modality) ? defaultReps : "",
+          reps: setupType === "ladders" ? ladderRungs[index] : repsOnly ? defaultReps : isWeightedModality(modality) ? defaultReps : "",
           durationSeconds: "",
           distanceKm: "",
           completed: false,
         })),
       },
     ]);
+    if (setupType === "amrap" && amrapMode === "rounds") setAmrapExercisesConfirmed(false);
+  };
+
+  const updateEmomIntervalCount = (groupIndex: number, count: number) => {
+    const clampedCount = Math.max(1, Math.min(100, count));
+    const currentGroup = groups[groupIndex];
+    if (currentGroup && setupType === "emom" && activeInterval !== null) {
+      const pos = getIntervalPosition(groups, activeInterval);
+      if (pos && groupIndex < pos.groupIndex) {
+        const delta = clampedCount - currentGroup.sets.length;
+        setActiveInterval((current) => (current === null ? null : Math.max(1, current + delta)));
+      }
+    }
+    setGroups((current) => current.map((group, index) => index === groupIndex
+      ? {
+          ...group,
+          sets: Array.from({ length: clampedCount }, (_, setIndex) => group.sets[setIndex] ?? ({
+            weight: "",
+            reps: defaultReps,
+            durationSeconds: "",
+            distanceKm: "",
+            completed: false,
+          })),
+        }
+      : group));
+  };
+
+  const rebuildLadderGroups = (direction: LadderDirection, startVal: string, stepVal: string, stopVal: string) => {
+    if (setupType !== "ladders") return;
+    const rungs = buildLadderRungs(direction, startVal, stepVal, stopVal);
+    setGroups((current) => current.map((group) => ({
+      ...group,
+      sets: rungs.map((reps) => ({
+        weight: "",
+        reps,
+        durationSeconds: "",
+        distanceKm: "",
+        completed: false,
+      })),
+    })));
+  };
+
+  const updateLadderDirection = (nextDirection: LadderDirection) => {
+    const startNum = Number(ladderStartReps) || 1;
+    const stopNum = Number(ladderStopAt) || startNum;
+    let nextStart = ladderStartReps;
+    let nextStop = ladderStopAt;
+    if (nextDirection === "descending" && startNum <= stopNum) {
+      nextStart = ladderStopAt || "10";
+      nextStop = ladderStartReps === "2" && ladderStopAt === "10" ? "1" : (ladderStartReps || "1");
+    } else if (nextDirection !== "descending" && startNum > stopNum) {
+      nextStart = ladderStopAt || "2";
+      nextStop = ladderStartReps || "10";
+    }
+    setLadderDirection(nextDirection);
+    setLadderStartReps(nextStart);
+    setLadderStopAt(nextStop);
+    rebuildLadderGroups(nextDirection, nextStart, ladderIncrement, nextStop);
+  };
+
+  const updateLadderConfig = (field: "start" | "increment" | "stop", value: string) => {
+    const nextStart = field === "start" ? value : ladderStartReps;
+    const nextIncrement = field === "increment" ? value : ladderIncrement;
+    const nextStop = field === "stop" ? value : ladderStopAt;
+    if (field === "start") setLadderStartReps(value);
+    if (field === "increment") setLadderIncrement(value);
+    if (field === "stop") setLadderStopAt(value);
+    rebuildLadderGroups(ladderDirection, nextStart, nextIncrement, nextStop);
   };
 
   const updateGroupSets = (gi: number, sets: SetRow[]) => {
+    const oldSets = groups[gi]?.sets ?? [];
+    const changedTargets = oldSets.length !== sets.length || oldSets.some((set, index) => set.reps !== sets[index]?.reps);
+    if (setupType === "emom" && activeInterval !== null && oldSets.length !== sets.length) {
+      const pos = getIntervalPosition(groups, activeInterval);
+      if (pos && gi < pos.groupIndex) {
+        const delta = sets.length - oldSets.length;
+        setActiveInterval((current) => (current === null ? null : Math.max(1, current + delta)));
+      }
+    }
+    if (setupType === "amrap" && amrapMode === "rounds" && changedTargets) setAmrapExercisesConfirmed(false);
     setGroups(prev => prev.map((g, i) => i === gi ? { ...g, sets } : g));
   };
 
   const removeGroup = (gi: number) => {
+    const removedCount = groups[gi]?.sets.length ?? 0;
+    if (setupType === "emom" && activeInterval !== null) {
+      const pos = getIntervalPosition(groups, activeInterval);
+      if (pos && gi < pos.groupIndex) {
+        setActiveInterval((current) => (current === null ? null : Math.max(1, current - removedCount)));
+      }
+    }
     setGroups(prev => prev.filter((_, i) => i !== gi));
+    if (setupType === "amrap" && amrapMode === "rounds") setAmrapExercisesConfirmed(false);
   };
 
   const totalSets = groups.reduce((acc, g) => acc + g.sets.length, 0);
   const completedSets = groups.reduce((acc, g) => acc + g.sets.filter(s => s.completed).length, 0);
+  const totalWorkoutIntervals = setupType === "emom"
+    ? groups.reduce((sum, group) => sum + group.sets.length, 0)
+    : groups[0]?.sets.length ?? 0;
+  const activeIntervalPosition = activeInterval === null ? null : getIntervalPosition(groups, activeInterval);
+  const amrapRoundAttemptCount = new Set(setupResults.filter((item) => item.kind === "round").map((item) => item.index)).size;
+  const nextAmrapRound = amrapRoundAttemptCount + 1;
+  const isAmrapRounds = setupType === "amrap" && amrapMode === "rounds";
 
   const handleSave = () => {
+    if (setupType !== "strength" && groups.length === 0) {
+      window.alert("Add an exercise before finishing this workout.");
+      return;
+    }
+    if (setupType === "amrap" && amrapMode === "rounds" && (!Number(timeCapMinutes) || Number(timeCapMinutes) <= 0)) {
+      window.alert("Enter a per-round time cap for AMRAP Rounds.");
+      return;
+    }
+    if (setupType === "amrap" && amrapMode === "rounds" && !amrapExercisesConfirmed) {
+      window.alert("Confirm the exercise list before saving this AMRAP workout.");
+      return;
+    }
+    if (setupType === "ladders") {
+      const start = Number(ladderStartReps);
+      const step = Number(ladderIncrement);
+      const stop = Number(ladderStopAt);
+      if (start < 1 || step < 1 || stop < 1) {
+        window.alert("Set positive values for the ladder start, step, and stopping rung.");
+        return;
+      }
+      if (ladderDirection === "descending" && start < stop) {
+        window.alert("For a descending ladder, start reps must be greater than or equal to the stopping rung.");
+        return;
+      }
+      if (ladderDirection !== "descending" && stop < start) {
+        window.alert("For this ladder, the stopping/peak rung must be greater than or equal to the starting reps.");
+        return;
+      }
+    }
     const flatSets: {
       exerciseId: number;
       exerciseName: string;
@@ -625,6 +993,76 @@ export default function NewWorkout() {
       });
     }
 
+    const completedAtIntervals = groups.flatMap((group) => group.sets.flatMap((set, index) => set.completed
+      ? [{ kind: setupType === "emom" ? "interval" as const : "round" as const, index: index + 1, exerciseId: group.exerciseId, reps: Number(set.reps) || 0, completed: true }]
+      : []));
+    let workoutSetup: WorkoutSetup = { type: setupType };
+    if (setupType === "emom") {
+      flatSets.splice(0, flatSets.length, ...groups.flatMap((group) => group.sets.flatMap((set, index) => set.completed
+        ? [{ exerciseId: group.exerciseId, exerciseName: group.exerciseName, setNumber: index + 1, completed: true, modality: group.modality, reps: Number(set.reps) || 0 }]
+        : [])));
+      workoutSetup = {
+        type: setupType,
+        intervalSeconds: 60,
+        exercises: groups.map(({ exerciseId, exerciseName, sets }) => ({ exerciseId, exerciseName, intervalCount: sets.length })),
+        results: completedAtIntervals,
+      };
+    } else if (setupType === "amrap" && amrapMode === "reps") {
+      flatSets.splice(0, flatSets.length, ...groups.flatMap((group) => group.sets.flatMap((set, index) => set.completed
+        ? [{ exerciseId: group.exerciseId, exerciseName: group.exerciseName, setNumber: index + 1, completed: true, modality: group.modality, reps: Number(set.reps) || 0 }]
+        : [])));
+      workoutSetup = {
+        type: setupType,
+        amrapMode,
+        intervalSeconds: Math.max(1, Number(intervalMinutes) || 1) * 60,
+        exercises: groups.slice(0, 1).map(({ exerciseId, exerciseName, sets }) => ({ exerciseId, exerciseName, intervalCount: sets.length })),
+        results: completedAtIntervals,
+      };
+    } else if (setupType === "amrap" && amrapMode === "rounds") {
+      const roundResults = setupResults.filter((result) => result.kind === "round" && result.completed && result.exerciseId != null);
+      const roundSets = roundResults.map((result) => {
+        const group = groups.find((item) => item.exerciseId === result.exerciseId)!;
+        return {
+          exerciseId: group.exerciseId, exerciseName: group.exerciseName, setNumber: result.index,
+          completed: true, modality: group.modality, reps: result.reps ?? 0,
+        };
+      });
+      flatSets.splice(0, flatSets.length, ...roundSets);
+      workoutSetup = {
+        type: setupType, amrapMode,
+        timeCapSeconds: Math.max(1, Number(timeCapMinutes) || 1) * 60,
+        restBetweenRounds,
+        restSeconds: defaultRestSeconds,
+        exercises: groups.map(({ exerciseId, exerciseName, sets }) => ({ exerciseId, exerciseName, repsTarget: Number(sets[0]?.reps) || defaultReps })),
+        results: setupResults,
+      };
+    } else if (setupType === "ladders") {
+      const rungResults = groups.flatMap((group) => group.sets.flatMap((set, index) => set.completed
+        ? [{ kind: "rung" as const, index: index + 1, exerciseId: group.exerciseId, reps: Number(set.reps) || 0, completed: true }]
+        : []));
+      flatSets.splice(0, flatSets.length, ...groups.flatMap((group) => group.sets.flatMap((set, index) => set.completed
+        ? [{ exerciseId: group.exerciseId, exerciseName: group.exerciseName, setNumber: index + 1, completed: true, modality: group.modality, reps: Number(set.reps) || 0 }]
+        : [])));
+      workoutSetup = {
+        type: setupType, ladderDirection, ladderStartReps: Number(ladderStartReps), ladderIncrement: Number(ladderIncrement), ladderStopAt: Number(ladderStopAt),
+        exercises: groups.map(({ exerciseId, exerciseName }) => ({ exerciseId, exerciseName })),
+        results: rungResults,
+      };
+    } else if (setupType === "for-time") {
+      const attemptResults = setupResults.filter((result) => result.kind === "attempt");
+      flatSets.splice(0, flatSets.length, ...attemptResults.filter((result) => result.exerciseId != null).map((result) => {
+        const group = groups.find((item) => item.exerciseId === result.exerciseId)!;
+        return { exerciseId: group.exerciseId, exerciseName: group.exerciseName, setNumber: result.index, completed: true, modality: group.modality, reps: result.reps ?? (Number(group.sets[0]?.reps) || 0) };
+      }));
+      workoutSetup = {
+        type: setupType,
+        ...(timeCapMinutes ? { timeCapSeconds: Math.max(1, Number(timeCapMinutes)) * 60 } : {}),
+        restSeconds: defaultRestSeconds,
+        exercises: groups.map(({ exerciseId, exerciseName, sets }) => ({ exerciseId, exerciseName, repsTarget: Number(sets[0]?.reps) || defaultReps })),
+        results: setupResults,
+      };
+    }
+
     createWorkout.mutate(
       {
         data: {
@@ -633,6 +1071,7 @@ export default function NewWorkout() {
           notes: !routineId && programName ? `Program: ${programName}` : undefined,
           date,
           durationMinutes: parseInt(duration) || Math.round(elapsedSec / 60) || undefined,
+          setup: workoutSetup,
           sets: flatSets,
         },
       },
@@ -645,6 +1084,94 @@ export default function NewWorkout() {
         },
       }
     );
+  };
+
+  const startIntervals = () => {
+    if (!groups.length) return;
+    const seconds = setupType === "emom" ? 60 : Math.max(1, Number(intervalMinutes) || 1) * 60;
+    setSetupResults([]);
+    setGroups((current) => current.map((group) => ({ ...group, sets: group.sets.map((set) => ({ ...set, completed: false })) })));
+    intervalDingsPlayed.current = new Set();
+    prepareRestAudio();
+    playWorkoutHorn();
+    setActiveInterval(1);
+    setIntervalRemaining(seconds);
+    intervalDeadline.current = Date.now() + seconds * 1000;
+  };
+
+  const confirmAmrapExercises = () => {
+    const cap = Number(timeCapMinutes);
+    if (!groups.length || groups.some((group) => !Number(group.sets[0]?.reps) || Number(group.sets[0]?.reps) < 1)) {
+      window.alert("Add at least one exercise and a positive reps target for each exercise.");
+      return;
+    }
+    if (!cap || cap < 1) {
+      window.alert("Enter a per-round time cap before confirming the exercises.");
+      return;
+    }
+    setAmrapExercisesConfirmed(true);
+    setAmrapRoundExpired(false);
+  };
+
+  const startAmrapRound = () => {
+    const seconds = Math.max(1, Number(timeCapMinutes) || 1) * 60;
+    if (!amrapExercisesConfirmed || groups.length === 0 || amrapRoundActive || restOpen) return;
+    setAmrapRoundExpired(false);
+    amrapRoundDingsPlayed.current = new Set();
+    prepareRestAudio();
+    playWorkoutHorn();
+    setAmrapRoundRemaining(seconds);
+    amrapRoundDeadline.current = Date.now() + seconds * 1000;
+    setAmrapRoundActive(true);
+  };
+
+  const completeAmrapRound = () => {
+    if (!amrapRoundActive || !groups.length || !groups.every((group) => group.sets[0]?.completed)) return;
+    amrapRoundDeadline.current = null;
+    setAmrapRoundActive(false);
+    setAmrapRoundRemaining(0);
+    playWorkoutHorn();
+    const completedRounds = new Set(setupResults.filter((item) => item.kind === "round").map((item) => item.index));
+    const index = completedRounds.size + 1;
+    setSetupResults((current) => [
+      ...current,
+      ...groups.map((group) => ({ kind: "round" as const, index, exerciseId: group.exerciseId, reps: Number(group.sets[0]?.reps) || 0, completed: true })),
+    ]);
+    setGroups((current) => current.map((group) => ({
+      ...group,
+      sets: group.sets.map((set) => ({ ...set, completed: false })),
+    })));
+    if (restBetweenRounds) startRestTimer();
+  };
+
+  const startForTimeAttempt = () => {
+    if (!groups.length || forTimeCountdown !== null || forTimeRunning) return;
+    prepareRestAudio();
+    forTimeCountdownDingsPlayed.current = new Set();
+    forTimeCapDingsPlayed.current = new Set();
+    setForTimeElapsed(0);
+    forTimeCountdownDeadline.current = Date.now() + 3000;
+    setForTimeCountdown(3);
+  };
+
+  const stopForTimeAttempt = () => {
+    if (!forTimeRunning || forTimeStart.current === null) return;
+    const elapsedSeconds = Math.min(
+      Math.floor((Date.now() - forTimeStart.current) / 1000),
+      timeCapMinutes ? Number(timeCapMinutes) * 60 : Number.MAX_SAFE_INTEGER,
+    );
+    setForTimeRunning(false);
+    forTimeStart.current = null;
+    setSetupResults((current) => {
+      const index = current.filter((result) => result.kind === "attempt" && result.exerciseId == null).length + 1;
+      return [
+        ...current,
+        { kind: "attempt", index, elapsedSeconds, completed: true },
+        ...groups.map((group) => ({ kind: "attempt" as const, index, exerciseId: group.exerciseId, reps: Number(group.sets[0]?.reps) || 0, completed: true })),
+      ];
+    });
+    playWorkoutHorn();
+    startRestTimer();
   };
 
   const workoutName = routine ? routine.name : programName || "Custom Workout";
@@ -735,6 +1262,150 @@ export default function NewWorkout() {
         </CardContent>
       </Card>
 
+      <Card className="border-border/50 shadow-sm bg-card">
+        <CardContent className="space-y-4 p-4">
+          <div className="space-y-1.5">
+            <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Workout Setup</label>
+            <Select value={setupType} onValueChange={(value) => {
+              const nextType = value as WorkoutSetup["type"];
+      if (nextType === "amrap" && amrapMode === "reps" && groups.length > 1
+                && !window.confirm("This setup uses one exercise. Keep the first exercise and remove the others from this workout?")) return;
+              setSetupType(nextType);
+              setSetupResults([]);
+              setActiveInterval(null);
+              intervalDeadline.current = null;
+      intervalDingsPlayed.current = new Set();
+      setAmrapExercisesConfirmed(false);
+      setAmrapRoundActive(false);
+      setAmrapRoundRemaining(0);
+      setAmrapRoundExpired(false);
+      amrapRoundDeadline.current = null;
+              setForTimeCountdown(null);
+              setForTimeRunning(false);
+              forTimeCountdownDeadline.current = null;
+              forTimeStart.current = null;
+              if (nextType === "strength") return;
+              setGroups((current) => {
+                const firstGroup = current[0];
+                if (!firstGroup) return [];
+                const ladderRungs = buildLadderRungs(ladderDirection, ladderStartReps, ladderIncrement, ladderStopAt);
+               if (nextType === "emom") {
+                 return current.map((group) => ({
+                   ...group,
+                   sets: Array.from({ length: 5 }, (_, index) => group.sets[index] ?? ({ weight: "", reps: defaultReps, durationSeconds: "", distanceKm: "", completed: false })),
+                 }));
+               }
+               if (nextType === "amrap" && amrapMode === "reps") {
+                  return [{ ...firstGroup, sets: Array.from({ length: 5 }, () => ({ weight: "", reps: "", durationSeconds: "", distanceKm: "", completed: false })) }];
+                }
+                if (nextType === "ladders") {
+                  return current.map((group) => ({ ...group, sets: ladderRungs.map((reps) => ({ weight: "", reps, durationSeconds: "", distanceKm: "", completed: false })) }));
+                }
+                return current.map((group) => ({
+                  ...group,
+                  sets: [{ weight: "", reps: defaultReps, durationSeconds: "", distanceKm: "", completed: false }],
+                }));
+              });
+            }}>
+              <SelectTrigger data-testid="select-workout-setup"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="strength">Strength</SelectItem>
+                <SelectItem value="emom">EMOM</SelectItem>
+                <SelectItem value="amrap">AMRAP</SelectItem>
+                <SelectItem value="ladders">Ladders</SelectItem>
+                <SelectItem value="for-time">For Time</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          {setupType === "amrap" && <div className="space-y-1.5">
+            <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">AMRAP Style</label>
+            <Select value={amrapMode} onValueChange={(value) => {
+              if (value === "reps" && groups.length > 1
+                && !window.confirm("AMRAP Reps uses one exercise. Keep the first exercise and remove the others?")) return;
+              setAmrapMode(value as "reps" | "rounds");
+              setSetupResults([]);
+              setAmrapExercisesConfirmed(false);
+              setAmrapRoundActive(false);
+              setAmrapRoundRemaining(0);
+              setAmrapRoundExpired(false);
+              amrapRoundDeadline.current = null;
+              setGroups((current) => {
+                if (!current.length) return [];
+                if (value === "reps") return [{ ...current[0], sets: Array.from({ length: 5 }, () => ({ weight: "", reps: "", durationSeconds: "", distanceKm: "", completed: false })) }];
+                return current.map((group) => ({ ...group, sets: [{ weight: "", reps: defaultReps, durationSeconds: "", distanceKm: "", completed: false }] }));
+              });
+            }}>
+              <SelectTrigger data-testid="select-amrap-mode"><SelectValue /></SelectTrigger>
+              <SelectContent><SelectItem value="reps">Reps</SelectItem><SelectItem value="rounds">Rounds</SelectItem></SelectContent>
+            </Select>
+          </div>}
+          {(setupType === "emom" || (setupType === "amrap" && amrapMode === "reps")) && <div className="space-y-1.5">
+            <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">{setupType === "emom" ? "Interval" : "Interval Duration (minutes)"}</label>
+            {setupType === "emom" ? <p className="rounded-lg bg-secondary/50 px-3 py-2 text-sm font-semibold">One-minute intervals · adjust each exercise below (5 by default)</p> : <Input data-testid="input-amrap-interval-minutes" type="number" min="1" max="1440" value={intervalMinutes} onChange={(event) => setIntervalMinutes(event.target.value)} />}
+          </div>}
+          {setupType === "ladders" && <div className="space-y-3">
+            <div className="space-y-1.5">
+              <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Ladder Direction</label>
+              <Select value={ladderDirection} onValueChange={(value) => updateLadderDirection(value as LadderDirection)}>
+                <SelectTrigger data-testid="select-ladder-direction"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="ascending">Ascending</SelectItem>
+                  <SelectItem value="descending">Descending</SelectItem>
+                  <SelectItem value="both">Both (Ascend then Descend)</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              <label className="space-y-1 text-[10px] font-black uppercase tracking-widest text-muted-foreground">Start<Input data-testid="input-ladder-start" type="number" min="1" max="100" value={ladderStartReps} onChange={(event) => updateLadderConfig("start", event.target.value)} /></label>
+              <label className="space-y-1 text-[10px] font-black uppercase tracking-widest text-muted-foreground">{ladderDirection === "descending" ? "Decrement" : "Increment"}<Input data-testid="input-ladder-increment" type="number" min="1" max="100" value={ladderIncrement} onChange={(event) => updateLadderConfig("increment", event.target.value)} /></label>
+              <label className="space-y-1 text-[10px] font-black uppercase tracking-widest text-muted-foreground">{ladderDirection === "both" ? "Peak" : "Stop At"}<Input data-testid="input-ladder-stop" type="number" min="1" max="100" value={ladderStopAt} onChange={(event) => updateLadderConfig("stop", event.target.value)} /></label>
+              {groups.length > 0 && <p className="col-span-3 text-[10px] font-medium normal-case tracking-normal text-muted-foreground">Changing the ladder updates the exercise rung rows below.</p>}
+            </div>
+          </div>}
+          {(setupType === "for-time" || (setupType === "amrap" && amrapMode === "rounds")) && <div className="space-y-1.5">
+            <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">{setupType === "for-time" ? "Time Cap (minutes · optional)" : "Per-round Time Cap (minutes)"}</label>
+            <Input data-testid="input-workout-time-cap" type="number" min="1" max="1440" value={timeCapMinutes} disabled={isAmrapRounds && amrapRoundActive} onChange={(event) => {
+              setTimeCapMinutes(event.target.value);
+              if (isAmrapRounds) setAmrapExercisesConfirmed(false);
+            }} placeholder="No cap" />
+          </div>}
+          {setupType === "amrap" && amrapMode === "rounds" && <Button type="button" variant="outline" className="w-full" onClick={() => setRestBetweenRounds((value) => !value)} aria-pressed={restBetweenRounds} data-testid="toggle-amrap-rest">
+            {restBetweenRounds ? "Rest timer between rounds: On" : "Rest timer between rounds: Off"}
+          </Button>}
+          {setupType === "emom" || (setupType === "amrap" && amrapMode === "reps") ? <div className="rounded-xl border border-primary/20 bg-primary/5 p-3">
+            {activeInterval === null
+              ? <Button type="button" onClick={startIntervals} disabled={groups.length === 0} data-testid="button-start-intervals">Start {totalWorkoutIntervals} timed intervals</Button>
+              : <p className="font-bold text-primary" role="timer" data-testid="text-interval-timer">
+                {setupType === "emom" && activeIntervalPosition
+                  ? `Interval ${activeInterval} of ${totalWorkoutIntervals} · ${groups[activeIntervalPosition.groupIndex].exerciseName} (${activeIntervalPosition.setIndex + 1}/${groups[activeIntervalPosition.groupIndex].sets.length})`
+                  : `Interval ${activeInterval} of ${totalWorkoutIntervals}`} · {formatElapsed(intervalRemaining)}
+              </p>}
+          </div> : null}
+          {isAmrapRounds && <div className="rounded-xl border border-primary/20 bg-primary/5 p-3 space-y-2">
+            {amrapRoundActive
+              ? <p className="font-bold text-primary" role="timer" data-testid="text-amrap-round-timer">Round {nextAmrapRound} · {formatElapsed(amrapRoundRemaining)}</p>
+              : amrapExercisesConfirmed
+                ? <Button type="button" onClick={startAmrapRound} disabled={restOpen} data-testid="button-start-amrap-round">Start Round {nextAmrapRound}</Button>
+                : <p className="text-sm text-muted-foreground">Confirm the exercise list below to start a timed round.</p>}
+            {amrapRoundExpired && <p className="text-xs font-semibold text-destructive" role="status">Time cap reached. This round was not completed.</p>}
+            <Button type="button" variant="outline" onClick={completeAmrapRound} disabled={!amrapRoundActive || !groups.length || !groups.every((group) => group.sets[0]?.completed)} data-testid="button-complete-amrap-round">
+              Complete Round
+            </Button>
+          </div>}
+          {setupType === "for-time" && <div className="rounded-xl border border-primary/20 bg-primary/5 p-3">
+            <p className="mb-2 text-sm font-bold" aria-live="polite">
+              {forTimeCountdown !== null ? `Get ready · ${forTimeCountdown}` : forTimeRunning ? `Attempt · ${formatElapsed(forTimeElapsed)}` : `${setupResults.filter((result) => result.kind === "attempt" && result.exerciseId == null).length} attempts recorded`}
+            </p>
+            {forTimeRunning
+              ? <Button type="button" variant="destructive" onClick={stopForTimeAttempt} data-testid="button-stop-for-time">Stop attempt</Button>
+              : <Button type="button" onClick={startForTimeAttempt} disabled={groups.length === 0 || forTimeCountdown !== null} data-testid="button-start-for-time">Start attempt · 3 second countdown</Button>}
+          </div>}
+          {setupType !== "strength" && <p className="text-xs text-muted-foreground">
+            Add movement exercises below. {setupType === "for-time" ? "Edit each round’s rep targets before starting." : "Each movement keeps its own logged results."}
+          </p>}
+        </CardContent>
+      </Card>
+
       {/* Exercise blocks */}
       {groups.length === 0 ? (
         <div data-testid="empty-workout-exercises" className="text-center py-14 bg-card rounded-2xl border border-dashed border-border">
@@ -759,18 +1430,28 @@ export default function NewWorkout() {
                 if (node) doneButtonRefs.current.set(key, node);
                 else doneButtonRefs.current.delete(key);
               }}
+              setupType={setupType}
+              onChangeIntervalCount={updateEmomIntervalCount}
+              locked={isAmrapRounds && amrapExercisesConfirmed}
+              repsOnly={setupType !== "strength"}
             />
           ))}
         </div>
       )}
 
+      {isAmrapRounds && <div className="flex justify-center">
+        {amrapExercisesConfirmed
+          ? <Button type="button" variant="outline" disabled={amrapRoundActive || restOpen} onClick={() => setAmrapExercisesConfirmed(false)} data-testid="button-edit-amrap-exercises">Edit exercise list</Button>
+          : <Button type="button" disabled={!groups.length || !Number(timeCapMinutes) || groups.some((group) => !Number(group.sets[0]?.reps) || Number(group.sets[0]?.reps) < 1)} onClick={confirmAmrapExercises} data-testid="button-confirm-amrap-exercises">Confirm exercise list</Button>}
+      </div>}
+
       {/* Exercise picker */}
-      <ExercisePicker
-        exercises={exercises ?? []}
-        onAdd={addExercise}
-        onCreate={(name) => { setCustomExerciseName(name); setCreateExerciseOpen(true); }}
-        searchInputRef={exerciseSearchRef}
-      />
+      {!(isAmrapRounds && amrapExercisesConfirmed) && <ExercisePicker
+          exercises={exercises ?? []}
+          onAdd={addExercise}
+          onCreate={(name) => { setCustomExerciseName(name); setCreateExerciseOpen(true); }}
+          searchInputRef={exerciseSearchRef}
+        />}
       <ExerciseCreator
         open={createExerciseOpen}
         onOpenChange={setCreateExerciseOpen}

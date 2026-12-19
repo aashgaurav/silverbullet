@@ -20,8 +20,7 @@ const defaultCategoryForModality = (value: string) => {
 const modalityOptions = [
   ["strength", "Strength"], ["power", "Power"], ["cardio", "Cardio"],
   ["hypertrophy", "Hypertrophy"], ["yoga", "Yoga"], ["stretching", "Stretching"],
-  ["hiit", "HIIT"], ["amrap", "AMRAP"], ["emom", "EMOM"], ["ladders", "Ladders"],
-  ["for-time", "For Time"],
+  ["hiit", "HIIT"],
 ] as const;
 const equipmentLabel = (item: string) => {
   if (item === "plate") return "Weight Plate";

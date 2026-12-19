@@ -187,11 +187,6 @@ export const ExerciseInputModality = {
   yoga: 'yoga',
   stretching: 'stretching',
   hiit: 'hiit',
-  amrap: 'amrap',
-  emom: 'emom',
-  ladders: 'ladders',
-  'for-time': 'for-time',
-  timed: 'timed',
 } as const;
 
 export interface ExerciseInput {
@@ -225,11 +220,6 @@ export const ExerciseUpdateModality = {
   yoga: 'yoga',
   stretching: 'stretching',
   hiit: 'hiit',
-  amrap: 'amrap',
-  emom: 'emom',
-  ladders: 'ladders',
-  'for-time': 'for-time',
-  timed: 'timed',
 } as const;
 
 export interface ExerciseUpdate {
@@ -337,6 +327,119 @@ export interface RoutineUpdate {
   exercises?: RoutineExerciseInput[];
 }
 
+export type WorkoutSetupType = typeof WorkoutSetupType[keyof typeof WorkoutSetupType];
+
+
+export const WorkoutSetupType = {
+  strength: 'strength',
+  emom: 'emom',
+  amrap: 'amrap',
+  ladders: 'ladders',
+  'for-time': 'for-time',
+} as const;
+
+export type WorkoutSetupAmrapMode = typeof WorkoutSetupAmrapMode[keyof typeof WorkoutSetupAmrapMode];
+
+
+export const WorkoutSetupAmrapMode = {
+  reps: 'reps',
+  rounds: 'rounds',
+} as const;
+
+export type WorkoutSetupLadderDirection = typeof WorkoutSetupLadderDirection[keyof typeof WorkoutSetupLadderDirection];
+
+
+export const WorkoutSetupLadderDirection = {
+  ascending: 'ascending',
+  descending: 'descending',
+  both: 'both',
+} as const;
+
+export interface WorkoutSetupExercise {
+  /** @minimum 1 */
+  exerciseId: number;
+  /** @minLength 1 */
+  exerciseName: string;
+  /**
+     * @minimum 1
+     * @maximum 100
+     */
+  intervalCount?: number;
+  /**
+     * @minimum 1
+     * @maximum 10000
+     */
+  repsTarget?: number;
+}
+
+export type WorkoutSetupResultKind = typeof WorkoutSetupResultKind[keyof typeof WorkoutSetupResultKind];
+
+
+export const WorkoutSetupResultKind = {
+  interval: 'interval',
+  round: 'round',
+  rung: 'rung',
+  attempt: 'attempt',
+} as const;
+
+export interface WorkoutSetupResult {
+  kind: WorkoutSetupResultKind;
+  /** @minimum 1 */
+  index: number;
+  /** @minimum 1 */
+  exerciseId?: number;
+  /**
+     * @minimum 0
+     * @maximum 10000
+     */
+  reps?: number;
+  /**
+     * @minimum 0
+     * @maximum 86400
+     */
+  elapsedSeconds?: number;
+  completed?: boolean;
+}
+
+export interface WorkoutSetup {
+  type: WorkoutSetupType;
+  amrapMode?: WorkoutSetupAmrapMode;
+  /**
+     * @minimum 1
+     * @maximum 86400
+     */
+  intervalSeconds?: number;
+  ladderDirection?: WorkoutSetupLadderDirection;
+  /**
+     * @minimum 1
+     * @maximum 100
+     */
+  ladderStartReps?: number;
+  /**
+     * @minimum 1
+     * @maximum 100
+     */
+  ladderIncrement?: number;
+  /**
+     * @minimum 1
+     * @maximum 100
+     */
+  ladderStopAt?: number;
+  /**
+     * @minimum 1
+     * @maximum 86400
+     */
+  timeCapSeconds?: number;
+  /**
+     * @minimum 0
+     * @maximum 3600
+     */
+  restSeconds?: number;
+  restBetweenRounds?: boolean;
+  exercises?: WorkoutSetupExercise[];
+  results?: WorkoutSetupResult[];
+}
+
 export type WorkoutSetModality = typeof WorkoutSetModality[keyof typeof WorkoutSetModality];
 
 
@@ -389,6 +492,7 @@ export interface Workout {
   durationMinutes?: number | null;
   /** @nullable */
   notes?: string | null;
+  setup?: WorkoutSetup | null;
   sets: WorkoutSet[];
   totalVolume: number;
   createdAt: string;
@@ -431,6 +535,7 @@ export interface WorkoutInput {
   date: string;
   durationMinutes?: number;
   notes?: string;
+  setup?: WorkoutSetup;
   sets?: WorkoutSetInput[];
 }
 
@@ -440,6 +545,7 @@ export interface WorkoutUpdate {
   date?: string;
   durationMinutes?: number;
   notes?: string;
+  setup?: WorkoutSetup | null;
   sets?: WorkoutSetInput[];
 }
 

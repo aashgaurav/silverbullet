@@ -12,7 +12,7 @@ import {
   workoutsTable,
 } from "@workspace/db";
 import { daysBetweenIsoDates, formatDateInTimezone, isValidIsoDate } from "./timezone";
-import type { ExerciseModality, RoutineExercise, WorkoutSet } from "../routes/types";
+import type { ExerciseModality, RoutineExercise, WorkoutSet, WorkoutSetup } from "../routes/types";
 
 export type ExportCategory =
   | "workouts"
@@ -176,6 +176,7 @@ export async function buildFitnessExport(params: {
         date: w.date,
         durationMinutes: w.durationMinutes ?? null,
         notes: w.notes ?? null,
+        setup: (w.setup as WorkoutSetup | null) ?? null,
         sets,
         totalVolume: w.totalVolume ?? 0,
         createdAt: w.createdAt.toISOString(),
@@ -187,7 +188,7 @@ export async function buildFitnessExport(params: {
     if (format === "csv") {
       const headers = [
         "workout_id", "date", "routine_id", "routine_name", "gym_profile_id", "gym_profile_name", "duration_minutes", "total_volume_kg",
-        "workout_notes", "set_order", "exercise_id", "exercise_name", "modality", "set_number",
+        "workout_notes", "setup", "set_order", "exercise_id", "exercise_name", "modality", "set_number",
         "reps", "weight_kg", "rpe", "duration_seconds", "distance_km", "completed", "created_at",
       ];
       const csvRows: string[][] = [];
@@ -196,7 +197,7 @@ export async function buildFitnessExport(params: {
           csvRows.push([
             csvCell(w.id), csvCell(w.date), csvCell(w.routineId), csvCell(w.routineName),
             csvCell(w.gymProfileId), csvCell(w.gymProfileName),
-            csvCell(w.durationMinutes), csvCell(w.totalVolume), csvCell(w.notes),
+            csvCell(w.durationMinutes), csvCell(w.totalVolume), csvCell(w.notes), csvCell(w.setup ? JSON.stringify(w.setup) : ""),
             "", "", "", "", "", "", "", "", "", "", "", csvCell(w.createdAt),
           ]);
         } else {
@@ -204,7 +205,7 @@ export async function buildFitnessExport(params: {
             csvRows.push([
               csvCell(w.id), csvCell(w.date), csvCell(w.routineId), csvCell(w.routineName),
               csvCell(w.gymProfileId), csvCell(w.gymProfileName),
-              csvCell(w.durationMinutes), csvCell(w.totalVolume), csvCell(w.notes),
+              csvCell(w.durationMinutes), csvCell(w.totalVolume), csvCell(w.notes), csvCell(w.setup ? JSON.stringify(w.setup) : ""),
               csvCell(idx + 1), csvCell(s.exerciseId), csvCell(s.exerciseName), csvCell(s.modality),
               csvCell(s.setNumber), csvCell(s.reps), csvCell(s.weight), csvCell(s.rpe),
               csvCell(s.durationSeconds), csvCell(s.distanceKm), csvCell(s.completed), csvCell(w.createdAt),

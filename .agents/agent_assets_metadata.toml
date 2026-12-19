@@ -47,7 +47,6 @@ mtime_ms = 1797608480312
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:726c8390-4971-4ad6-a767-9f07037cd346/ff730b23-ddf8-48e1-b4cf-16ea22b246cc/7296c58a-6971-4355-a009-8ea17c5f5994"
 storage_version_token = "1797608565082413"
 content_type = "text/csv"
-
 [[outputs]]
 id = "POHBLafP1WAhBnJeyM3_E"
 uri = "file://.agents/outputs/dependabot-alerts-open-2026-12-19.csv"

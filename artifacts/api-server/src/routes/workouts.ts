@@ -13,8 +13,9 @@ import {
   UpdateWorkoutResponse,
   GetWeeklyWorkoutStatsResponse,
 } from "@workspace/api-zod";
-import type { ExerciseModality, WorkoutSet } from "./types";
+import type { ExerciseModality, WorkoutSet, WorkoutSetup } from "./types";
 import { getOwnedWorkoutGym } from "../lib/workout-gym";
+import { validateWorkoutSetup } from "../lib/workout-setup";
 
 const router: IRouter = Router();
 
@@ -127,6 +128,7 @@ router.get("/workouts", async (req, res): Promise<void> => {
     date: w.date,
     durationMinutes: w.durationMinutes ?? null,
     notes: w.notes ?? null,
+    setup: (w.setup as WorkoutSetup | null) ?? null,
     sets: normalizedSets[index],
     totalVolume: w.totalVolume ?? 0,
     createdAt: w.createdAt.toISOString(),
@@ -142,7 +144,16 @@ router.post("/workouts", async (req, res): Promise<void> => {
 
   const rawSets = (parsed.data.sets as WorkoutSet[]) || [];
   const userId = req.appUser!.clerkUserId;
-  if (!await ownsExerciseIds(rawSets.map((set) => set.exerciseId), userId)) {
+  const setup = parsed.data.setup as WorkoutSetup | undefined;
+  const setupError = validateWorkoutSetup(setup);
+  if (setupError) {
+    res.status(400).json({ error: setupError });
+    return;
+  }
+  if (!await ownsExerciseIds([
+    ...rawSets.map((set) => set.exerciseId),
+    ...(setup?.exercises ?? []).map((exercise) => exercise.exerciseId),
+  ], userId)) {
     res.status(400).json({ error: "Workout contains an unavailable exercise" });
     return;
   }
@@ -174,6 +185,7 @@ router.post("/workouts", async (req, res): Promise<void> => {
     date: (parsed.data.date ?? new Date().toISOString()).split("T")[0],
     durationMinutes: parsed.data.durationMinutes ?? null,
     notes: parsed.data.notes ?? null,
+    setup: setup ?? null,
     sets: sets as unknown[],
     totalVolume,
   }).returning();
@@ -191,6 +203,7 @@ router.post("/workouts", async (req, res): Promise<void> => {
     gymProfileName: workout.gymProfileName ?? null,
     durationMinutes: workout.durationMinutes ?? null,
     notes: workout.notes ?? null,
+    setup: (workout.setup as WorkoutSetup | null) ?? null,
     sets: (workout.sets as WorkoutSet[]) || [],
     totalVolume: workout.totalVolume ?? 0,
     createdAt: workout.createdAt.toISOString(),
@@ -228,6 +241,7 @@ router.get("/workouts/:id", async (req, res): Promise<void> => {
     gymProfileName: workout.gymProfileName ?? null,
     durationMinutes: workout.durationMinutes ?? null,
     notes: workout.notes ?? null,
+    setup: (workout.setup as WorkoutSetup | null) ?? null,
     sets,
     totalVolume: workout.totalVolume ?? 0,
     createdAt: workout.createdAt.toISOString(),
@@ -265,6 +279,19 @@ router.patch("/workouts/:id", async (req, res): Promise<void> => {
   if (parsed.data.date !== undefined) updateData.date = parsed.data.date;
   if (parsed.data.durationMinutes !== undefined) updateData.durationMinutes = parsed.data.durationMinutes;
   if (parsed.data.notes !== undefined) updateData.notes = parsed.data.notes;
+  if (parsed.data.setup !== undefined) {
+    const setup = parsed.data.setup as WorkoutSetup | null;
+    const setupError = validateWorkoutSetup(setup);
+    if (setupError) {
+      res.status(400).json({ error: setupError });
+      return;
+    }
+    if (setup && !await ownsExerciseIds(setup.exercises?.map((exercise) => exercise.exerciseId) ?? [], req.appUser!.clerkUserId)) {
+      res.status(400).json({ error: "Workout setup contains an unavailable exercise" });
+      return;
+    }
+    updateData.setup = setup;
+  }
   if (parsed.data.sets !== undefined) {
     const userId = req.appUser!.clerkUserId;
     if (!await ownsExerciseIds(parsed.data.sets.map((set) => set.exerciseId), userId)) {
@@ -300,6 +327,7 @@ router.patch("/workouts/:id", async (req, res): Promise<void> => {
     gymProfileName: workout.gymProfileName ?? null,
     durationMinutes: workout.durationMinutes ?? null,
     notes: workout.notes ?? null,
+    setup: (workout.setup as WorkoutSetup | null) ?? null,
     sets,
     totalVolume: workout.totalVolume ?? 0,
     createdAt: workout.createdAt.toISOString(),

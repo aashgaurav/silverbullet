@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { WorkoutSet } from './workoutSet';
+import type { WorkoutSetup } from './workoutSetup';
 
 export interface Workout {
   id: number;
@@ -22,6 +23,7 @@ export interface Workout {
   durationMinutes?: number | null;
   /** @nullable */
   notes?: string | null;
+  setup?: WorkoutSetup | null;
   sets: WorkoutSet[];
   totalVolume: number;
   createdAt: string;

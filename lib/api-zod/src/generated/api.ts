@@ -220,7 +220,7 @@ export const CreateExerciseBody = zod.object({
   "category": zod.string(),
   "primaryExerciseClassification": zod.string().nullish(),
   "difficultyLevel": zod.string().nullish(),
-  "modality": zod.enum(['strength', 'power', 'cardio', 'hypertrophy', 'yoga', 'stretching', 'hiit', 'amrap', 'emom', 'ladders', 'for-time', 'timed']).optional(),
+  "modality": zod.enum(['strength', 'power', 'cardio', 'hypertrophy', 'yoga', 'stretching', 'hiit']).optional(),
   "secondaryMuscles": zod.array(zod.string()).optional(),
   "equipment": zod.string().optional(),
   "primaryEquipment": zod.string().nullish(),
@@ -279,7 +279,7 @@ export const UpdateExerciseBody = zod.object({
   "category": zod.string().optional(),
   "primaryExerciseClassification": zod.string().nullish(),
   "difficultyLevel": zod.string().nullish(),
-  "modality": zod.enum(['strength', 'power', 'cardio', 'hypertrophy', 'yoga', 'stretching', 'hiit', 'amrap', 'emom', 'ladders', 'for-time', 'timed']).optional(),
+  "modality": zod.enum(['strength', 'power', 'cardio', 'hypertrophy', 'yoga', 'stretching', 'hiit']).optional(),
   "secondaryMuscles": zod.array(zod.string()).optional(),
   "equipment": zod.string().optional(),
   "primaryEquipment": zod.string().nullish(),
@@ -551,6 +551,46 @@ export const ListWorkoutsQueryParams = zod.object({
   "offset": zod.coerce.number().int().optional()
 })
 
+export const listWorkoutsResponseSetupOneIntervalSecondsMin = 1;
+export const listWorkoutsResponseSetupOneIntervalSecondsMax = 86400;
+
+export const listWorkoutsResponseSetupOneLadderStartRepsMin = 1;
+export const listWorkoutsResponseSetupOneLadderStartRepsMax = 100;
+
+export const listWorkoutsResponseSetupOneLadderIncrementMin = 1;
+export const listWorkoutsResponseSetupOneLadderIncrementMax = 100;
+
+export const listWorkoutsResponseSetupOneLadderStopAtMin = 1;
+export const listWorkoutsResponseSetupOneLadderStopAtMax = 100;
+
+export const listWorkoutsResponseSetupOneTimeCapSecondsMin = 1;
+export const listWorkoutsResponseSetupOneTimeCapSecondsMax = 86400;
+
+export const listWorkoutsResponseSetupOneRestSecondsMin = 0;
+export const listWorkoutsResponseSetupOneRestSecondsMax = 3600;
+
+export const listWorkoutsResponseSetupOneExercisesItemExerciseIdMin = 1;
+
+export const listWorkoutsResponseSetupOneExercisesItemExerciseNameMin = 1;
+
+export const listWorkoutsResponseSetupOneExercisesItemIntervalCountMin = 1;
+export const listWorkoutsResponseSetupOneExercisesItemIntervalCountMax = 100;
+
+export const listWorkoutsResponseSetupOneExercisesItemRepsTargetMin = 1;
+export const listWorkoutsResponseSetupOneExercisesItemRepsTargetMax = 10000;
+
+export const listWorkoutsResponseSetupOneResultsItemIndexMin = 1;
+
+export const listWorkoutsResponseSetupOneResultsItemExerciseIdMin = 1;
+
+export const listWorkoutsResponseSetupOneResultsItemRepsMin = 0;
+export const listWorkoutsResponseSetupOneResultsItemRepsMax = 10000;
+
+export const listWorkoutsResponseSetupOneResultsItemElapsedSecondsMin = 0;
+export const listWorkoutsResponseSetupOneResultsItemElapsedSecondsMax = 86400;
+
+
+
 export const ListWorkoutsResponseItem = zod.object({
   "id": zod.int(),
   "routineId": zod.int().nullish(),
@@ -560,6 +600,32 @@ export const ListWorkoutsResponseItem = zod.object({
   "date": zod.string(),
   "durationMinutes": zod.int().nullish(),
   "notes": zod.string().nullish(),
+  "setup": zod.union([zod.object({
+  "type": zod.enum(['strength', 'emom', 'amrap', 'ladders', 'for-time']),
+  "amrapMode": zod.enum(['reps', 'rounds']).optional(),
+  "intervalSeconds": zod.int().min(listWorkoutsResponseSetupOneIntervalSecondsMin).max(listWorkoutsResponseSetupOneIntervalSecondsMax).optional(),
+  "ladderDirection": zod.enum(['ascending', 'descending', 'both']).optional(),
+  "ladderStartReps": zod.int().min(listWorkoutsResponseSetupOneLadderStartRepsMin).max(listWorkoutsResponseSetupOneLadderStartRepsMax).optional(),
+  "ladderIncrement": zod.int().min(listWorkoutsResponseSetupOneLadderIncrementMin).max(listWorkoutsResponseSetupOneLadderIncrementMax).optional(),
+  "ladderStopAt": zod.int().min(listWorkoutsResponseSetupOneLadderStopAtMin).max(listWorkoutsResponseSetupOneLadderStopAtMax).optional(),
+  "timeCapSeconds": zod.int().min(listWorkoutsResponseSetupOneTimeCapSecondsMin).max(listWorkoutsResponseSetupOneTimeCapSecondsMax).optional(),
+  "restSeconds": zod.int().min(listWorkoutsResponseSetupOneRestSecondsMin).max(listWorkoutsResponseSetupOneRestSecondsMax).optional(),
+  "restBetweenRounds": zod.boolean().optional(),
+  "exercises": zod.array(zod.object({
+  "exerciseId": zod.int().min(listWorkoutsResponseSetupOneExercisesItemExerciseIdMin),
+  "exerciseName": zod.string().min(listWorkoutsResponseSetupOneExercisesItemExerciseNameMin),
+  "intervalCount": zod.int().min(listWorkoutsResponseSetupOneExercisesItemIntervalCountMin).max(listWorkoutsResponseSetupOneExercisesItemIntervalCountMax).optional(),
+  "repsTarget": zod.int().min(listWorkoutsResponseSetupOneExercisesItemRepsTargetMin).max(listWorkoutsResponseSetupOneExercisesItemRepsTargetMax).optional()
+})).optional(),
+  "results": zod.array(zod.object({
+  "kind": zod.enum(['interval', 'round', 'rung', 'attempt']),
+  "index": zod.int().min(listWorkoutsResponseSetupOneResultsItemIndexMin),
+  "exerciseId": zod.int().min(listWorkoutsResponseSetupOneResultsItemExerciseIdMin).optional(),
+  "reps": zod.int().min(listWorkoutsResponseSetupOneResultsItemRepsMin).max(listWorkoutsResponseSetupOneResultsItemRepsMax).optional(),
+  "elapsedSeconds": zod.int().min(listWorkoutsResponseSetupOneResultsItemElapsedSecondsMin).max(listWorkoutsResponseSetupOneResultsItemElapsedSecondsMax).optional(),
+  "completed": zod.boolean().optional()
+})).optional()
+}),zod.null()]).optional(),
   "sets": zod.array(zod.object({
   "exerciseId": zod.int(),
   "exerciseName": zod.string().nullish(),
@@ -581,12 +647,78 @@ export const ListWorkoutsResponse = zod.array(ListWorkoutsResponseItem)
 /**
  * @summary Log a workout session
  */
+export const createWorkoutBodySetupIntervalSecondsMin = 1;
+export const createWorkoutBodySetupIntervalSecondsMax = 86400;
+
+export const createWorkoutBodySetupLadderStartRepsMin = 1;
+export const createWorkoutBodySetupLadderStartRepsMax = 100;
+
+export const createWorkoutBodySetupLadderIncrementMin = 1;
+export const createWorkoutBodySetupLadderIncrementMax = 100;
+
+export const createWorkoutBodySetupLadderStopAtMin = 1;
+export const createWorkoutBodySetupLadderStopAtMax = 100;
+
+export const createWorkoutBodySetupTimeCapSecondsMin = 1;
+export const createWorkoutBodySetupTimeCapSecondsMax = 86400;
+
+export const createWorkoutBodySetupRestSecondsMin = 0;
+export const createWorkoutBodySetupRestSecondsMax = 3600;
+
+export const createWorkoutBodySetupExercisesItemExerciseIdMin = 1;
+
+export const createWorkoutBodySetupExercisesItemExerciseNameMin = 1;
+
+export const createWorkoutBodySetupExercisesItemIntervalCountMin = 1;
+export const createWorkoutBodySetupExercisesItemIntervalCountMax = 100;
+
+export const createWorkoutBodySetupExercisesItemRepsTargetMin = 1;
+export const createWorkoutBodySetupExercisesItemRepsTargetMax = 10000;
+
+export const createWorkoutBodySetupResultsItemIndexMin = 1;
+
+export const createWorkoutBodySetupResultsItemExerciseIdMin = 1;
+
+export const createWorkoutBodySetupResultsItemRepsMin = 0;
+export const createWorkoutBodySetupResultsItemRepsMax = 10000;
+
+export const createWorkoutBodySetupResultsItemElapsedSecondsMin = 0;
+export const createWorkoutBodySetupResultsItemElapsedSecondsMax = 86400;
+
+
+
 export const CreateWorkoutBody = zod.object({
   "routineId": zod.int().optional(),
   "gymProfileId": zod.int().optional(),
   "date": zod.string(),
   "durationMinutes": zod.int().optional(),
   "notes": zod.string().optional(),
+  "setup": zod.object({
+  "type": zod.enum(['strength', 'emom', 'amrap', 'ladders', 'for-time']),
+  "amrapMode": zod.enum(['reps', 'rounds']).optional(),
+  "intervalSeconds": zod.int().min(createWorkoutBodySetupIntervalSecondsMin).max(createWorkoutBodySetupIntervalSecondsMax).optional(),
+  "ladderDirection": zod.enum(['ascending', 'descending', 'both']).optional(),
+  "ladderStartReps": zod.int().min(createWorkoutBodySetupLadderStartRepsMin).max(createWorkoutBodySetupLadderStartRepsMax).optional(),
+  "ladderIncrement": zod.int().min(createWorkoutBodySetupLadderIncrementMin).max(createWorkoutBodySetupLadderIncrementMax).optional(),
+  "ladderStopAt": zod.int().min(createWorkoutBodySetupLadderStopAtMin).max(createWorkoutBodySetupLadderStopAtMax).optional(),
+  "timeCapSeconds": zod.int().min(createWorkoutBodySetupTimeCapSecondsMin).max(createWorkoutBodySetupTimeCapSecondsMax).optional(),
+  "restSeconds": zod.int().min(createWorkoutBodySetupRestSecondsMin).max(createWorkoutBodySetupRestSecondsMax).optional(),
+  "restBetweenRounds": zod.boolean().optional(),
+  "exercises": zod.array(zod.object({
+  "exerciseId": zod.int().min(createWorkoutBodySetupExercisesItemExerciseIdMin),
+  "exerciseName": zod.string().min(createWorkoutBodySetupExercisesItemExerciseNameMin),
+  "intervalCount": zod.int().min(createWorkoutBodySetupExercisesItemIntervalCountMin).max(createWorkoutBodySetupExercisesItemIntervalCountMax).optional(),
+  "repsTarget": zod.int().min(createWorkoutBodySetupExercisesItemRepsTargetMin).max(createWorkoutBodySetupExercisesItemRepsTargetMax).optional()
+})).optional(),
+  "results": zod.array(zod.object({
+  "kind": zod.enum(['interval', 'round', 'rung', 'attempt']),
+  "index": zod.int().min(createWorkoutBodySetupResultsItemIndexMin),
+  "exerciseId": zod.int().min(createWorkoutBodySetupResultsItemExerciseIdMin).optional(),
+  "reps": zod.int().min(createWorkoutBodySetupResultsItemRepsMin).max(createWorkoutBodySetupResultsItemRepsMax).optional(),
+  "elapsedSeconds": zod.int().min(createWorkoutBodySetupResultsItemElapsedSecondsMin).max(createWorkoutBodySetupResultsItemElapsedSecondsMax).optional(),
+  "completed": zod.boolean().optional()
+})).optional()
+}).optional(),
   "sets": zod.array(zod.object({
   "exerciseId": zod.int(),
   "exerciseName": zod.string().optional(),
@@ -601,6 +733,46 @@ export const CreateWorkoutBody = zod.object({
 })).optional()
 })
 
+export const createWorkoutResponseSetupOneIntervalSecondsMin = 1;
+export const createWorkoutResponseSetupOneIntervalSecondsMax = 86400;
+
+export const createWorkoutResponseSetupOneLadderStartRepsMin = 1;
+export const createWorkoutResponseSetupOneLadderStartRepsMax = 100;
+
+export const createWorkoutResponseSetupOneLadderIncrementMin = 1;
+export const createWorkoutResponseSetupOneLadderIncrementMax = 100;
+
+export const createWorkoutResponseSetupOneLadderStopAtMin = 1;
+export const createWorkoutResponseSetupOneLadderStopAtMax = 100;
+
+export const createWorkoutResponseSetupOneTimeCapSecondsMin = 1;
+export const createWorkoutResponseSetupOneTimeCapSecondsMax = 86400;
+
+export const createWorkoutResponseSetupOneRestSecondsMin = 0;
+export const createWorkoutResponseSetupOneRestSecondsMax = 3600;
+
+export const createWorkoutResponseSetupOneExercisesItemExerciseIdMin = 1;
+
+export const createWorkoutResponseSetupOneExercisesItemExerciseNameMin = 1;
+
+export const createWorkoutResponseSetupOneExercisesItemIntervalCountMin = 1;
+export const createWorkoutResponseSetupOneExercisesItemIntervalCountMax = 100;
+
+export const createWorkoutResponseSetupOneExercisesItemRepsTargetMin = 1;
+export const createWorkoutResponseSetupOneExercisesItemRepsTargetMax = 10000;
+
+export const createWorkoutResponseSetupOneResultsItemIndexMin = 1;
+
+export const createWorkoutResponseSetupOneResultsItemExerciseIdMin = 1;
+
+export const createWorkoutResponseSetupOneResultsItemRepsMin = 0;
+export const createWorkoutResponseSetupOneResultsItemRepsMax = 10000;
+
+export const createWorkoutResponseSetupOneResultsItemElapsedSecondsMin = 0;
+export const createWorkoutResponseSetupOneResultsItemElapsedSecondsMax = 86400;
+
+
+
 export const CreateWorkoutResponse = zod.object({
   "id": zod.int(),
   "routineId": zod.int().nullish(),
@@ -610,6 +782,32 @@ export const CreateWorkoutResponse = zod.object({
   "date": zod.string(),
   "durationMinutes": zod.int().nullish(),
   "notes": zod.string().nullish(),
+  "setup": zod.union([zod.object({
+  "type": zod.enum(['strength', 'emom', 'amrap', 'ladders', 'for-time']),
+  "amrapMode": zod.enum(['reps', 'rounds']).optional(),
+  "intervalSeconds": zod.int().min(createWorkoutResponseSetupOneIntervalSecondsMin).max(createWorkoutResponseSetupOneIntervalSecondsMax).optional(),
+  "ladderDirection": zod.enum(['ascending', 'descending', 'both']).optional(),
+  "ladderStartReps": zod.int().min(createWorkoutResponseSetupOneLadderStartRepsMin).max(createWorkoutResponseSetupOneLadderStartRepsMax).optional(),
+  "ladderIncrement": zod.int().min(createWorkoutResponseSetupOneLadderIncrementMin).max(createWorkoutResponseSetupOneLadderIncrementMax).optional(),
+  "ladderStopAt": zod.int().min(createWorkoutResponseSetupOneLadderStopAtMin).max(createWorkoutResponseSetupOneLadderStopAtMax).optional(),
+  "timeCapSeconds": zod.int().min(createWorkoutResponseSetupOneTimeCapSecondsMin).max(createWorkoutResponseSetupOneTimeCapSecondsMax).optional(),
+  "restSeconds": zod.int().min(createWorkoutResponseSetupOneRestSecondsMin).max(createWorkoutResponseSetupOneRestSecondsMax).optional(),
+  "restBetweenRounds": zod.boolean().optional(),
+  "exercises": zod.array(zod.object({
+  "exerciseId": zod.int().min(createWorkoutResponseSetupOneExercisesItemExerciseIdMin),
+  "exerciseName": zod.string().min(createWorkoutResponseSetupOneExercisesItemExerciseNameMin),
+  "intervalCount": zod.int().min(createWorkoutResponseSetupOneExercisesItemIntervalCountMin).max(createWorkoutResponseSetupOneExercisesItemIntervalCountMax).optional(),
+  "repsTarget": zod.int().min(createWorkoutResponseSetupOneExercisesItemRepsTargetMin).max(createWorkoutResponseSetupOneExercisesItemRepsTargetMax).optional()
+})).optional(),
+  "results": zod.array(zod.object({
+  "kind": zod.enum(['interval', 'round', 'rung', 'attempt']),
+  "index": zod.int().min(createWorkoutResponseSetupOneResultsItemIndexMin),
+  "exerciseId": zod.int().min(createWorkoutResponseSetupOneResultsItemExerciseIdMin).optional(),
+  "reps": zod.int().min(createWorkoutResponseSetupOneResultsItemRepsMin).max(createWorkoutResponseSetupOneResultsItemRepsMax).optional(),
+  "elapsedSeconds": zod.int().min(createWorkoutResponseSetupOneResultsItemElapsedSecondsMin).max(createWorkoutResponseSetupOneResultsItemElapsedSecondsMax).optional(),
+  "completed": zod.boolean().optional()
+})).optional()
+}),zod.null()]).optional(),
   "sets": zod.array(zod.object({
   "exerciseId": zod.int(),
   "exerciseName": zod.string().nullish(),
@@ -631,6 +829,46 @@ export const GetWorkoutParams = zod.object({
   "id": zod.coerce.number().int()
 })
 
+export const getWorkoutResponseSetupOneIntervalSecondsMin = 1;
+export const getWorkoutResponseSetupOneIntervalSecondsMax = 86400;
+
+export const getWorkoutResponseSetupOneLadderStartRepsMin = 1;
+export const getWorkoutResponseSetupOneLadderStartRepsMax = 100;
+
+export const getWorkoutResponseSetupOneLadderIncrementMin = 1;
+export const getWorkoutResponseSetupOneLadderIncrementMax = 100;
+
+export const getWorkoutResponseSetupOneLadderStopAtMin = 1;
+export const getWorkoutResponseSetupOneLadderStopAtMax = 100;
+
+export const getWorkoutResponseSetupOneTimeCapSecondsMin = 1;
+export const getWorkoutResponseSetupOneTimeCapSecondsMax = 86400;
+
+export const getWorkoutResponseSetupOneRestSecondsMin = 0;
+export const getWorkoutResponseSetupOneRestSecondsMax = 3600;
+
+export const getWorkoutResponseSetupOneExercisesItemExerciseIdMin = 1;
+
+export const getWorkoutResponseSetupOneExercisesItemExerciseNameMin = 1;
+
+export const getWorkoutResponseSetupOneExercisesItemIntervalCountMin = 1;
+export const getWorkoutResponseSetupOneExercisesItemIntervalCountMax = 100;
+
+export const getWorkoutResponseSetupOneExercisesItemRepsTargetMin = 1;
+export const getWorkoutResponseSetupOneExercisesItemRepsTargetMax = 10000;
+
+export const getWorkoutResponseSetupOneResultsItemIndexMin = 1;
+
+export const getWorkoutResponseSetupOneResultsItemExerciseIdMin = 1;
+
+export const getWorkoutResponseSetupOneResultsItemRepsMin = 0;
+export const getWorkoutResponseSetupOneResultsItemRepsMax = 10000;
+
+export const getWorkoutResponseSetupOneResultsItemElapsedSecondsMin = 0;
+export const getWorkoutResponseSetupOneResultsItemElapsedSecondsMax = 86400;
+
+
+
 export const GetWorkoutResponse = zod.object({
   "id": zod.int(),
   "routineId": zod.int().nullish(),
@@ -640,6 +878,32 @@ export const GetWorkoutResponse = zod.object({
   "date": zod.string(),
   "durationMinutes": zod.int().nullish(),
   "notes": zod.string().nullish(),
+  "setup": zod.union([zod.object({
+  "type": zod.enum(['strength', 'emom', 'amrap', 'ladders', 'for-time']),
+  "amrapMode": zod.enum(['reps', 'rounds']).optional(),
+  "intervalSeconds": zod.int().min(getWorkoutResponseSetupOneIntervalSecondsMin).max(getWorkoutResponseSetupOneIntervalSecondsMax).optional(),
+  "ladderDirection": zod.enum(['ascending', 'descending', 'both']).optional(),
+  "ladderStartReps": zod.int().min(getWorkoutResponseSetupOneLadderStartRepsMin).max(getWorkoutResponseSetupOneLadderStartRepsMax).optional(),
+  "ladderIncrement": zod.int().min(getWorkoutResponseSetupOneLadderIncrementMin).max(getWorkoutResponseSetupOneLadderIncrementMax).optional(),
+  "ladderStopAt": zod.int().min(getWorkoutResponseSetupOneLadderStopAtMin).max(getWorkoutResponseSetupOneLadderStopAtMax).optional(),
+  "timeCapSeconds": zod.int().min(getWorkoutResponseSetupOneTimeCapSecondsMin).max(getWorkoutResponseSetupOneTimeCapSecondsMax).optional(),
+  "restSeconds": zod.int().min(getWorkoutResponseSetupOneRestSecondsMin).max(getWorkoutResponseSetupOneRestSecondsMax).optional(),
+  "restBetweenRounds": zod.boolean().optional(),
+  "exercises": zod.array(zod.object({
+  "exerciseId": zod.int().min(getWorkoutResponseSetupOneExercisesItemExerciseIdMin),
+  "exerciseName": zod.string().min(getWorkoutResponseSetupOneExercisesItemExerciseNameMin),
+  "intervalCount": zod.int().min(getWorkoutResponseSetupOneExercisesItemIntervalCountMin).max(getWorkoutResponseSetupOneExercisesItemIntervalCountMax).optional(),
+  "repsTarget": zod.int().min(getWorkoutResponseSetupOneExercisesItemRepsTargetMin).max(getWorkoutResponseSetupOneExercisesItemRepsTargetMax).optional()
+})).optional(),
+  "results": zod.array(zod.object({
+  "kind": zod.enum(['interval', 'round', 'rung', 'attempt']),
+  "index": zod.int().min(getWorkoutResponseSetupOneResultsItemIndexMin),
+  "exerciseId": zod.int().min(getWorkoutResponseSetupOneResultsItemExerciseIdMin).optional(),
+  "reps": zod.int().min(getWorkoutResponseSetupOneResultsItemRepsMin).max(getWorkoutResponseSetupOneResultsItemRepsMax).optional(),
+  "elapsedSeconds": zod.int().min(getWorkoutResponseSetupOneResultsItemElapsedSecondsMin).max(getWorkoutResponseSetupOneResultsItemElapsedSecondsMax).optional(),
+  "completed": zod.boolean().optional()
+})).optional()
+}),zod.null()]).optional(),
   "sets": zod.array(zod.object({
   "exerciseId": zod.int(),
   "exerciseName": zod.string().nullish(),
@@ -661,11 +925,77 @@ export const UpdateWorkoutParams = zod.object({
   "id": zod.coerce.number().int()
 })
 
+export const updateWorkoutBodySetupOneIntervalSecondsMin = 1;
+export const updateWorkoutBodySetupOneIntervalSecondsMax = 86400;
+
+export const updateWorkoutBodySetupOneLadderStartRepsMin = 1;
+export const updateWorkoutBodySetupOneLadderStartRepsMax = 100;
+
+export const updateWorkoutBodySetupOneLadderIncrementMin = 1;
+export const updateWorkoutBodySetupOneLadderIncrementMax = 100;
+
+export const updateWorkoutBodySetupOneLadderStopAtMin = 1;
+export const updateWorkoutBodySetupOneLadderStopAtMax = 100;
+
+export const updateWorkoutBodySetupOneTimeCapSecondsMin = 1;
+export const updateWorkoutBodySetupOneTimeCapSecondsMax = 86400;
+
+export const updateWorkoutBodySetupOneRestSecondsMin = 0;
+export const updateWorkoutBodySetupOneRestSecondsMax = 3600;
+
+export const updateWorkoutBodySetupOneExercisesItemExerciseIdMin = 1;
+
+export const updateWorkoutBodySetupOneExercisesItemExerciseNameMin = 1;
+
+export const updateWorkoutBodySetupOneExercisesItemIntervalCountMin = 1;
+export const updateWorkoutBodySetupOneExercisesItemIntervalCountMax = 100;
+
+export const updateWorkoutBodySetupOneExercisesItemRepsTargetMin = 1;
+export const updateWorkoutBodySetupOneExercisesItemRepsTargetMax = 10000;
+
+export const updateWorkoutBodySetupOneResultsItemIndexMin = 1;
+
+export const updateWorkoutBodySetupOneResultsItemExerciseIdMin = 1;
+
+export const updateWorkoutBodySetupOneResultsItemRepsMin = 0;
+export const updateWorkoutBodySetupOneResultsItemRepsMax = 10000;
+
+export const updateWorkoutBodySetupOneResultsItemElapsedSecondsMin = 0;
+export const updateWorkoutBodySetupOneResultsItemElapsedSecondsMax = 86400;
+
+
+
 export const UpdateWorkoutBody = zod.object({
   "gymProfileId": zod.int().nullish(),
   "date": zod.string().optional(),
   "durationMinutes": zod.int().optional(),
   "notes": zod.string().optional(),
+  "setup": zod.union([zod.object({
+  "type": zod.enum(['strength', 'emom', 'amrap', 'ladders', 'for-time']),
+  "amrapMode": zod.enum(['reps', 'rounds']).optional(),
+  "intervalSeconds": zod.int().min(updateWorkoutBodySetupOneIntervalSecondsMin).max(updateWorkoutBodySetupOneIntervalSecondsMax).optional(),
+  "ladderDirection": zod.enum(['ascending', 'descending', 'both']).optional(),
+  "ladderStartReps": zod.int().min(updateWorkoutBodySetupOneLadderStartRepsMin).max(updateWorkoutBodySetupOneLadderStartRepsMax).optional(),
+  "ladderIncrement": zod.int().min(updateWorkoutBodySetupOneLadderIncrementMin).max(updateWorkoutBodySetupOneLadderIncrementMax).optional(),
+  "ladderStopAt": zod.int().min(updateWorkoutBodySetupOneLadderStopAtMin).max(updateWorkoutBodySetupOneLadderStopAtMax).optional(),
+  "timeCapSeconds": zod.int().min(updateWorkoutBodySetupOneTimeCapSecondsMin).max(updateWorkoutBodySetupOneTimeCapSecondsMax).optional(),
+  "restSeconds": zod.int().min(updateWorkoutBodySetupOneRestSecondsMin).max(updateWorkoutBodySetupOneRestSecondsMax).optional(),
+  "restBetweenRounds": zod.boolean().optional(),
+  "exercises": zod.array(zod.object({
+  "exerciseId": zod.int().min(updateWorkoutBodySetupOneExercisesItemExerciseIdMin),
+  "exerciseName": zod.string().min(updateWorkoutBodySetupOneExercisesItemExerciseNameMin),
+  "intervalCount": zod.int().min(updateWorkoutBodySetupOneExercisesItemIntervalCountMin).max(updateWorkoutBodySetupOneExercisesItemIntervalCountMax).optional(),
+  "repsTarget": zod.int().min(updateWorkoutBodySetupOneExercisesItemRepsTargetMin).max(updateWorkoutBodySetupOneExercisesItemRepsTargetMax).optional()
+})).optional(),
+  "results": zod.array(zod.object({
+  "kind": zod.enum(['interval', 'round', 'rung', 'attempt']),
+  "index": zod.int().min(updateWorkoutBodySetupOneResultsItemIndexMin),
+  "exerciseId": zod.int().min(updateWorkoutBodySetupOneResultsItemExerciseIdMin).optional(),
+  "reps": zod.int().min(updateWorkoutBodySetupOneResultsItemRepsMin).max(updateWorkoutBodySetupOneResultsItemRepsMax).optional(),
+  "elapsedSeconds": zod.int().min(updateWorkoutBodySetupOneResultsItemElapsedSecondsMin).max(updateWorkoutBodySetupOneResultsItemElapsedSecondsMax).optional(),
+  "completed": zod.boolean().optional()
+})).optional()
+}),zod.null()]).optional(),
   "sets": zod.array(zod.object({
   "exerciseId": zod.int(),
   "exerciseName": zod.string().optional(),
@@ -680,6 +1010,46 @@ export const UpdateWorkoutBody = zod.object({
 })).optional()
 })
 
+export const updateWorkoutResponseSetupOneIntervalSecondsMin = 1;
+export const updateWorkoutResponseSetupOneIntervalSecondsMax = 86400;
+
+export const updateWorkoutResponseSetupOneLadderStartRepsMin = 1;
+export const updateWorkoutResponseSetupOneLadderStartRepsMax = 100;
+
+export const updateWorkoutResponseSetupOneLadderIncrementMin = 1;
+export const updateWorkoutResponseSetupOneLadderIncrementMax = 100;
+
+export const updateWorkoutResponseSetupOneLadderStopAtMin = 1;
+export const updateWorkoutResponseSetupOneLadderStopAtMax = 100;
+
+export const updateWorkoutResponseSetupOneTimeCapSecondsMin = 1;
+export const updateWorkoutResponseSetupOneTimeCapSecondsMax = 86400;
+
+export const updateWorkoutResponseSetupOneRestSecondsMin = 0;
+export const updateWorkoutResponseSetupOneRestSecondsMax = 3600;
+
+export const updateWorkoutResponseSetupOneExercisesItemExerciseIdMin = 1;
+
+export const updateWorkoutResponseSetupOneExercisesItemExerciseNameMin = 1;
+
+export const updateWorkoutResponseSetupOneExercisesItemIntervalCountMin = 1;
+export const updateWorkoutResponseSetupOneExercisesItemIntervalCountMax = 100;
+
+export const updateWorkoutResponseSetupOneExercisesItemRepsTargetMin = 1;
+export const updateWorkoutResponseSetupOneExercisesItemRepsTargetMax = 10000;
+
+export const updateWorkoutResponseSetupOneResultsItemIndexMin = 1;
+
+export const updateWorkoutResponseSetupOneResultsItemExerciseIdMin = 1;
+
+export const updateWorkoutResponseSetupOneResultsItemRepsMin = 0;
+export const updateWorkoutResponseSetupOneResultsItemRepsMax = 10000;
+
+export const updateWorkoutResponseSetupOneResultsItemElapsedSecondsMin = 0;
+export const updateWorkoutResponseSetupOneResultsItemElapsedSecondsMax = 86400;
+
+
+
 export const UpdateWorkoutResponse = zod.object({
   "id": zod.int(),
   "routineId": zod.int().nullish(),
@@ -689,6 +1059,32 @@ export const UpdateWorkoutResponse = zod.object({
   "date": zod.string(),
   "durationMinutes": zod.int().nullish(),
   "notes": zod.string().nullish(),
+  "setup": zod.union([zod.object({
+  "type": zod.enum(['strength', 'emom', 'amrap', 'ladders', 'for-time']),
+  "amrapMode": zod.enum(['reps', 'rounds']).optional(),
+  "intervalSeconds": zod.int().min(updateWorkoutResponseSetupOneIntervalSecondsMin).max(updateWorkoutResponseSetupOneIntervalSecondsMax).optional(),
+  "ladderDirection": zod.enum(['ascending', 'descending', 'both']).optional(),
+  "ladderStartReps": zod.int().min(updateWorkoutResponseSetupOneLadderStartRepsMin).max(updateWorkoutResponseSetupOneLadderStartRepsMax).optional(),
+  "ladderIncrement": zod.int().min(updateWorkoutResponseSetupOneLadderIncrementMin).max(updateWorkoutResponseSetupOneLadderIncrementMax).optional(),
+  "ladderStopAt": zod.int().min(updateWorkoutResponseSetupOneLadderStopAtMin).max(updateWorkoutResponseSetupOneLadderStopAtMax).optional(),
+  "timeCapSeconds": zod.int().min(updateWorkoutResponseSetupOneTimeCapSecondsMin).max(updateWorkoutResponseSetupOneTimeCapSecondsMax).optional(),
+  "restSeconds": zod.int().min(updateWorkoutResponseSetupOneRestSecondsMin).max(updateWorkoutResponseSetupOneRestSecondsMax).optional(),
+  "restBetweenRounds": zod.boolean().optional(),
+  "exercises": zod.array(zod.object({
+  "exerciseId": zod.int().min(updateWorkoutResponseSetupOneExercisesItemExerciseIdMin),
+  "exerciseName": zod.string().min(updateWorkoutResponseSetupOneExercisesItemExerciseNameMin),
+  "intervalCount": zod.int().min(updateWorkoutResponseSetupOneExercisesItemIntervalCountMin).max(updateWorkoutResponseSetupOneExercisesItemIntervalCountMax).optional(),
+  "repsTarget": zod.int().min(updateWorkoutResponseSetupOneExercisesItemRepsTargetMin).max(updateWorkoutResponseSetupOneExercisesItemRepsTargetMax).optional()
+})).optional(),
+  "results": zod.array(zod.object({
+  "kind": zod.enum(['interval', 'round', 'rung', 'attempt']),
+  "index": zod.int().min(updateWorkoutResponseSetupOneResultsItemIndexMin),
+  "exerciseId": zod.int().min(updateWorkoutResponseSetupOneResultsItemExerciseIdMin).optional(),
+  "reps": zod.int().min(updateWorkoutResponseSetupOneResultsItemRepsMin).max(updateWorkoutResponseSetupOneResultsItemRepsMax).optional(),
+  "elapsedSeconds": zod.int().min(updateWorkoutResponseSetupOneResultsItemElapsedSecondsMin).max(updateWorkoutResponseSetupOneResultsItemElapsedSecondsMax).optional(),
+  "completed": zod.boolean().optional()
+})).optional()
+}),zod.null()]).optional(),
   "sets": zod.array(zod.object({
   "exerciseId": zod.int(),
   "exerciseName": zod.string().nullish(),
@@ -1575,7 +1971,7 @@ export const CommitWorkoutImportBody = zod.object({
   "category": zod.string(),
   "primaryExerciseClassification": zod.string().nullish(),
   "difficultyLevel": zod.string().nullish(),
-  "modality": zod.enum(['strength', 'power', 'cardio', 'hypertrophy', 'yoga', 'stretching', 'hiit', 'amrap', 'emom', 'ladders', 'for-time', 'timed']).optional(),
+  "modality": zod.enum(['strength', 'power', 'cardio', 'hypertrophy', 'yoga', 'stretching', 'hiit']).optional(),
   "secondaryMuscles": zod.array(zod.string()).optional(),
   "equipment": zod.string().optional(),
   "primaryEquipment": zod.string().nullish(),
@@ -1607,6 +2003,46 @@ export const ExportFitnessDataQueryParams = zod.object({
   "endDate": zod.coerce.string().optional()
 })
 
+export const exportFitnessDataResponseWorkoutsItemSetupOneIntervalSecondsMin = 1;
+export const exportFitnessDataResponseWorkoutsItemSetupOneIntervalSecondsMax = 86400;
+
+export const exportFitnessDataResponseWorkoutsItemSetupOneLadderStartRepsMin = 1;
+export const exportFitnessDataResponseWorkoutsItemSetupOneLadderStartRepsMax = 100;
+
+export const exportFitnessDataResponseWorkoutsItemSetupOneLadderIncrementMin = 1;
+export const exportFitnessDataResponseWorkoutsItemSetupOneLadderIncrementMax = 100;
+
+export const exportFitnessDataResponseWorkoutsItemSetupOneLadderStopAtMin = 1;
+export const exportFitnessDataResponseWorkoutsItemSetupOneLadderStopAtMax = 100;
+
+export const exportFitnessDataResponseWorkoutsItemSetupOneTimeCapSecondsMin = 1;
+export const exportFitnessDataResponseWorkoutsItemSetupOneTimeCapSecondsMax = 86400;
+
+export const exportFitnessDataResponseWorkoutsItemSetupOneRestSecondsMin = 0;
+export const exportFitnessDataResponseWorkoutsItemSetupOneRestSecondsMax = 3600;
+
+export const exportFitnessDataResponseWorkoutsItemSetupOneExercisesItemExerciseIdMin = 1;
+
+export const exportFitnessDataResponseWorkoutsItemSetupOneExercisesItemExerciseNameMin = 1;
+
+export const exportFitnessDataResponseWorkoutsItemSetupOneExercisesItemIntervalCountMin = 1;
+export const exportFitnessDataResponseWorkoutsItemSetupOneExercisesItemIntervalCountMax = 100;
+
+export const exportFitnessDataResponseWorkoutsItemSetupOneExercisesItemRepsTargetMin = 1;
+export const exportFitnessDataResponseWorkoutsItemSetupOneExercisesItemRepsTargetMax = 10000;
+
+export const exportFitnessDataResponseWorkoutsItemSetupOneResultsItemIndexMin = 1;
+
+export const exportFitnessDataResponseWorkoutsItemSetupOneResultsItemExerciseIdMin = 1;
+
+export const exportFitnessDataResponseWorkoutsItemSetupOneResultsItemRepsMin = 0;
+export const exportFitnessDataResponseWorkoutsItemSetupOneResultsItemRepsMax = 10000;
+
+export const exportFitnessDataResponseWorkoutsItemSetupOneResultsItemElapsedSecondsMin = 0;
+export const exportFitnessDataResponseWorkoutsItemSetupOneResultsItemElapsedSecondsMax = 86400;
+
+
+
 export const ExportFitnessDataResponse = zod.object({
   "schemaVersion": zod.string(),
   "exportedAt": zod.string(),
@@ -1631,6 +2067,32 @@ export const ExportFitnessDataResponse = zod.object({
   "date": zod.string(),
   "durationMinutes": zod.int().nullish(),
   "notes": zod.string().nullish(),
+  "setup": zod.union([zod.object({
+  "type": zod.enum(['strength', 'emom', 'amrap', 'ladders', 'for-time']),
+  "amrapMode": zod.enum(['reps', 'rounds']).optional(),
+  "intervalSeconds": zod.int().min(exportFitnessDataResponseWorkoutsItemSetupOneIntervalSecondsMin).max(exportFitnessDataResponseWorkoutsItemSetupOneIntervalSecondsMax).optional(),
+  "ladderDirection": zod.enum(['ascending', 'descending', 'both']).optional(),
+  "ladderStartReps": zod.int().min(exportFitnessDataResponseWorkoutsItemSetupOneLadderStartRepsMin).max(exportFitnessDataResponseWorkoutsItemSetupOneLadderStartRepsMax).optional(),
+  "ladderIncrement": zod.int().min(exportFitnessDataResponseWorkoutsItemSetupOneLadderIncrementMin).max(exportFitnessDataResponseWorkoutsItemSetupOneLadderIncrementMax).optional(),
+  "ladderStopAt": zod.int().min(exportFitnessDataResponseWorkoutsItemSetupOneLadderStopAtMin).max(exportFitnessDataResponseWorkoutsItemSetupOneLadderStopAtMax).optional(),
+  "timeCapSeconds": zod.int().min(exportFitnessDataResponseWorkoutsItemSetupOneTimeCapSecondsMin).max(exportFitnessDataResponseWorkoutsItemSetupOneTimeCapSecondsMax).optional(),
+  "restSeconds": zod.int().min(exportFitnessDataResponseWorkoutsItemSetupOneRestSecondsMin).max(exportFitnessDataResponseWorkoutsItemSetupOneRestSecondsMax).optional(),
+  "restBetweenRounds": zod.boolean().optional(),
+  "exercises": zod.array(zod.object({
+  "exerciseId": zod.int().min(exportFitnessDataResponseWorkoutsItemSetupOneExercisesItemExerciseIdMin),
+  "exerciseName": zod.string().min(exportFitnessDataResponseWorkoutsItemSetupOneExercisesItemExerciseNameMin),
+  "intervalCount": zod.int().min(exportFitnessDataResponseWorkoutsItemSetupOneExercisesItemIntervalCountMin).max(exportFitnessDataResponseWorkoutsItemSetupOneExercisesItemIntervalCountMax).optional(),
+  "repsTarget": zod.int().min(exportFitnessDataResponseWorkoutsItemSetupOneExercisesItemRepsTargetMin).max(exportFitnessDataResponseWorkoutsItemSetupOneExercisesItemRepsTargetMax).optional()
+})).optional(),
+  "results": zod.array(zod.object({
+  "kind": zod.enum(['interval', 'round', 'rung', 'attempt']),
+  "index": zod.int().min(exportFitnessDataResponseWorkoutsItemSetupOneResultsItemIndexMin),
+  "exerciseId": zod.int().min(exportFitnessDataResponseWorkoutsItemSetupOneResultsItemExerciseIdMin).optional(),
+  "reps": zod.int().min(exportFitnessDataResponseWorkoutsItemSetupOneResultsItemRepsMin).max(exportFitnessDataResponseWorkoutsItemSetupOneResultsItemRepsMax).optional(),
+  "elapsedSeconds": zod.int().min(exportFitnessDataResponseWorkoutsItemSetupOneResultsItemElapsedSecondsMin).max(exportFitnessDataResponseWorkoutsItemSetupOneResultsItemElapsedSecondsMax).optional(),
+  "completed": zod.boolean().optional()
+})).optional()
+}),zod.null()]).optional(),
   "sets": zod.array(zod.object({
   "exerciseId": zod.int(),
   "exerciseName": zod.string().nullish(),
