@@ -3,7 +3,12 @@ import { useFieldArray, useForm } from "react-hook-form";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "wouter";
 import { ArrowLeft, Check, Dumbbell, Plus, Star, Trash2, X } from "lucide-react";
-import { fromMetricWeight, toMetricWeight } from "@workspace/body-composition";
+import {
+  calculatePlateLoad,
+  fromMetricWeight,
+  toMetricWeight,
+  type PlateLoadResult,
+} from "@workspace/body-composition";
 import {
   GymEquipmentType,
   getListGymProfilesQueryKey,
@@ -37,6 +42,42 @@ function isProfileNameConflict(error: unknown) {
   return typeof error === "object" && error !== null && "status" in error && Number(error.status) === 409;
 }
 
+function PlateStackGraphic({ plates, units, weightUnit }: {
+  plates: Extract<PlateLoadResult, { status: "reachable" }>["plates"];
+  units: "metric" | "imperial";
+  weightUnit: string;
+}) {
+  const renderedWeights: number[] = [];
+  for (const plate of plates) {
+    for (let index = 0; index < plate.countPerSide && renderedWeights.length < 8; index += 1) {
+      renderedWeights.push(plate.weightKg);
+    }
+  }
+  const totalCountPerSide = plates.reduce((sum, plate) => sum + plate.countPerSide, 0);
+  const label = plates.length
+    ? plates.map((plate) => `${plate.countPerSide} ${fromMetricWeight(plate.weightKg, units).toLocaleString(undefined, { maximumFractionDigits: units === "imperial" ? 1 : 2 })} ${weightUnit} plates per side`).join(", ")
+    : "the bar only, with no plates";
+
+  return <svg role="img" aria-label={`Barbell plate stack: ${label}`} viewBox="0 0 360 100" className="mt-4 h-24 w-full" data-testid="plate-stack-graphic">
+    <line x1="24" y1="51" x2="336" y2="51" stroke="hsl(var(--foreground))" strokeWidth="5" strokeLinecap="round"/>
+    <rect x="146" y="45" width="68" height="12" rx="6" fill="hsl(var(--muted-foreground))"/>
+    {renderedWeights.map((weight, index) => {
+      const height = 28 + Math.min(34, Math.log2(weight + 1) * 7);
+      const y = (100 - height) / 2;
+      const opacity = index % 2 === 0 ? 1 : 0.72;
+      return <g key={`${weight}-${index}`}>
+        <rect x={137 - index * 11} y={y} width="9" height={height} rx="3" fill="hsl(var(--primary))" opacity={opacity}/>
+        <rect x={214 + index * 11} y={y} width="9" height={height} rx="3" fill="hsl(var(--primary))" opacity={opacity}/>
+      </g>;
+    })}
+    {totalCountPerSide > renderedWeights.length && <>
+      <text x="38" y="87" textAnchor="middle" fontSize="10" fontWeight="700" fill="hsl(var(--primary))">+{totalCountPerSide - renderedWeights.length}</text>
+      <text x="322" y="87" textAnchor="middle" fontSize="10" fontWeight="700" fill="hsl(var(--primary))">+{totalCountPerSide - renderedWeights.length}</text>
+    </>}
+    <text x="180" y="88" textAnchor="middle" fontSize="9" fontWeight="700" letterSpacing="1" fill="hsl(var(--muted-foreground))">PLATES PER SIDE</text>
+  </svg>;
+}
+
 export default function GymProfiles() {
   const queryClient = useQueryClient();
   const profilesQuery = useListGymProfiles();
@@ -51,6 +92,10 @@ export default function GymProfiles() {
   const [creating, setCreating] = useState(false);
   const [formError, setFormError] = useState("");
   const [savedId, setSavedId] = useState<number | null>(null);
+  const [calculatorGymId, setCalculatorGymId] = useState<number | null>(null);
+  const [barWeightInput, setBarWeightInput] = useState("");
+  const [targetLoadInput, setTargetLoadInput] = useState("");
+  const [plateCalculation, setPlateCalculation] = useState<PlateLoadResult | null>(null);
   const form = useForm<ProfileDraft>({ defaultValues: { name: "", equipmentItems: [] } });
   const equipmentFields = useFieldArray({ control: form.control, name: "equipmentItems" });
   const busy = createProfile.isPending || updateProfile.isPending;
@@ -116,6 +161,24 @@ export default function GymProfiles() {
     {savedId != null && <p role="status" data-testid="status-gym-profile-saved" className="rounded-2xl border border-primary/20 bg-primary/5 px-4 py-3 text-sm font-semibold text-primary">Your changes are saved.</p>}
     {(deleteProfile.isError || updateProfile.isError && !editing) && <p role="alert" data-testid="status-gym-profiles-write-error" className="rounded-2xl border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">That change didn’t go through. Please try again.</p>}
     {profiles.length > 0 && <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground" data-testid="summary-gym-profiles"><span className="font-semibold text-foreground">{profiles.length} {profiles.length === 1 ? "place" : "places"}</span><span aria-hidden="true">·</span><span>{counts} equipment {counts === 1 ? "entry" : "entries"}</span></div>}
+
+    <section className="rounded-3xl border border-primary/20 bg-card p-5 shadow-sm sm:p-7" aria-labelledby="plate-calculator-title" data-testid="plate-calculator">
+      <div><p className="text-xs font-bold uppercase tracking-[.18em] text-primary">Load planning</p><h2 id="plate-calculator-title" className="mt-1 font-serif text-2xl font-bold">Barbell plate calculator</h2><p className="mt-1 text-sm text-muted-foreground">Choose a saved gym to use only the plates in that inventory.</p></div>
+      {!profiles.length ? <p className="mt-4 rounded-2xl bg-muted/60 px-4 py-3 text-sm text-muted-foreground" data-testid="plate-calculator-no-gyms">Create a gym profile and add weight plates to calculate a load.</p> : <>
+        <div className="mt-5 grid gap-4 sm:grid-cols-3">
+          <label className="space-y-1.5 text-sm font-semibold">Gym profile<select value={profiles.some((gym) => gym.id === calculatorGymId) ? String(calculatorGymId) : String(profiles.find((gym) => gym.isDefault)?.id ?? profiles[0].id)} onChange={(event) => { setCalculatorGymId(Number(event.target.value)); setPlateCalculation(null); }} className="h-11 w-full rounded-lg border border-input bg-background px-3 font-normal" data-testid="select-plate-calculator-gym">{profiles.map((gym) => <option key={gym.id} value={gym.id}>{gym.name}</option>)}</select></label>
+          <label className="space-y-1.5 text-sm font-semibold">Bar weight · {weightUnit}<Input type="number" min="0.01" max={fromMetricWeight(1000, units)} step="any" value={barWeightInput} onChange={(event) => { setBarWeightInput(event.target.value); setPlateCalculation(null); }} placeholder={units === "imperial" ? "45" : "20"} className="h-11 font-normal" data-testid="input-plate-calculator-bar-weight"/></label>
+          <label className="space-y-1.5 text-sm font-semibold">Target total · {weightUnit}<Input type="number" min="0.01" max={fromMetricWeight(1000, units)} step="any" value={targetLoadInput} onChange={(event) => { setTargetLoadInput(event.target.value); setPlateCalculation(null); }} placeholder={units === "imperial" ? "135" : "60"} className="h-11 font-normal" data-testid="input-plate-calculator-target"/></label>
+        </div>
+        <Button type="button" className="mt-4 rounded-full" disabled={!barWeightInput || !targetLoadInput} onClick={() => {
+          const gym = profiles.find((item) => item.id === (profiles.some((profile) => profile.id === calculatorGymId) ? calculatorGymId : profiles.find((item) => item.isDefault)?.id ?? profiles[0].id));
+          setPlateCalculation(gym ? calculatePlateLoad(toMetricWeight(Number(barWeightInput), units), toMetricWeight(Number(targetLoadInput), units), gym.equipmentItems.filter((item) => item.equipmentType === "plate").map((item) => ({ quantity: item.quantity, weightKg: item.weightKg }))) : null);
+        }} data-testid="button-calculate-plates">Calculate plates</Button>
+        {plateCalculation?.status === "invalid" && <p role="alert" className="mt-4 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive" data-testid="plate-calculator-error">{plateCalculation.reason === "target-below-bar" ? "The target load must be at least as heavy as the bar." : "Enter valid bar and target loads."}</p>}
+        {plateCalculation?.status === "unreachable" && <p role="status" className="mt-4 rounded-xl border border-border bg-muted/50 p-3 text-sm text-muted-foreground" data-testid="plate-calculator-unreachable">This target can’t be reached with the saved plates available at this gym.</p>}
+        {plateCalculation?.status === "reachable" && <div role="status" className="mt-4 rounded-2xl border border-primary/20 bg-primary/5 p-4" data-testid="plate-calculator-result"><p className="font-bold">Plates per side</p><PlateStackGraphic plates={plateCalculation.plates} units={units} weightUnit={weightUnit}/>{plateCalculation.plates.length ? <ul className="mt-2 space-y-1 text-sm">{plateCalculation.plates.map((plate) => <li key={plate.weightKg}>{plate.countPerSide} × {fromMetricWeight(plate.weightKg, units).toLocaleString(undefined, { maximumFractionDigits: units === "imperial" ? 1 : 2 })} {weightUnit}</li>)}</ul> : <p className="mt-2 text-sm text-muted-foreground">The bar alone matches this target.</p>}</div>}
+      </>}
+    </section>
 
     {!profiles.length ? <Card className="overflow-hidden border-border/70 bg-card shadow-sm" data-testid="empty-gym-profiles"><CardContent className="grid gap-6 p-7 sm:grid-cols-[1fr_auto] sm:items-center sm:p-10"><div><span className="mb-5 grid h-12 w-12 place-items-center rounded-2xl bg-primary/10 text-primary"><Dumbbell size={24}/></span><p className="text-xs font-bold uppercase tracking-[.18em] text-primary">Start with where you train</p><h2 className="mt-2 font-serif text-2xl font-bold">No gym profiles yet</h2><p className="mt-2 max-w-lg text-sm leading-6 text-muted-foreground">Add your home setup, office corner, or favorite gym. A short equipment list makes this record feel like yours.</p></div><Button onClick={startCreate} variant="outline" className="rounded-full font-bold" data-testid="button-create-first-gym">Create your first gym</Button></CardContent></Card> :
       <section className="grid gap-4 lg:grid-cols-2" aria-label="Saved gym profiles" data-testid="list-gym-profiles">

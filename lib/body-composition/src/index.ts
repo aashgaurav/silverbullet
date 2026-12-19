@@ -22,8 +22,24 @@ export type BodyComposition = {
   waistToHeightRatio: number | null;
 };
 
+export type PlateInventoryItem = {
+  quantity: number;
+  weightKg: number | null;
+};
+
+export type PlateLoadResult =
+  | { status: "invalid"; reason: "invalid-load" | "target-below-bar" }
+  | { status: "unreachable"; targetPerSideKg: number }
+  | {
+      status: "reachable";
+      targetPerSideKg: number;
+      plates: Array<{ weightKg: number; countPerSide: number }>;
+    };
+
 const CM_PER_INCH = 2.54;
 const KG_PER_POUND = 0.45359237;
+const PLATE_WEIGHT_GRAMS_PER_KG = 1000;
+const MAX_CALCULATOR_LOAD_KG = 1000;
 
 export function toMetricLength(value: number, unitSystem: UnitSystem = "metric"): number {
   return unitSystem === "imperial" ? value * CM_PER_INCH : value;
@@ -39,6 +55,126 @@ export function toMetricWeight(value: number, unitSystem: UnitSystem = "metric")
 
 export function fromMetricWeight(value: number, unitSystem: UnitSystem = "metric"): number {
   return unitSystem === "imperial" ? value / KG_PER_POUND : value;
+}
+
+/**
+ * Finds an exact balanced plate combination from the saved physical plate
+ * counts. Duplicate entries of the same weight are pooled before pairing.
+ */
+export function calculatePlateLoad(
+  barWeightKg: number,
+  targetLoadKg: number,
+  inventory: PlateInventoryItem[],
+): PlateLoadResult {
+  if (
+    !Number.isFinite(barWeightKg) ||
+    !Number.isFinite(targetLoadKg) ||
+    barWeightKg <= 0 ||
+    targetLoadKg <= 0 ||
+    barWeightKg > MAX_CALCULATOR_LOAD_KG ||
+    targetLoadKg > MAX_CALCULATOR_LOAD_KG
+  ) {
+    return { status: "invalid", reason: "invalid-load" };
+  }
+  if (targetLoadKg < barWeightKg) {
+    return { status: "invalid", reason: "target-below-bar" };
+  }
+
+  const targetPerSideGrams = Math.round(
+    ((targetLoadKg - barWeightKg) / 2) * PLATE_WEIGHT_GRAMS_PER_KG,
+  );
+  const targetPerSideKg = targetPerSideGrams / PLATE_WEIGHT_GRAMS_PER_KG;
+  if (targetPerSideGrams === 0) {
+    return { status: "reachable", targetPerSideKg, plates: [] };
+  }
+
+  const availableByWeight = new Map<number, number>();
+  for (const item of inventory) {
+    if (
+      !Number.isFinite(item.quantity) ||
+      !Number.isInteger(item.quantity) ||
+      item.quantity <= 0 ||
+      item.weightKg == null ||
+      !Number.isFinite(item.weightKg) ||
+      item.weightKg <= 0
+    ) continue;
+
+    const weightGrams = Math.round(item.weightKg * PLATE_WEIGHT_GRAMS_PER_KG);
+    if (weightGrams <= 0 || weightGrams > targetPerSideGrams) continue;
+    availableByWeight.set(
+      weightGrams,
+      (availableByWeight.get(weightGrams) ?? 0) + item.quantity,
+    );
+  }
+
+  const groups = [...availableByWeight.entries()]
+    .map(([weightGrams, totalCount]) => ({
+      weightGrams,
+      countPerSide: Math.floor(totalCount / 2),
+    }))
+    .filter((group) => group.countPerSide > 0)
+    .sort((a, b) => b.weightGrams - a.weightGrams);
+
+  // Bounded subset-sum: binary-split each available plate count so each
+  // quantity is considered once while preserving a compact predecessor map.
+  const predecessors = new Map<number, { previous: number; chunk: number }>();
+  const chunks: Array<{ weightGrams: number; count: number }> = [];
+  const reachable = new Set<number>([0]);
+  for (const group of groups) {
+    let targetFound = false;
+    let remaining = group.countPerSide;
+    let chunkSize = 1;
+    while (remaining > 0) {
+      const count = Math.min(chunkSize, remaining);
+      const chunkIndex = chunks.push({
+        weightGrams: group.weightGrams,
+        count,
+      }) - 1;
+      const chunkWeight = group.weightGrams * count;
+      for (const previous of [...reachable]) {
+        const next = previous + chunkWeight;
+        if (next <= targetPerSideGrams && !reachable.has(next)) {
+          reachable.add(next);
+          predecessors.set(next, { previous, chunk: chunkIndex });
+          if (next === targetPerSideGrams) {
+            targetFound = true;
+            break;
+          }
+        }
+      }
+      if (targetFound) break;
+      remaining -= count;
+      chunkSize *= 2;
+    }
+    if (targetFound) break;
+  }
+
+  if (!reachable.has(targetPerSideGrams)) {
+    return { status: "unreachable", targetPerSideKg };
+  }
+
+  const counts = new Map<number, number>();
+  let current = targetPerSideGrams;
+  while (current > 0) {
+    const predecessor = predecessors.get(current);
+    if (!predecessor) {
+      return { status: "unreachable", targetPerSideKg };
+    }
+    const chunk = chunks[predecessor.chunk];
+    counts.set(chunk.weightGrams, (counts.get(chunk.weightGrams) ?? 0) + chunk.count);
+    current = predecessor.previous;
+  }
+
+  return {
+    status: "reachable",
+    targetPerSideKg,
+    plates: [...counts.entries()]
+      .sort(([weightA], [weightB]) => weightB - weightA)
+      .map(([weightGrams, countPerSide]) => ({
+        weightKg: weightGrams / PLATE_WEIGHT_GRAMS_PER_KG,
+        countPerSide,
+      })),
+  };
 }
 
 function asMetric(input: BodyCompositionInput) {
