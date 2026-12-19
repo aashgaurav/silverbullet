@@ -6,6 +6,8 @@ import {
   useListGymProfiles,
   useGetProfile,
 } from "@workspace/api-client-react";
+import { calculatePlateLoad } from "@workspace/body-composition";
+import type { GymProfile } from "@workspace/api-client-react";
 import { Feather, MaterialCommunityIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { setAudioModeAsync, useAudioPlayer } from "expo-audio";
@@ -41,10 +43,110 @@ type ExerciseBlock = {
   exerciseId: number;
   exerciseName: string;
   modality: ExerciseModality;
+  equipment?: string | null;
+  primaryEquipment?: string | null;
   sets: WorkoutSet[];
 };
 const isWeightedModality = (modality: ExerciseModality) =>
   modality === "strength" || modality === "power" || modality === "hypertrophy" || modality === "ladders";
+
+function isBarbellEquipment(...values: Array<string | null | undefined>) {
+  return values.some((value) => value?.trim().toLowerCase() === "barbell");
+}
+
+function BarbellPlateSetup({
+  group,
+  gymProfile,
+  colors,
+}: {
+  group: ExerciseBlock;
+  gymProfile?: GymProfile;
+  colors: ReturnType<typeof useColors>;
+}) {
+  const [open, setOpen] = useState(false);
+  const savedBarWeight = gymProfile?.equipmentItems.find((item) => item.equipmentType === "barbell" && item.weightKg != null)?.weightKg;
+  const [barWeight, setBarWeight] = useState("20");
+  useEffect(() => {
+    setBarWeight(String(savedBarWeight ?? 20));
+  }, [gymProfile?.id, savedBarWeight]);
+
+  const inventory = gymProfile?.equipmentItems
+    .filter((item) => item.equipmentType === "plate")
+    .map((item) => ({ quantity: item.quantity, weightKg: item.weightKg })) ?? [];
+  const targets = group.sets.flatMap((set, index) => set.weight.trim() ? [{
+    setNumber: index + 1,
+    targetWeight: Number(set.weight),
+    result: calculatePlateLoad(Number(barWeight), Number(set.weight), inventory),
+  }] : []);
+
+  return (
+    <View style={{ marginTop: 10, borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 8 }}>
+      <Pressable
+        testID={`button-plate-setup-${group.exerciseId}`}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        onPress={() => setOpen((value) => !value)}
+        style={{ minHeight: 38, flexDirection: "row", alignItems: "center", gap: 7 }}
+      >
+        <Feather name="pie-chart" size={15} color={colors.primary} />
+        <Text style={{ color: colors.primary, fontFamily: "Inter_600SemiBold", fontSize: 12 }}>
+          {open ? "Hide plate setup" : "Plate setup"}
+        </Text>
+      </Pressable>
+      {open && (
+        <View
+          testID={`plate-setup-${group.exerciseId}`}
+          style={{ marginTop: 4, borderWidth: 1, borderColor: colors.border, borderRadius: 10, padding: 10, backgroundColor: colors.muted }}
+        >
+          <Text style={{ color: colors.foreground, fontFamily: "Inter_700Bold", fontSize: 12 }}>Plates per set</Text>
+          <Text style={{ color: colors.mutedForeground, fontFamily: "Inter_400Regular", fontSize: 11, marginTop: 3 }}>
+            Uses the set loads above and the selected gym’s inventory.
+          </Text>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginTop: 10 }}>
+            <Text style={{ color: colors.foreground, fontFamily: "Inter_500Medium", fontSize: 12 }}>Bar · kg</Text>
+            <TextInput
+              testID={`input-plate-bar-weight-${group.exerciseId}`}
+              accessibilityLabel={`${group.exerciseName} bar weight in kilograms`}
+              value={barWeight}
+              onChangeText={setBarWeight}
+              keyboardType="decimal-pad"
+              style={{ minWidth: 76, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 7, backgroundColor: colors.card, color: colors.foreground, textAlign: "center", fontFamily: "Inter_500Medium" }}
+            />
+          </View>
+          {!gymProfile ? (
+            <Text accessibilityRole="alert" style={{ color: colors.mutedForeground, fontFamily: "Inter_400Regular", fontSize: 12, marginTop: 10 }}>
+              Choose a gym above to use its saved Weight Plate inventory.
+            </Text>
+          ) : inventory.length === 0 || inventory.every((item) => item.weightKg == null) ? (
+            <Text accessibilityRole="alert" style={{ color: colors.mutedForeground, fontFamily: "Inter_400Regular", fontSize: 12, marginTop: 10 }}>
+              Add Weight Plate items with a weight to this gym profile to calculate a setup.
+            </Text>
+          ) : targets.length === 0 ? (
+            <Text style={{ color: colors.mutedForeground, fontFamily: "Inter_400Regular", fontSize: 12, marginTop: 10 }}>
+              Enter a set load above to see its plate setup.
+            </Text>
+          ) : (
+            <View accessibilityLiveRegion="polite" style={{ gap: 6, marginTop: 10 }}>
+              {targets.map(({ setNumber, targetWeight, result }) => (
+                <View key={setNumber} testID={`plate-setup-result-${group.exerciseId}-${setNumber}`} style={{ borderRadius: 8, padding: 8, backgroundColor: colors.card }}>
+                  <Text style={{ color: colors.foreground, fontFamily: "Inter_600SemiBold", fontSize: 12 }}>
+                    Set {setNumber} · {targetWeight.toLocaleString(undefined, { maximumFractionDigits: 2 })} kg
+                  </Text>
+                  <Text style={{ color: result.status === "invalid" ? colors.destructive : colors.mutedForeground, fontFamily: "Inter_400Regular", fontSize: 12, marginTop: 2 }}>
+                    {result.status === "invalid" ? result.reason === "target-below-bar" ? "Target is lighter than the bar." : "Enter valid bar and set weights."
+                      : result.status === "unreachable" ? "No exact balanced setup with this gym’s saved plates."
+                        : result.plates.length ? `${result.plates.map((plate) => `${plate.countPerSide} × ${plate.weightKg.toLocaleString(undefined, { maximumFractionDigits: 2 })} kg`).join(" + ")} per side.`
+                          : "Bar only; no plates needed."}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          )}
+        </View>
+      )}
+    </View>
+  );
+}
 
 function useTimer() {
   const [seconds, setSeconds] = useState(0);
@@ -207,6 +309,7 @@ export default function WorkoutNewScreen() {
   const [customExerciseOpen, setCustomExerciseOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [gymProfileId, setGymProfileId] = useState<number | null>(null);
+  const selectedGymProfile = (gymProfiles ?? []).find((gym) => gym.id === gymProfileId);
   const [restOpen, setRestOpen] = useState(false);
   const [restRemaining, setRestRemaining] = useState(0);
   const restDeadline = useRef<number | null>(null);
@@ -245,6 +348,8 @@ export default function WorkoutNewScreen() {
           exerciseId: re.exerciseId,
           exerciseName: ex?.name ?? `Exercise ${re.exerciseId}`,
           modality,
+          equipment: ex?.equipment,
+          primaryEquipment: ex?.primaryEquipment,
           sets: Array.from({ length: sets }, () => ({
             weight: "",
             reps: String(reps),
@@ -418,6 +523,8 @@ export default function WorkoutNewScreen() {
         exerciseId: exercise.id,
         exerciseName: exercise.name,
         modality: exercise.modality ?? "strength",
+        equipment: exercise.equipment,
+        primaryEquipment: exercise.primaryEquipment,
         sets: Array.from({ length: isWeightedModality(exercise.modality ?? "strength") ? defaultSets : 1 }, () => ({
           weight: "",
           reps: String(defaultReps),
@@ -670,6 +777,10 @@ export default function WorkoutNewScreen() {
                 colors={colors}
               />
             ))}
+
+            {isBarbellEquipment(block.equipment, block.primaryEquipment) && (
+              <BarbellPlateSetup group={block} gymProfile={selectedGymProfile} colors={colors} />
+            )}
 
             <Pressable
               style={[styles.addSetBtn, { borderColor: colors.border }]}

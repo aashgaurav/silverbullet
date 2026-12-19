@@ -1,11 +1,12 @@
 import { useState, useEffect, useRef } from "react";
+import { calculatePlateLoad } from "@workspace/body-composition";
 import { matchesExerciseSearch, useCreateWorkout, useListExercises, useGetProfile, useGetRoutine, useListGymProfiles, getGetRoutineQueryKey, getListExercisesQueryKey, getListWorkoutsQueryKey, getGetDashboardSummaryQueryKey, getGetRecentActivityQueryKey } from "@workspace/api-client-react";
-import type { Exercise } from "@workspace/api-client-react";
+import type { Exercise, GymProfile } from "@workspace/api-client-react";
 import { useLocation, useSearch } from "wouter";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Dumbbell, Plus, Save, Trash2, X, Check, ChevronLeft, Clock, Search, Timer, ArrowDown, ArrowUp, Bell, Minus, MapPin } from "lucide-react";
+import { Calculator, Dumbbell, Plus, Save, Trash2, X, Check, ChevronLeft, Clock, Search, Timer, ArrowDown, ArrowUp, Bell, Minus, MapPin } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ExerciseCreator } from "@/components/exercise-creator";
@@ -23,6 +24,8 @@ type ExerciseGroup = {
   exerciseId: number;
   exerciseName: string;
   modality: Exercise["modality"];
+  equipment?: string | null;
+  primaryEquipment?: string | null;
   sets: SetRow[];
 };
 
@@ -44,10 +47,81 @@ const isWeightedModality = (modality: Exercise["modality"]) =>
   modality === "strength" || modality === "power" || modality === "hypertrophy" || modality === "ladders";
 const isDurationOnlyModality = (modality: Exercise["modality"]) =>
   !isWeightedModality(modality) && modality !== "cardio";
+const isBarbellEquipment = (...values: Array<string | null | undefined>) =>
+  values.some((value) => value?.trim().toLowerCase() === "barbell");
+
+function BarbellPlateSetup({ group, gymProfile }: { group: ExerciseGroup; gymProfile?: GymProfile }) {
+  const [open, setOpen] = useState(false);
+  const savedBarWeight = gymProfile?.equipmentItems.find((item) => item.equipmentType === "barbell" && item.weightKg != null)?.weightKg;
+  const [barWeight, setBarWeight] = useState("20");
+  useEffect(() => {
+    setBarWeight(String(savedBarWeight ?? 20));
+  }, [gymProfile?.id, savedBarWeight]);
+
+  const inventory = gymProfile?.equipmentItems
+    .filter((item) => item.equipmentType === "plate")
+    .map((item) => ({ quantity: item.quantity, weightKg: item.weightKg })) ?? [];
+  const targets = group.sets.flatMap((set, index) => set.weight === "" ? [] : [{
+    setNumber: index + 1,
+    targetWeight: Number(set.weight),
+    result: calculatePlateLoad(Number(barWeight), Number(set.weight), inventory),
+  }]);
+
+  return <div className="border-t border-border/30 px-4 py-2">
+    <Button
+      type="button"
+      variant="ghost"
+      size="sm"
+      aria-expanded={open}
+      aria-controls={`plate-setup-${group.exerciseId}`}
+      onClick={() => setOpen((value) => !value)}
+      className="h-8 px-2 text-xs font-bold text-primary"
+      data-testid={`button-plate-setup-${group.exerciseId}`}
+    >
+      <Calculator className="mr-1.5 h-3.5 w-3.5" />
+      {open ? "Hide plate setup" : "Plate setup"}
+    </Button>
+    {open && <div id={`plate-setup-${group.exerciseId}`} className="mt-2 rounded-xl border border-border/60 bg-secondary/25 p-3" data-testid={`plate-setup-${group.exerciseId}`}>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="text-xs font-black uppercase tracking-wider">Plates per set</p>
+          <p className="mt-1 text-xs text-muted-foreground">Uses the set loads above and the selected gym’s inventory.</p>
+        </div>
+        <label className="flex items-center gap-2 text-xs font-semibold">
+          Bar · kg
+          <Input
+            type="number"
+            min="0.01"
+            max="1000"
+            step="any"
+            value={barWeight}
+            onChange={(event) => setBarWeight(event.target.value)}
+            aria-label={`${group.exerciseName} bar weight in kilograms`}
+            className="h-8 w-24 bg-background text-center"
+            data-testid={`input-plate-bar-weight-${group.exerciseId}`}
+          />
+        </label>
+      </div>
+      {!gymProfile ? <p className="mt-3 rounded-lg bg-muted/60 p-3 text-xs text-muted-foreground" role="status">Choose a gym above to use its saved Weight Plate inventory.</p>
+        : inventory.length === 0 || inventory.every((item) => item.weightKg == null) ? <p className="mt-3 rounded-lg bg-muted/60 p-3 text-xs text-muted-foreground" role="status">Add Weight Plate items with a weight to this gym profile to calculate a setup.</p>
+          : targets.length === 0 ? <p className="mt-3 rounded-lg bg-muted/60 p-3 text-xs text-muted-foreground" role="status">Enter a set load above to see its plate setup.</p>
+            : <ul className="mt-3 space-y-2" aria-live="polite">
+              {targets.map(({ setNumber, targetWeight, result }) => <li key={setNumber} className="rounded-lg bg-background/80 px-3 py-2 text-xs" data-testid={`plate-setup-result-${group.exerciseId}-${setNumber}`}>
+                <span className="font-bold">Set {setNumber} · {targetWeight.toLocaleString(undefined, { maximumFractionDigits: 2 })} kg:</span>{" "}
+                {result.status === "invalid" ? result.reason === "target-below-bar" ? "target is lighter than the bar." : "enter valid bar and set weights."
+                  : result.status === "unreachable" ? "no exact balanced setup with this gym’s saved plates."
+                    : result.plates.length ? `${result.plates.map((plate) => `${plate.countPerSide} × ${plate.weightKg.toLocaleString(undefined, { maximumFractionDigits: 2 })} kg`).join(" + ")} per side.`
+                      : "bar only; no plates needed."}
+              </li>)}
+            </ul>}
+    </div>}
+  </div>;
+}
 
 function SetTable({
   group,
   groupIndex,
+  gymProfile,
   onUpdate,
   onToggleSet,
   onMoveSet,
@@ -56,6 +130,7 @@ function SetTable({
 }: {
   group: ExerciseGroup;
   groupIndex: number;
+  gymProfile?: GymProfile;
   onUpdate: (gi: number, sets: SetRow[]) => void;
   onToggleSet: (gi: number, si: number) => void;
   onMoveSet: (gi: number, si: number, direction: -1 | 1) => void;
@@ -188,6 +263,8 @@ function SetTable({
           ))}
         </div>
 
+        {isBarbellEquipment(group.equipment, group.primaryEquipment) && <BarbellPlateSetup group={group} gymProfile={gymProfile} />}
+
         <div className="p-3 border-t border-border/30">
           <Button
             variant="ghost"
@@ -298,6 +375,7 @@ export default function NewWorkout() {
 
   const [date, setDate] = useState(new Date().toISOString().split("T")[0]);
   const [gymProfileId, setGymProfileId] = useState<number | null>(null);
+  const selectedGymProfile = gymProfiles?.find((gym) => gym.id === gymProfileId);
   const gymDefaultInitialized = useRef(false);
   const [duration, setDuration] = useState("");
   const [groups, setGroups] = useState<ExerciseGroup[]>([]);
@@ -456,14 +534,17 @@ export default function NewWorkout() {
     if (routineExercises.length === 0) { setInitialized(true); return; }
 
     const loadedGroups: ExerciseGroup[] = routineExercises.map((re: any) => {
-      const modality = exercises.find(e => e.id === re.exerciseId)?.modality ?? "strength";
+      const exercise = exercises.find((item) => item.id === re.exerciseId);
+      const modality = exercise?.modality ?? "strength";
       const numSets = isWeightedModality(modality) ? re.sets ?? defaultSets : 1;
       const numReps = re.reps ? parseInt(re.reps) || defaultReps : defaultReps;
       const weight = re.weight ?? "";
       return {
         exerciseId: re.exerciseId,
-        exerciseName: re.exerciseName || exercises.find(e => e.id === re.exerciseId)?.name || "Unknown",
+        exerciseName: re.exerciseName || exercise?.name || "Unknown",
         modality,
+        equipment: exercise?.equipment,
+        primaryEquipment: exercise?.primaryEquipment,
         sets: Array.from({ length: numSets }, () => ({
           weight,
           reps: numReps,
@@ -488,6 +569,8 @@ export default function NewWorkout() {
         exerciseId: ex.id,
         exerciseName: ex.name,
         modality,
+        equipment: ex.equipment,
+        primaryEquipment: ex.primaryEquipment,
         sets: Array.from({ length: isWeightedModality(modality) ? defaultSets : 1 }, () => ({
           weight: "",
           reps: isWeightedModality(modality) ? defaultReps : "",
@@ -666,6 +749,7 @@ export default function NewWorkout() {
               key={`${group.exerciseId}-${gi}`}
               group={group}
               groupIndex={gi}
+              gymProfile={selectedGymProfile}
               onUpdate={updateGroupSets}
               onToggleSet={toggleSetDone}
               onMoveSet={moveSet}
