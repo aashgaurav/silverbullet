@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { eq, ilike, and, isNull, or } from "drizzle-orm";
+import { eq, ilike, and, isNull, or, sql } from "drizzle-orm";
 import { db, foodsTable, nutritionLogsTable, profileTable } from "@workspace/db";
 import {
   CreateFoodBody,
@@ -14,6 +14,7 @@ import {
   ListFoodsResponse,
   GetDailyNutritionSummaryResponse,
 } from "@workspace/api-zod";
+import { ensureIndianFoodCatalog } from "../lib/indian-food-catalog";
 
 const router: IRouter = Router();
 
@@ -24,10 +25,15 @@ router.get("/nutrition/foods", async (req, res): Promise<void> => {
     return;
   }
 
+  await ensureIndianFoodCatalog();
   const userId = req.appUser!.clerkUserId;
   const conditions = [or(isNull(foodsTable.userId), eq(foodsTable.userId, userId))!];
   if (query.data.search) {
-    conditions.push(ilike(foodsTable.name, `%${query.data.search}%`));
+    const pattern = `%${query.data.search}%`;
+    conditions.push(or(
+      ilike(foodsTable.name, pattern),
+      sql`${foodsTable.aliases}::text ILIKE ${pattern}`,
+    )!);
   }
 
   const foods = await db.select().from(foodsTable).where(and(...conditions))
@@ -39,6 +45,11 @@ router.get("/nutrition/foods", async (req, res): Promise<void> => {
     brand: f.brand ?? null,
     servingSize: f.servingSize,
     servingUnit: f.servingUnit,
+    aliases: f.aliases,
+    dataSource: f.dataSource ?? null,
+    sourceDataType: f.sourceDataType ?? null,
+    sourceId: f.sourceId ?? null,
+    sourceUrl: f.sourceUrl ?? null,
     calories: f.calories,
     protein: f.protein,
     carbs: f.carbs,

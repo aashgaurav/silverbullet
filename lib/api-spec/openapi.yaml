@@ -1435,6 +1435,18 @@ components:
           type: number
         servingUnit:
           type: string
+        aliases:
+          type: array
+          items:
+            type: string
+        dataSource:
+          type: ["string", "null"]
+        sourceDataType:
+          type: ["string", "null"]
+        sourceId:
+          type: ["string", "null"]
+        sourceUrl:
+          type: ["string", "null"]
         calories:
           type: number
         protein:
@@ -1447,7 +1459,7 @@ components:
           type: ["number", "null"]
         isCustom:
           type: boolean
-      required: [id, name, servingSize, servingUnit, calories, protein, carbs, fat, isCustom]
+      required: [id, name, servingSize, servingUnit, aliases, dataSource, sourceDataType, sourceId, sourceUrl, calories, protein, carbs, fat, isCustom]
 
     FoodInput:
       type: object

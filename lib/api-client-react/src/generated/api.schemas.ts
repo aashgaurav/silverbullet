@@ -449,6 +449,15 @@ export interface Food {
   brand?: string | null;
   servingSize: number;
   servingUnit: string;
+  aliases: string[];
+  /** @nullable */
+  dataSource: string | null;
+  /** @nullable */
+  sourceDataType: string | null;
+  /** @nullable */
+  sourceId: string | null;
+  /** @nullable */
+  sourceUrl: string | null;
   calories: number;
   protein: number;
   carbs: number;
