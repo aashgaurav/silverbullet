@@ -6,6 +6,8 @@
   "scripts": {
     "hello": "tsx ./src/hello.ts",
     "import-exercise-catalog": "tsx ./src/import-exercise-catalog.ts",
+    "audit:dependencies": "node ./src/dependency-audit.mjs",
+    "test:dependency-audit": "node --test ./src/dependency-audit.test.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "devDependencies": {

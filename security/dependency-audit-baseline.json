@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "source": "pnpm audit --json",
+  "generatedAt": "2026-12-19",
+  "note": "This baseline covers the active pnpm workspace lockfile. GitHub alerts for archived migration-backup manifests are outside this audit.",
+  "allowedFindings": []
+}

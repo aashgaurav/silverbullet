@@ -1,0 +1,43 @@
+name: Dependency audit
+
+on:
+  push:
+    branches:
+      - CERT
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dependency-audit-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  audit:
+    name: Audit pnpm workspace dependencies
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.26.1
+          run_install: false
+
+      - name: Test dependency audit gate
+        run: pnpm --filter @workspace/scripts run test:dependency-audit
+
+      - name: Audit workspace dependencies
+        run: pnpm --filter @workspace/scripts run audit:dependencies
