@@ -9,14 +9,128 @@ import {
   DeleteNutritionLogParams,
   ListNutritionLogsQueryParams,
   ListFoodsQueryParams,
-  GetDailyNutritionSummaryQueryParams,
+  ImportCatalogFoodBody,
+  SearchFoodCatalogQueryParams,
+  SearchFoodCatalogResponse,
+  ListFoodsResponseItem,
   ListNutritionLogsResponse,
   ListFoodsResponse,
   GetDailyNutritionSummaryResponse,
 } from "@workspace/api-zod";
 import { ensureIndianFoodCatalog } from "../lib/indian-food-catalog";
+import {
+  foodDataCentralAttribution,
+  FoodCatalogProviderError,
+  FOOD_DATA_SOURCE,
+  getFoodDataCentralItem,
+  searchFoodDataCentral,
+} from "../lib/foodDataCentral";
 
 const router: IRouter = Router();
+
+router.get("/nutrition/food-catalog/search", async (req, res): Promise<void> => {
+  const query = SearchFoodCatalogQueryParams.safeParse(req.query);
+  if (!query.success) {
+    res.status(400).json({ error: query.error.message });
+    return;
+  }
+
+  try {
+    const foods = await searchFoodDataCentral(query.data.query.trim());
+    res.json(SearchFoodCatalogResponse.parse({
+      foods,
+      ...foodDataCentralAttribution,
+    }));
+  } catch (error) {
+    const statusCode = error instanceof FoodCatalogProviderError ? error.statusCode : undefined;
+    req.log.warn({ statusCode }, "USDA food catalog search failed");
+    res.status(503).json({
+      error: "The USDA food catalog is temporarily unavailable. Please try again later.",
+    });
+  }
+});
+
+router.post("/nutrition/foods/import", async (req, res): Promise<void> => {
+  const parsed = ImportCatalogFoodBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+
+  const sourceId = `fdc:${parsed.data.fdcId}`;
+  const existing = await db.select().from(foodsTable)
+    .where(eq(foodsTable.sourceId, sourceId))
+    .limit(1);
+  if (existing[0]) {
+    res.json(ListFoodsResponseItem.parse({
+      ...existing[0],
+      brand: existing[0].brand ?? null,
+      fiber: existing[0].fiber ?? null,
+      aliases: existing[0].aliases,
+      dataSource: existing[0].dataSource ?? null,
+      sourceDataType: existing[0].sourceDataType ?? null,
+      sourceId: existing[0].sourceId ?? null,
+      sourceUrl: existing[0].sourceUrl ?? null,
+    }));
+    return;
+  }
+
+  let catalogFood;
+  try {
+    catalogFood = await getFoodDataCentralItem(parsed.data.fdcId);
+  } catch (error) {
+    const statusCode = error instanceof FoodCatalogProviderError ? error.statusCode : undefined;
+    req.log.warn({ statusCode, fdcId: parsed.data.fdcId }, "USDA food import failed");
+    res.status(503).json({
+      error: "The USDA food catalog is temporarily unavailable. Please try again later.",
+    });
+    return;
+  }
+
+  if (!catalogFood) {
+    res.status(404).json({ error: "This catalog food is no longer available." });
+    return;
+  }
+
+  const [food] = await db.insert(foodsTable).values({
+    userId: null,
+    name: catalogFood.name,
+    brand: null,
+    servingSize: catalogFood.servingSize,
+    servingUnit: catalogFood.servingUnit,
+    aliases: [],
+    dataSource: FOOD_DATA_SOURCE,
+    sourceDataType: catalogFood.sourceDataType,
+    sourceId,
+    sourceUrl: `https://fdc.nal.usda.gov/food-details/${catalogFood.fdcId}/nutrients`,
+    calories: catalogFood.calories,
+    protein: catalogFood.protein,
+    carbs: catalogFood.carbs,
+    fat: catalogFood.fat,
+    fiber: catalogFood.fiber,
+    isCustom: false,
+  }).onConflictDoNothing().returning();
+
+  const savedFood = food ?? (await db.select().from(foodsTable)
+    .where(eq(foodsTable.sourceId, sourceId))
+    .limit(1))[0];
+
+  if (!savedFood) {
+    res.status(500).json({ error: "The food could not be saved. Please try again." });
+    return;
+  }
+
+  res.status(food ? 201 : 200).json(ListFoodsResponseItem.parse({
+    ...savedFood,
+    brand: savedFood.brand ?? null,
+    fiber: savedFood.fiber ?? null,
+    aliases: savedFood.aliases,
+    dataSource: savedFood.dataSource ?? null,
+    sourceDataType: savedFood.sourceDataType ?? null,
+    sourceId: savedFood.sourceId ?? null,
+    sourceUrl: savedFood.sourceUrl ?? null,
+  }));
+});
 
 router.get("/nutrition/foods", async (req, res): Promise<void> => {
   const query = ListFoodsQueryParams.safeParse(req.query);
@@ -72,6 +186,11 @@ router.post("/nutrition/foods", async (req, res): Promise<void> => {
     brand: parsed.data.brand ?? null,
     servingSize: parsed.data.servingSize,
     servingUnit: parsed.data.servingUnit,
+    aliases: [],
+    dataSource: null,
+    sourceDataType: null,
+    sourceId: null,
+    sourceUrl: null,
     calories: parsed.data.calories,
     protein: parsed.data.protein,
     carbs: parsed.data.carbs,
@@ -80,7 +199,16 @@ router.post("/nutrition/foods", async (req, res): Promise<void> => {
     isCustom: true,
   }).returning();
 
-  res.status(201).json({ ...food, brand: food.brand ?? null, fiber: food.fiber ?? null });
+  res.status(201).json(ListFoodsResponseItem.parse({
+    ...food,
+    brand: food.brand ?? null,
+    fiber: food.fiber ?? null,
+    aliases: food.aliases,
+    dataSource: food.dataSource ?? null,
+    sourceDataType: food.sourceDataType ?? null,
+    sourceId: food.sourceId ?? null,
+    sourceUrl: food.sourceUrl ?? null,
+  }));
 });
 
 router.get("/nutrition/logs", async (req, res): Promise<void> => {

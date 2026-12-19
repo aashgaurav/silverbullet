@@ -1,9 +1,16 @@
 import { useState } from "react";
-import { useGetDailyNutritionSummary, useListFoods, useCreateNutritionLog, useDeleteNutritionLog } from "@workspace/api-client-react";
+import {
+  useGetDailyNutritionSummary,
+  useListFoods,
+  useSearchFoodCatalog,
+  useImportCatalogFood,
+  useCreateNutritionLog,
+  useDeleteNutritionLog,
+} from "@workspace/api-client-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Apple, Plus, Trash2, PieChart, Info, Search } from "lucide-react";
+import { Plus, Trash2, Search } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { NutritionLogInputMeal, NutritionLogMeal } from "@workspace/api-client-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -11,6 +18,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 export default function Nutrition() {
   const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
   const [search, setSearch] = useState("");
+  const [catalogSearch, setCatalogSearch] = useState("");
+  const [catalogActionError, setCatalogActionError] = useState("");
   const [selectedMeal, setSelectedMeal] = useState<NutritionLogInputMeal>("breakfast");
   const [servings, setServings] = useState("1");
   const [isDialogOpen, setIsDialogOpen] = useState(false);
@@ -21,26 +30,56 @@ export default function Nutrition() {
     isLoading: foodsLoading,
     isError: foodsError,
   } = useListFoods({ search: search.trim().length > 2 ? search.trim() : undefined });
+  const {
+    data: catalog,
+    isLoading: catalogLoading,
+    isError: catalogError,
+  } = useSearchFoodCatalog(
+    { query: catalogSearch || "bread" },
+    { query: { enabled: catalogSearch.length >= 2 } },
+  );
   
   const createLog = useCreateNutritionLog();
+  const importCatalogFood = useImportCatalogFood();
   const deleteLog = useDeleteNutritionLog();
   const queryClient = useQueryClient();
 
-  const handleAddLog = (foodId: number) => {
+  const resetAddFoodDialog = () => {
+    queryClient.invalidateQueries({ queryKey: ["/api/nutrition/foods"] });
+    queryClient.invalidateQueries({ queryKey: ["/api/nutrition/daily-summary"] });
+    setIsDialogOpen(false);
+    setSearch("");
+    setCatalogSearch("");
+    setServings("1");
+    setCatalogActionError("");
+  };
+
+  const addFoodToLog = (foodId: number) => {
     createLog.mutate({
       data: {
-        date: date,
+        date,
         foodId,
         meal: selectedMeal,
-        servings: parseFloat(servings) || 1
-      }
+        servings: parseFloat(servings) || 1,
+      },
     }, {
-      onSuccess: () => {
-        queryClient.invalidateQueries({ queryKey: ["/api/nutrition/daily-summary"] });
-        setIsDialogOpen(false);
-        setSearch("");
-        setServings("1");
-      }
+      onSuccess: resetAddFoodDialog,
+      onError: () => setCatalogActionError("The food could not be added. Please try again."),
+    });
+  };
+
+  const handleAddLog = (foodId: number) => {
+    setCatalogActionError("");
+    addFoodToLog(foodId);
+  };
+
+  const handleAddCatalogFood = (fdcId: number) => {
+    setCatalogActionError("");
+    importCatalogFood.mutate({ data: { fdcId } }, {
+      onSuccess: (food) => addFoodToLog(food.id),
+      onError: () => setCatalogActionError(
+        "The USDA food could not be loaded right now. Please try again.",
+      ),
     });
   };
 
@@ -91,14 +130,28 @@ export default function Nutrition() {
                     </Button>
                   ))}
                 </div>
-                <div className="flex items-end gap-2">
+                <form
+                  className="flex items-end gap-2"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    const query = search.trim();
+                    if (query.length >= 2) {
+                      setCatalogActionError("");
+                      setCatalogSearch(query);
+                    }
+                  }}
+                >
                   <div className="relative flex-1">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                     <Input
-                      placeholder="Search foods..." 
+                      placeholder="Search common foods..."
+                      aria-label="Search foods"
                       className="pl-9"
                       value={search}
-                      onChange={(e) => setSearch(e.target.value)}
+                      onChange={(e) => {
+                        setSearch(e.target.value);
+                        setCatalogActionError("");
+                      }}
                     />
                   </div>
                   <div className="w-28 space-y-1">
@@ -111,7 +164,15 @@ export default function Nutrition() {
                       className="w-full"
                     />
                   </div>
-                </div>
+                  <Button type="submit" variant="outline" size="sm" disabled={search.trim().length < 2}>
+                    Search
+                  </Button>
+                </form>
+                {catalogActionError && (
+                  <div role="alert" className="text-sm text-destructive">
+                    {catalogActionError}
+                  </div>
+                )}
                 <div className="h-64 overflow-y-auto space-y-2 pr-2">
                   {foodsError ? (
                     <div role="alert" className="py-8 text-center text-sm text-destructive">
@@ -126,7 +187,10 @@ export default function Nutrition() {
                     <div key={food.id} className="flex items-center justify-between p-3 rounded-lg border border-border/50 bg-secondary/30 hover:bg-secondary/50 transition-colors">
                       <div>
                         <p className="font-bold">{food.name}</p>
-                        <p className="text-xs text-muted-foreground">{food.servingSize} {food.servingUnit} • {food.calories} kcal</p>
+                        <p className="text-xs text-muted-foreground">
+                          {food.servingSize} {food.servingUnit} • {food.calories} kcal
+                          {food.dataSource ? ` • ${food.dataSource}` : ""}
+                        </p>
                       </div>
                       <Button size="sm" onClick={() => handleAddLog(food.id)} disabled={createLog.isPending}>
                         Add
@@ -139,6 +203,62 @@ export default function Nutrition() {
                         ? `No foods match “${search.trim()}”.`
                         : "No foods are available yet."}
                     </div>
+                  )}
+                  {catalogSearch.length >= 2 && catalogSearch === search.trim() && (
+                    <>
+                      <div className="border-t border-border/50 pt-3 mt-3">
+                        <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
+                          USDA FoodData Central
+                        </p>
+                        <p className="text-xs text-muted-foreground mt-1">
+                          Public-domain CC0 data. {catalog?.citation ?? "Source: USDA Agricultural Research Service, FoodData Central."}
+                          {" "}
+                          <a
+                            className="underline underline-offset-2"
+                            href={catalog?.licenseUrl ?? "https://creativecommons.org/publicdomain/zero/1.0/"}
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+                            License
+                          </a>
+                        </p>
+                      </div>
+                      {catalogError ? (
+                        <div role="alert" className="py-4 text-center text-sm text-destructive">
+                          The USDA food catalog is temporarily unavailable. Your saved foods are still available; try the catalog again later.
+                        </div>
+                      ) : catalogLoading ? (
+                        <div role="status" className="py-4 text-center text-sm text-muted-foreground">
+                          Searching common foods…
+                        </div>
+                      ) : catalog?.foods.length ? (
+                        catalog.foods
+                          .filter((item) => !foods?.some((food) => food.name === item.name))
+                          .map((food) => (
+                            <div key={food.fdcId} className="flex items-center justify-between p-3 rounded-lg border border-border/50 bg-secondary/30 hover:bg-secondary/50 transition-colors">
+                              <div className="min-w-0 pr-3">
+                                <p className="font-bold">{food.name}</p>
+                                <p className="text-xs text-muted-foreground">
+                                  {food.servingSize} {food.servingUnit} • {food.calories} kcal
+                                  {" · "}
+                                  {food.protein}g protein, {food.carbs}g carbs, {food.fat}g fat
+                                </p>
+                              </div>
+                              <Button
+                                size="sm"
+                                onClick={() => handleAddCatalogFood(food.fdcId)}
+                                disabled={importCatalogFood.isPending || createLog.isPending}
+                              >
+                                Add
+                              </Button>
+                            </div>
+                          ))
+                      ) : (
+                        <div role="status" className="py-4 text-center text-sm text-muted-foreground">
+                          No USDA foods match “{catalogSearch}”.
+                        </div>
+                      )}
+                    </>
                   )}
                 </div>
               </div>

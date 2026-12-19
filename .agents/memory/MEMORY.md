@@ -1,2 +1,3 @@
 - [Navy body-fat units](navy-body-fat-units.md) — use centimeter inputs in the Navy density equation, including when users enter inches.
 - [pnpm workspace rewrites](pnpm-workspace-rewrites.md) — review workspace-file diffs after dependency installs; pnpm may rewrite comments and override keys.
+- [Codegen tool versions](codegen-tool-versions.md) — align installed generators with the pnpm lockfile before regenerating clients to avoid unrelated output churn.

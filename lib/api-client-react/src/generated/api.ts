@@ -38,12 +38,15 @@ import type {
   BodyProgress,
   DailyNutritionSummary,
   DashboardSummary,
+  Error,
   Exercise,
   ExerciseInput,
   ExerciseUpdate,
   ExportFitnessDataParams,
   FitnessDataExport,
   Food,
+  FoodCatalogImportInput,
+  FoodCatalogSearch,
   FoodInput,
   GetDailyNutritionSummaryParams,
   HealthStatus,
@@ -65,6 +68,7 @@ import type {
   Routine,
   RoutineInput,
   RoutineUpdate,
+  SearchFoodCatalogParams,
   WeeklyWorkoutStat,
   Workout,
   WorkoutImportCommitInput,
@@ -3462,6 +3466,187 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getCreateFoodMutationOptions(options), queryClient);
+    }
+
+export const getSearchFoodCatalogUrl = (params: SearchFoodCatalogParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/nutrition/food-catalog/search?${stringifiedParams}` : `/api/nutrition/food-catalog/search`
+}
+
+/**
+ * @summary Search USDA FoodData Central
+ */
+export const searchFoodCatalog = async (params: SearchFoodCatalogParams, options?: Parameters<typeof customFetch>[1]): Promise<FoodCatalogSearch> => {
+
+  return customFetch<FoodCatalogSearch>(getSearchFoodCatalogUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getSearchFoodCatalogQueryKey = (params?: SearchFoodCatalogParams,) => {
+    const queryKey = [
+    `/api/nutrition/food-catalog/search`, ...(params ? [params] : [])
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof searchFoodCatalog>>, ErrorType<Error>>;
+    }
+
+
+export const getSearchFoodCatalogQueryOptions = <TData = Awaited<ReturnType<typeof searchFoodCatalog>>, TError = ErrorType<Error>>(params: SearchFoodCatalogParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof searchFoodCatalog>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getSearchFoodCatalogQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof searchFoodCatalog>>> = ({ signal }) => searchFoodCatalog(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof searchFoodCatalog>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof searchFoodCatalog>>, TError> }
+}
+
+export type SearchFoodCatalogQueryResult = NonNullable<Awaited<ReturnType<typeof searchFoodCatalog>>>
+export type SearchFoodCatalogQueryError = ErrorType<Error>
+
+
+/** @summary Search USDA FoodData Central */
+export function useSearchFoodCatalog<TData = Awaited<ReturnType<typeof searchFoodCatalog>>, TError = ErrorType<Error>>(
+ params: SearchFoodCatalogParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof searchFoodCatalog>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof searchFoodCatalog>>,
+          TError,
+          Awaited<ReturnType<typeof searchFoodCatalog>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof searchFoodCatalog>>, TError> }
+/** @summary Search USDA FoodData Central */
+export function useSearchFoodCatalog<TData = Awaited<ReturnType<typeof searchFoodCatalog>>, TError = ErrorType<Error>>(
+ params: SearchFoodCatalogParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof searchFoodCatalog>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof searchFoodCatalog>>,
+          TError,
+          Awaited<ReturnType<typeof searchFoodCatalog>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof searchFoodCatalog>>, TError> }
+/** @summary Search USDA FoodData Central */
+export function useSearchFoodCatalog<TData = Awaited<ReturnType<typeof searchFoodCatalog>>, TError = ErrorType<Error>>(
+ params: SearchFoodCatalogParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof searchFoodCatalog>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof searchFoodCatalog>>, TError> }
+/** @summary Search USDA FoodData Central */
+export function useSearchFoodCatalog<TData = Awaited<ReturnType<typeof searchFoodCatalog>>, TError = ErrorType<Error>>(
+ params: SearchFoodCatalogParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof searchFoodCatalog>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof searchFoodCatalog>>, TError> } {
+
+  const queryOptions = getSearchFoodCatalogQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof searchFoodCatalog>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getImportCatalogFoodUrl = () => {
+
+
+
+
+  return `/api/nutrition/foods/import`
+}
+
+/**
+ * @summary Save one USDA catalog food to the signed-in user's foods
+ */
+export const importCatalogFood = async (foodCatalogImportInput: FoodCatalogImportInput, options?: Parameters<typeof customFetch>[1]): Promise<Food> => {
+
+  return customFetch<Food>(getImportCatalogFoodUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(foodCatalogImportInput)
+  }
+);}
+
+
+
+
+
+export const getImportCatalogFoodMutationKey = () => ['importCatalogFood'] as const;
+
+export const getImportCatalogFoodMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importCatalogFood>>, TError,ImportCatalogFoodMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof importCatalogFood>>, TError,ImportCatalogFoodMutationVariables, TContext> => {
+
+const mutationKey = getImportCatalogFoodMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof importCatalogFood>>, ImportCatalogFoodMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  importCatalogFood(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ImportCatalogFoodMutationResult = NonNullable<Awaited<ReturnType<typeof importCatalogFood>>>
+    export type ImportCatalogFoodMutationBody = BodyType<FoodCatalogImportInput>
+    export type ImportCatalogFoodMutationError = ErrorType<Error>
+    export type ImportCatalogFoodMutationVariables = {data: BodyType<FoodCatalogImportInput>}
+
+    /** @summary Save one USDA catalog food to the signed-in user's foods */
+export const useImportCatalogFood = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof importCatalogFood>>, TError,ImportCatalogFoodMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof importCatalogFood>>,
+        TError,
+        ImportCatalogFoodMutationVariables,
+        TContext
+      > => {
+      return useMutation(getImportCatalogFoodMutationOptions(options), queryClient);
     }
 
 export const getListBodyMetricsUrl = (params?: ListBodyMetricsParams,) => {

@@ -467,6 +467,37 @@ export interface Food {
   isCustom: boolean;
 }
 
+export interface FoodCatalogItem {
+  fdcId: number;
+  name: string;
+  servingSize: number;
+  servingUnit: string;
+  calories: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+  /** @nullable */
+  fiber: number | null;
+}
+
+export interface FoodCatalogSearch {
+  foods: FoodCatalogItem[];
+  source: string;
+  sourceUrl: string;
+  license: string;
+  licenseUrl: string;
+  citation: string;
+}
+
+export interface FoodCatalogImportInput {
+  /** @minimum 1 */
+  fdcId: number;
+}
+
+export interface Error {
+  error: string;
+}
+
 export interface FoodInput {
   /** @minLength 1 */
   name: string;
@@ -1174,6 +1205,14 @@ export type GetDailyNutritionSummaryParams = {
 
 export type ListFoodsParams = {
   search?: string;
+};
+
+export type SearchFoodCatalogParams = {
+  /**
+   * @minLength 2
+   * @maxLength 100
+   */
+  query: string;
 };
 
 export type ListBodyMetricsParams = {

@@ -723,6 +723,64 @@ paths:
               schema:
                 $ref: "#/components/schemas/Food"
 
+  /nutrition/food-catalog/search:
+    get:
+      operationId: searchFoodCatalog
+      tags: [nutrition]
+      summary: Search USDA FoodData Central
+      parameters:
+        - in: query
+          name: query
+          required: true
+          schema:
+            type: string
+            minLength: 2
+            maxLength: 100
+      responses:
+        "200":
+          description: Matching generic foods and USDA attribution
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FoodCatalogSearch"
+        "503":
+          description: Food data provider is unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /nutrition/foods/import:
+    post:
+      operationId: importCatalogFood
+      tags: [nutrition]
+      summary: Save one USDA catalog food to the signed-in user's foods
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FoodCatalogImportInput"
+      responses:
+        "200":
+          description: Food already saved to this user's foods
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Food"
+        "201":
+          description: Saved food
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Food"
+        "503":
+          description: Food data provider is unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
   /body-metrics:
     get:
       operationId: listBodyMetrics
@@ -1460,6 +1518,65 @@ components:
         isCustom:
           type: boolean
       required: [id, name, servingSize, servingUnit, aliases, dataSource, sourceDataType, sourceId, sourceUrl, calories, protein, carbs, fat, isCustom]
+
+    FoodCatalogItem:
+      type: object
+      properties:
+        fdcId:
+          type: integer
+        name:
+          type: string
+        servingSize:
+          type: number
+        servingUnit:
+          type: string
+        calories:
+          type: number
+        protein:
+          type: number
+        carbs:
+          type: number
+        fat:
+          type: number
+        fiber:
+          type: ["number", "null"]
+      required: [fdcId, name, servingSize, servingUnit, calories, protein, carbs, fat, fiber]
+
+    FoodCatalogSearch:
+      type: object
+      properties:
+        foods:
+          type: array
+          items:
+            $ref: "#/components/schemas/FoodCatalogItem"
+        source:
+          type: string
+        sourceUrl:
+          type: string
+          format: uri
+        license:
+          type: string
+        licenseUrl:
+          type: string
+          format: uri
+        citation:
+          type: string
+      required: [foods, source, sourceUrl, license, licenseUrl, citation]
+
+    FoodCatalogImportInput:
+      type: object
+      properties:
+        fdcId:
+          type: integer
+          minimum: 1
+      required: [fdcId]
+
+    Error:
+      type: object
+      properties:
+        error:
+          type: string
+      required: [error]
 
     FoodInput:
       type: object

@@ -889,6 +889,69 @@ export const CreateFoodResponse = zod.object({
 
 
 /**
+ * @summary Search USDA FoodData Central
+ */
+export const searchFoodCatalogQueryQueryMin = 2;
+export const searchFoodCatalogQueryQueryMax = 100;
+
+
+
+export const SearchFoodCatalogQueryParams = zod.object({
+  "query": zod.coerce.string().min(searchFoodCatalogQueryQueryMin).max(searchFoodCatalogQueryQueryMax)
+})
+
+export const SearchFoodCatalogResponse = zod.object({
+  "foods": zod.array(zod.object({
+  "fdcId": zod.number().int(),
+  "name": zod.string(),
+  "servingSize": zod.number(),
+  "servingUnit": zod.string(),
+  "calories": zod.number(),
+  "protein": zod.number(),
+  "carbs": zod.number(),
+  "fat": zod.number(),
+  "fiber": zod.number().nullable()
+})),
+  "source": zod.string(),
+  "sourceUrl": zod.string().url(),
+  "license": zod.string(),
+  "licenseUrl": zod.string().url(),
+  "citation": zod.string()
+})
+
+
+/**
+ * @summary Save one USDA catalog food to the signed-in user's foods
+ */
+export const importCatalogFoodBodyFdcIdMin = 1;
+
+
+
+export const ImportCatalogFoodBody = zod.object({
+  "fdcId": zod.number().int().min(importCatalogFoodBodyFdcIdMin)
+})
+
+export const ImportCatalogFoodResponse = zod.object({
+  "id": zod.number().int(),
+  "name": zod.string(),
+  "brand": zod.string().nullish(),
+  "servingSize": zod.number(),
+  "servingUnit": zod.string(),
+  "aliases": zod.array(zod.string()),
+  "dataSource": zod.string().nullable(),
+  "sourceDataType": zod.string().nullable(),
+  "sourceId": zod.string().nullable(),
+  "sourceUrl": zod.string().nullable(),
+  "calories": zod.number(),
+  "protein": zod.number(),
+  "carbs": zod.number(),
+  "fat": zod.number(),
+  "fiber": zod.number().nullish(),
+  "isCustom": zod.boolean()
+})
+
+
+/**
  * @summary List body metric entries
  */
 export const ListBodyMetricsQueryParams = zod.object({
