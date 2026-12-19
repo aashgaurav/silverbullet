@@ -20,7 +20,7 @@ const storage = new ObjectStorageService();
 const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
 const ALLOWED_CONTENT_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 
-router.use((req, res, next) => {
+router.use("/body-photos", (req, res, next) => {
   if (req.appUser?.role !== "user") {
     res.status(403).json({ error: "Body photos are not available to administrators" });
     return;

@@ -6,7 +6,7 @@ import { AddManagedUserBody, ListManagedUsersResponseItem } from "@workspace/api
 import { requireAdmin } from "../middlewares/access";
 
 const router: IRouter = Router();
-router.use(requireAdmin);
+router.use("/admin", requireAdmin);
 
 function serializeUser(user: typeof appUsersTable.$inferSelect) {
   return ListManagedUsersResponseItem.parse({
