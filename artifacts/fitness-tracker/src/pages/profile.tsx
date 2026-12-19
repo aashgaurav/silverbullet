@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTheme } from "@/components/theme-provider";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -17,22 +17,28 @@ export default function Profile() {
   const [form, setForm] = useState({ name: "", dob: "", height: "", sex: "none", units: "metric", weightGoal: "", dailyCalorieGoal: "", proteinGoal: "", carbsGoal: "", fatGoal: "", defaultSets: "3", defaultReps: "10", defaultRestSeconds: "90" });
   const [saved, setSaved] = useState(false);
   const [formError, setFormError] = useState("");
+  const accessRecheckAttempted = useRef(false);
   const profileErrorStatus =
     typeof error === "object" && error !== null && "status" in error
       ? Number(error.status)
       : undefined;
   const recheckAccess = profileErrorStatus === 401 || profileErrorStatus === 403;
-  const retryProfile = async () => {
+  const retryProfile = useCallback(async () => {
     if (recheckAccess) {
       await queryClient.invalidateQueries({ queryKey: getGetCurrentAccountQueryKey() });
     }
     await refetch();
-  };
+  }, [queryClient, recheckAccess, refetch]);
   const profileErrorMessage = profileErrorStatus === 401
     ? "Your sign-in session could not be verified. Recheck your sign-in and retry."
     : profileErrorStatus === 403
       ? "Your account is signed in, but access to its saved profile was denied. Recheck account access or contact the administrator."
       : "We could not load your saved training preferences. Check your connection and retry.";
+  useEffect(() => {
+    if (!isError || !recheckAccess || accessRecheckAttempted.current) return;
+    accessRecheckAttempted.current = true;
+    void retryProfile();
+  }, [isError, recheckAccess, retryProfile]);
   useEffect(() => {
     if (!profile) return;
     setForm({
