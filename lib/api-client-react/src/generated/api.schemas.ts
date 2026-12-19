@@ -141,6 +141,14 @@ export const ExerciseModality = {
   strength: 'strength',
   power: 'power',
   cardio: 'cardio',
+  hypertrophy: 'hypertrophy',
+  yoga: 'yoga',
+  stretching: 'stretching',
+  hiit: 'hiit',
+  amrap: 'amrap',
+  emom: 'emom',
+  ladders: 'ladders',
+  'for-time': 'for-time',
   timed: 'timed',
 } as const;
 
@@ -175,6 +183,14 @@ export const ExerciseInputModality = {
   strength: 'strength',
   power: 'power',
   cardio: 'cardio',
+  hypertrophy: 'hypertrophy',
+  yoga: 'yoga',
+  stretching: 'stretching',
+  hiit: 'hiit',
+  amrap: 'amrap',
+  emom: 'emom',
+  ladders: 'ladders',
+  'for-time': 'for-time',
   timed: 'timed',
 } as const;
 
@@ -205,6 +221,14 @@ export const ExerciseUpdateModality = {
   strength: 'strength',
   power: 'power',
   cardio: 'cardio',
+  hypertrophy: 'hypertrophy',
+  yoga: 'yoga',
+  stretching: 'stretching',
+  hiit: 'hiit',
+  amrap: 'amrap',
+  emom: 'emom',
+  ladders: 'ladders',
+  'for-time': 'for-time',
   timed: 'timed',
 } as const;
 
@@ -320,6 +344,14 @@ export const WorkoutSetModality = {
   strength: 'strength',
   power: 'power',
   cardio: 'cardio',
+  hypertrophy: 'hypertrophy',
+  yoga: 'yoga',
+  stretching: 'stretching',
+  hiit: 'hiit',
+  amrap: 'amrap',
+  emom: 'emom',
+  ladders: 'ladders',
+  'for-time': 'for-time',
   timed: 'timed',
 } as const;
 
@@ -365,6 +397,14 @@ export const WorkoutSetInputModality = {
   strength: 'strength',
   power: 'power',
   cardio: 'cardio',
+  hypertrophy: 'hypertrophy',
+  yoga: 'yoga',
+  stretching: 'stretching',
+  hiit: 'hiit',
+  amrap: 'amrap',
+  emom: 'emom',
+  ladders: 'ladders',
+  'for-time': 'for-time',
   timed: 'timed',
 } as const;
 
@@ -771,6 +811,14 @@ export const ImportExerciseCandidateModality = {
   strength: 'strength',
   power: 'power',
   cardio: 'cardio',
+  hypertrophy: 'hypertrophy',
+  yoga: 'yoga',
+  stretching: 'stretching',
+  hiit: 'hiit',
+  amrap: 'amrap',
+  emom: 'emom',
+  ladders: 'ladders',
+  'for-time': 'for-time',
   timed: 'timed',
 } as const;
 
@@ -809,6 +857,14 @@ export const ImportExerciseMatchInferredModality = {
   strength: 'strength',
   power: 'power',
   cardio: 'cardio',
+  hypertrophy: 'hypertrophy',
+  yoga: 'yoga',
+  stretching: 'stretching',
+  hiit: 'hiit',
+  amrap: 'amrap',
+  emom: 'emom',
+  ladders: 'ladders',
+  'for-time': 'for-time',
   timed: 'timed',
 } as const;
 
@@ -1078,6 +1134,14 @@ export const ListExercisesModality = {
   strength: 'strength',
   power: 'power',
   cardio: 'cardio',
+  hypertrophy: 'hypertrophy',
+  yoga: 'yoga',
+  stretching: 'stretching',
+  hiit: 'hiit',
+  amrap: 'amrap',
+  emom: 'emom',
+  ladders: 'ladders',
+  'for-time': 'for-time',
   timed: 'timed',
 } as const;
 

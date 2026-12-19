@@ -227,7 +227,7 @@ paths:
           name: modality
           schema:
             type: string
-            enum: [strength, power, cardio, timed]
+            enum: [strength, power, cardio, hypertrophy, yoga, stretching, hiit, amrap, emom, ladders, for-time, timed]
         - in: query
           name: search
           schema:
@@ -1080,7 +1080,7 @@ components:
           type: ["string", "null"]
         modality:
           type: string
-          enum: [strength, power, cardio, timed]
+          enum: [strength, power, cardio, hypertrophy, yoga, stretching, hiit, amrap, emom, ladders, for-time, timed]
         secondaryMuscles:
           type: array
           items:
@@ -1115,7 +1115,7 @@ components:
           type: ["string", "null"]
         modality:
           type: string
-          enum: [strength, power, cardio, timed]
+          enum: [strength, power, cardio, hypertrophy, yoga, stretching, hiit, amrap, emom, ladders, for-time, timed]
         secondaryMuscles:
           type: array
           items:
@@ -1147,7 +1147,7 @@ components:
           type: ["string", "null"]
         modality:
           type: string
-          enum: [strength, power, cardio, timed]
+          enum: [strength, power, cardio, hypertrophy, yoga, stretching, hiit, amrap, emom, ladders, for-time, timed]
         secondaryMuscles:
           type: array
           items:
@@ -1347,7 +1347,7 @@ components:
           type: boolean
         modality:
           type: string
-          enum: [strength, power, cardio, timed]
+          enum: [strength, power, cardio, hypertrophy, yoga, stretching, hiit, amrap, emom, ladders, for-time, timed]
         durationSeconds:
           type: ["integer", "null"]
         distanceKm:
@@ -1390,7 +1390,7 @@ components:
           type: boolean
         modality:
           type: string
-          enum: [strength, power, cardio, timed]
+          enum: [strength, power, cardio, hypertrophy, yoga, stretching, hiit, amrap, emom, ladders, for-time, timed]
         durationSeconds:
           type: integer
         distanceKm:
@@ -1908,7 +1908,7 @@ components:
           type: string
         modality:
           type: string
-          enum: [strength, power, cardio, timed]
+          enum: [strength, power, cardio, hypertrophy, yoga, stretching, hiit, amrap, emom, ladders, for-time, timed]
         equipment:
           type: ["string", "null"]
       required: [id, name, muscleGroup, modality]
@@ -1936,7 +1936,7 @@ components:
             $ref: "#/components/schemas/ImportExerciseCandidate"
         inferredModality:
           type: string
-          enum: [strength, power, cardio, timed]
+          enum: [strength, power, cardio, hypertrophy, yoga, stretching, hiit, amrap, emom, ladders, for-time, timed]
         occurrenceCount:
           type: integer
       required: [sourceName, normalizedName, status, confidence, candidates, inferredModality, occurrenceCount]

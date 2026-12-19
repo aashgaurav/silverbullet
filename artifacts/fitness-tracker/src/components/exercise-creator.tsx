@@ -9,7 +9,25 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 const muscles = ["chest", "back", "shoulders", "biceps", "triceps", "legs", "core", "full body", "forearms", "neck", "cardio"];
-const equipment = ["bodyweight", "barbell", "dumbbell", "kettlebell", "cable", "machine", "bands", "rings", "trx", "sandbag", "plate", "cardio", "other"];
+const equipment = ["bodyweight", "barbell", "dumbbell", "kettlebell", "cable", "machine", "bands", "rings", "trx", "sandbag", "plate", "landmine", "foam roller", "mini band/glute loop", "heavy bag", "double-ended bag", "cardio", "other"];
+const categories = ["compound", "isolation", "cardio", "mobility", "timed/effort"];
+const defaultCategoryForModality = (value: string) => {
+  if (value === "cardio") return "cardio";
+  if (value === "yoga" || value === "stretching") return "mobility";
+  if (["hiit", "amrap", "emom", "for-time", "timed"].includes(value)) return "timed/effort";
+  return "compound";
+};
+const modalityOptions = [
+  ["strength", "Strength"], ["power", "Power"], ["cardio", "Cardio"],
+  ["hypertrophy", "Hypertrophy"], ["yoga", "Yoga"], ["stretching", "Stretching"],
+  ["hiit", "HIIT"], ["amrap", "AMRAP"], ["emom", "EMOM"], ["ladders", "Ladders"],
+  ["for-time", "For Time"],
+] as const;
+const equipmentLabel = (item: string) => {
+  if (item === "plate") return "Weight Plate";
+  if (item === "mini band/glute loop") return "Mini band/Glute loop";
+  return item.replace(/\b\w/g, (letter) => letter.toUpperCase());
+};
 
 export function ExerciseCreator({
   open,
@@ -94,13 +112,10 @@ export function ExerciseCreator({
             </label>
             <label className="block space-y-1.5">
               <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Modality</span>
-              <Select value={modality} onValueChange={(value) => { setModality(value as ExerciseInput["modality"]); setCategory(value === "strength" || value === "power" ? "compound" : value); setSelectedEquipment(value === "cardio" ? "cardio" : "bodyweight"); }}>
+              <Select value={modality} onValueChange={(value) => { setModality(value as ExerciseInput["modality"]); setCategory(defaultCategoryForModality(value)); setSelectedEquipment(value === "cardio" ? "cardio" : "bodyweight"); }}>
                 <SelectTrigger data-testid="select-custom-exercise-modality"><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="strength">Strength</SelectItem>
-                  <SelectItem value="power">Power</SelectItem>
-                  <SelectItem value="cardio">Cardio</SelectItem>
-                  <SelectItem value="timed">Timed</SelectItem>
+                  {modalityOptions.map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}
                 </SelectContent>
               </Select>
             </label>
@@ -108,7 +123,7 @@ export function ExerciseCreator({
               <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Equipment</span>
               <Select value={selectedEquipment} onValueChange={setSelectedEquipment}>
                 <SelectTrigger data-testid="select-custom-exercise-equipment"><SelectValue /></SelectTrigger>
-                <SelectContent>{equipment.map((item) => <SelectItem value={item} key={item}>{item.replace(/\b\w/g, (letter) => letter.toUpperCase())}</SelectItem>)}</SelectContent>
+                <SelectContent>{equipment.map((item) => <SelectItem value={item} key={item}>{equipmentLabel(item)}</SelectItem>)}</SelectContent>
               </Select>
             </label>
             <label className="block space-y-1.5">
@@ -116,11 +131,7 @@ export function ExerciseCreator({
               <Select value={category} onValueChange={setCategory}>
                 <SelectTrigger data-testid="select-custom-exercise-category"><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="compound">Compound</SelectItem>
-                  <SelectItem value="isolation">Isolation</SelectItem>
-                  <SelectItem value="cardio">Cardio</SelectItem>
-                  <SelectItem value="mobility">Mobility</SelectItem>
-                  <SelectItem value="timed">Timed</SelectItem>
+                  {categories.map((item) => <SelectItem value={item} key={item}>{item.replace(/\b\w/g, (letter) => letter.toUpperCase())}</SelectItem>)}
                 </SelectContent>
               </Select>
             </label>

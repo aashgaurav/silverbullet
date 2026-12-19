@@ -12,7 +12,7 @@ import {
   View,
 } from "react-native";
 
-import { CustomExerciseModal } from "@/components/CustomExerciseModal";
+import { CustomExerciseModal, modalityLabel } from "@/components/CustomExerciseModal";
 import { useColors } from "@/hooks/useColors";
 
 const MUSCLE_GROUPS = [
@@ -26,6 +26,12 @@ const MUSCLE_GROUPS = [
   "core",
   "glutes",
 ];
+
+const equipmentLabel = (value?: string | null) => {
+  if (!value) return value;
+  if (["plate", "weight plate"].includes(value.toLowerCase())) return "Weight Plate";
+  return value.replace(/\b\w/g, (letter) => letter.toUpperCase());
+};
 
 function ExerciseItem({
   exercise,
@@ -59,8 +65,8 @@ function ExerciseItem({
             exercise.targetMuscleGroup,
             exercise.primaryExerciseClassification,
             exercise.difficultyLevel,
-            exercise.primaryEquipment ?? exercise.equipment,
-            exercise.modality,
+            equipmentLabel(exercise.primaryEquipment ?? exercise.equipment),
+            modalityLabel(exercise.modality ?? "strength"),
           ]
             .filter(Boolean)
             .join(" · ")}

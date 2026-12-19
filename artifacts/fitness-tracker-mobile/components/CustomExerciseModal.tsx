@@ -15,7 +15,9 @@ import { useQueryClient } from "@tanstack/react-query";
 import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
 import { useColors } from "@/hooks/useColors";
 
-export type ExerciseModality = "strength" | "power" | "cardio" | "timed";
+export type ExerciseModality =
+  | "strength" | "power" | "cardio" | "hypertrophy" | "yoga" | "stretching"
+  | "hiit" | "amrap" | "emom" | "ladders" | "for-time" | "timed";
 
 const MUSCLE_GROUPS = [
   "chest", "back", "shoulders", "biceps", "triceps", "forearms",
@@ -24,15 +26,32 @@ const MUSCLE_GROUPS = [
 
 const EQUIPMENT_OPTIONS = [
   "Bodyweight", "Barbell", "Dumbbell", "Kettlebell", "Machine",
-  "Cable", "Resistance Band", "Cardio", "Other",
+  "Cable", "Resistance Band", "Weight Plate", "Landmine", "Foam Roller",
+  "Mini band/Glute loop", "Heavy Bag", "Double-ended Bag", "Cardio", "Other",
 ];
 
 const MODALITIES: { value: ExerciseModality; label: string }[] = [
   { value: "strength", label: "Strength" },
   { value: "power", label: "Power" },
   { value: "cardio", label: "Cardio" },
-  { value: "timed", label: "Timed" },
+  { value: "hypertrophy", label: "Hypertrophy" },
+  { value: "yoga", label: "Yoga" },
+  { value: "stretching", label: "Stretching" },
+  { value: "hiit", label: "HIIT" },
+  { value: "amrap", label: "AMRAP" },
+  { value: "emom", label: "EMOM" },
+  { value: "ladders", label: "Ladders" },
+  { value: "for-time", label: "For Time" },
 ];
+const CATEGORY_OPTIONS = ["compound", "isolation", "cardio", "mobility", "timed/effort"];
+const defaultCategoryForModality = (value: ExerciseModality) => {
+  if (value === "cardio") return "cardio";
+  if (value === "yoga" || value === "stretching") return "mobility";
+  if (["hiit", "amrap", "emom", "for-time", "timed"].includes(value)) return "timed/effort";
+  return "compound";
+};
+export const modalityLabel = (value: ExerciseModality) =>
+  MODALITIES.find((item) => item.value === value)?.label ?? (value === "timed" ? "For Time" : value);
 
 type CreatedExercise = {
   id: number;
@@ -60,7 +79,7 @@ export function CustomExerciseModal({
   const createExercise = useCreateExercise();
   const [name, setName] = useState(initialName);
   const [modality, setModality] = useState<ExerciseModality>("strength");
-  const [category, setCategory] = useState<"compound" | "isolation">("compound");
+  const [category, setCategory] = useState("compound");
   const [muscleGroup, setMuscleGroup] = useState("chest");
   const [secondaryMuscles, setSecondaryMuscles] = useState<string[]>([]);
   const [equipment, setEquipment] = useState("Bodyweight");
@@ -97,7 +116,7 @@ export function CustomExerciseModal({
         data: {
           name: name.trim(),
           muscleGroup,
-          category: modality === "cardio" ? "cardio" : category,
+          category,
           modality,
           secondaryMuscles,
           equipment,
@@ -187,27 +206,23 @@ export function CustomExerciseModal({
                 testID={`exercise-modality-${item.value}`}
                 label={item.label}
                 selected={modality === item.value}
-                onPress={() => setModality(item.value)}
+                onPress={() => { setModality(item.value); setCategory(defaultCategoryForModality(item.value)); }}
               />
             ))}
           </View>
 
-          {(modality === "strength" || modality === "power") && (
-            <>
-              <Text style={[styles.label, { color: colors.mutedForeground }]}>Movement type</Text>
-              <View style={styles.choices}>
-                {(["compound", "isolation"] as const).map((item) => (
-                  <Choice
-                    key={item}
-                    testID={`exercise-category-${item}`}
-                    label={item === "compound" ? "Compound" : "Isolation"}
-                    selected={category === item}
-                    onPress={() => setCategory(item)}
-                  />
-                ))}
-              </View>
-            </>
-          )}
+          <Text style={[styles.label, { color: colors.mutedForeground }]}>Category</Text>
+          <View style={styles.choices}>
+            {CATEGORY_OPTIONS.map((item) => (
+              <Choice
+                key={item}
+                testID={`exercise-category-${item}`}
+                label={item === "timed/effort" ? "Timed/Effort" : item.charAt(0).toUpperCase() + item.slice(1)}
+                selected={category === item}
+                onPress={() => setCategory(item)}
+              />
+            ))}
+          </View>
 
           <Text style={[styles.label, { color: colors.mutedForeground }]}>Primary muscle</Text>
           <View style={styles.choices}>

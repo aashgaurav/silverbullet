@@ -21,9 +21,28 @@ type SetRow = {
 type ExerciseGroup = {
   exerciseId: number;
   exerciseName: string;
-  modality: "strength" | "power" | "cardio" | "timed";
+  modality: Exercise["modality"];
   sets: SetRow[];
 };
+
+const modalityLabel = (value: Exercise["modality"]) => ({
+  "for-time": "For Time",
+  timed: "For Time",
+  hiit: "HIIT",
+  amrap: "AMRAP",
+  emom: "EMOM",
+  yoga: "Yoga",
+  stretching: "Stretching",
+  hypertrophy: "Hypertrophy",
+  ladders: "Ladders",
+  strength: "Strength",
+  power: "Power",
+  cardio: "Cardio",
+}[value] ?? value);
+const isWeightedModality = (modality: Exercise["modality"]) =>
+  modality === "strength" || modality === "power" || modality === "hypertrophy" || modality === "ladders";
+const isDurationOnlyModality = (modality: Exercise["modality"]) =>
+  !isWeightedModality(modality) && modality !== "cardio";
 
 function SetTable({
   group,
@@ -95,10 +114,10 @@ function SetTable({
 
       <CardContent className="p-0">
         {/* Column header */}
-        <div className={`grid ${group.modality === "timed" ? "grid-cols-[32px_1fr_48px_68px]" : "grid-cols-[32px_1fr_1fr_48px_68px]"} gap-2 px-4 py-2 text-[10px] font-black uppercase tracking-widest text-muted-foreground border-b border-border/30`}>
+        <div className={`grid ${isDurationOnlyModality(group.modality) ? "grid-cols-[32px_1fr_48px_68px]" : "grid-cols-[32px_1fr_1fr_48px_68px]"} gap-2 px-4 py-2 text-[10px] font-black uppercase tracking-widest text-muted-foreground border-b border-border/30`}>
           <span className="text-center">#</span>
-          <span className="text-center">{group.modality === "strength" || group.modality === "power" ? "kg" : "min"}</span>
-          {group.modality !== "timed" && <span className="text-center">{group.modality === "strength" || group.modality === "power" ? "reps" : "km"}</span>}
+          <span className="text-center">{isWeightedModality(group.modality) ? "kg" : "min"}</span>
+          {!isDurationOnlyModality(group.modality) && <span className="text-center">{isWeightedModality(group.modality) ? "reps" : "km"}</span>}
           <span className="text-center">done</span>
           <span />
         </div>
@@ -107,12 +126,12 @@ function SetTable({
           {group.sets.map((set, si) => (
             <div
               key={si}
-              className={`grid ${group.modality === "timed" ? "grid-cols-[32px_1fr_48px_68px]" : "grid-cols-[32px_1fr_1fr_48px_68px]"} gap-2 items-center px-4 py-2.5 transition-colors ${set.completed ? "bg-primary/5" : ""}`}
+              className={`grid ${isDurationOnlyModality(group.modality) ? "grid-cols-[32px_1fr_48px_68px]" : "grid-cols-[32px_1fr_1fr_48px_68px]"} gap-2 items-center px-4 py-2.5 transition-colors ${set.completed ? "bg-primary/5" : ""}`}
             >
               <span className={`text-center text-xs font-black ${set.completed ? "text-primary" : "text-muted-foreground"}`}>
                 {si + 1}
               </span>
-              {group.modality === "strength" || group.modality === "power" ? <>
+              {isWeightedModality(group.modality) ? <>
               <Input
                 data-testid={`input-workout-weight-${group.exerciseId}-${si}`}
                 type="number"
@@ -236,7 +255,7 @@ function ExercisePicker({
                 >
                   <span className="font-bold truncate">{ex.name}</span>
                   <span className="text-[10px] text-muted-foreground font-medium ml-2 shrink-0 group-hover:text-primary">
-                    {(ex.modality ?? "strength")} · {ex.muscleGroup}
+                    {modalityLabel(ex.modality ?? "strength")} · {ex.muscleGroup}
                   </span>
                 </button>
               ))}
@@ -428,7 +447,7 @@ export default function NewWorkout() {
 
     const loadedGroups: ExerciseGroup[] = routineExercises.map((re: any) => {
       const modality = exercises.find(e => e.id === re.exerciseId)?.modality ?? "strength";
-      const numSets = modality === "strength" || modality === "power" ? re.sets ?? defaultSets : 1;
+      const numSets = isWeightedModality(modality) ? re.sets ?? defaultSets : 1;
       const numReps = re.reps ? parseInt(re.reps) || defaultReps : defaultReps;
       const weight = re.weight ?? "";
       return {
@@ -459,9 +478,9 @@ export default function NewWorkout() {
         exerciseId: ex.id,
         exerciseName: ex.name,
         modality,
-        sets: Array.from({ length: modality === "strength" || modality === "power" ? defaultSets : 1 }, () => ({
+        sets: Array.from({ length: isWeightedModality(modality) ? defaultSets : 1 }, () => ({
           weight: "",
-          reps: modality === "strength" || modality === "power" ? defaultReps : "",
+          reps: isWeightedModality(modality) ? defaultReps : "",
           durationSeconds: "",
           distanceKm: "",
           completed: false,
@@ -487,7 +506,7 @@ export default function NewWorkout() {
       exerciseName: string;
       setNumber: number;
       completed: boolean;
-      modality: "strength" | "power" | "cardio" | "timed";
+      modality: Exercise["modality"];
       reps?: number;
       weight?: number;
       durationSeconds?: number;
@@ -502,7 +521,7 @@ export default function NewWorkout() {
           setNumber: i + 1,
           completed: true,
           modality: g.modality,
-          ...(g.modality === "strength" || g.modality === "power" ? {
+          ...(isWeightedModality(g.modality) ? {
             reps: Number(s.reps) || 0,
             ...(s.weight === "" ? {} : { weight: Number(s.weight) }),
           } : {

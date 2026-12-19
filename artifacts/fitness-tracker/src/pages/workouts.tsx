@@ -305,11 +305,11 @@ export default function Workouts() {
                             : ""}
                         </span>
                       )}
-                      {workout.sets.some((set: any) => set.modality === "timed") && (
+                      {workout.sets.some((set: any) => set.modality !== "cardio" && !["strength", "power", "hypertrophy", "ladders"].includes(set.modality ?? "")) && (
                         <span>
-                          Timed{" "}
+                          Timed/Effort{" "}
                           {Math.round(workout.sets
-                            .filter((set: any) => set.modality === "timed")
+                            .filter((set: any) => set.modality !== "cardio" && !["strength", "power", "hypertrophy", "ladders"].includes(set.modality ?? ""))
                             .reduce((total: number, set: any) => total + (set.durationSeconds ?? 0), 0) / 60)}m
                         </span>
                       )}

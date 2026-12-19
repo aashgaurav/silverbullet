@@ -32,10 +32,27 @@ type RoutineExerciseDraft = {
   sets: number;
   reps: string;
   weight: number | null;
-  modality: "strength" | "power" | "cardio" | "timed";
+  modality: Exercise["modality"];
   durationSeconds: number | null;
   distanceKm: number | null;
 };
+
+const isWeightedModality = (modality: Exercise["modality"]) =>
+  modality === "strength" || modality === "power" || modality === "hypertrophy" || modality === "ladders";
+const modalityLabel = (value: Exercise["modality"]) => ({
+  "for-time": "For Time",
+  timed: "For Time",
+  hiit: "HIIT",
+  amrap: "AMRAP",
+  emom: "EMOM",
+  yoga: "Yoga",
+  stretching: "Stretching",
+  hypertrophy: "Hypertrophy",
+  ladders: "Ladders",
+  strength: "Strength",
+  power: "Power",
+  cardio: "Cardio",
+}[value] ?? value);
 
 type RoutineDraft = {
   id: number | null;
@@ -182,8 +199,8 @@ export default function Programs() {
       ...(routineForm.dayOfWeek.trim() ? { dayOfWeek: routineForm.dayOfWeek.trim() } : {}),
       exercises: routineForm.exercises.map((exercise, order) => ({
         exerciseId: exercise.exerciseId,
-        sets: exercise.modality === "strength" || exercise.modality === "power" ? Math.max(1, Math.min(20, exercise.sets || 3)) : 1,
-        ...(exercise.modality === "strength" || exercise.modality === "power" ? {
+        sets: isWeightedModality(exercise.modality) ? Math.max(1, Math.min(20, exercise.sets || 3)) : 1,
+        ...(isWeightedModality(exercise.modality) ? {
           reps: exercise.reps || String(profile?.defaultReps ?? 10),
           ...(exercise.weight === null ? {} : { weight: exercise.weight }),
         } : {
@@ -386,7 +403,7 @@ export default function Programs() {
                     ).slice(0, 8).map(exercise => (
                       <button data-testid={`button-add-routine-exercise-${exercise.id}`} key={exercise.id} type="button" className="flex w-full items-center justify-between border-b border-border/40 px-3 py-2 text-left text-sm last:border-0 hover:bg-secondary/60" onClick={() => addRoutineExercise(exercise)}>
                         <span className="font-semibold">{exercise.name}</span>
-                        <span className="text-xs uppercase text-muted-foreground">{exercise.modality} · {exercise.muscleGroup}</span>
+                        <span className="text-xs uppercase text-muted-foreground">{modalityLabel(exercise.modality)} · {exercise.muscleGroup}</span>
                       </button>
                     ))}
                     {!((exercises ?? []).some(exercise => matchesExerciseSearch(exercise, exerciseSearch) && !routineForm.exercises.some(item => item.exerciseId === exercise.id))) && (
@@ -401,8 +418,8 @@ export default function Programs() {
               <div className="space-y-2">
                 {routineForm.exercises.map((exercise, index) => (
                    <div data-testid={`row-routine-exercise-${exercise.exerciseId}`} key={exercise.exerciseId} className="flex flex-wrap items-center gap-2 rounded-lg bg-secondary/40 p-2">
-                    <span className="min-w-[140px] flex-1 truncate text-sm font-semibold">{exercise.exerciseName}<span className="ml-1.5 text-[9px] uppercase text-muted-foreground">{exercise.modality}</span></span>
-                    {exercise.modality === "strength" || exercise.modality === "power" ? <>
+                    <span className="min-w-[140px] flex-1 truncate text-sm font-semibold">{exercise.exerciseName}<span className="ml-1.5 text-[9px] uppercase text-muted-foreground">{modalityLabel(exercise.modality)}</span></span>
+                    {isWeightedModality(exercise.modality) ? <>
                       <Input data-testid={`input-routine-sets-${exercise.exerciseId}`} type="number" min="1" max="20" aria-label={`${exercise.exerciseName} sets`} value={exercise.sets} onChange={e => updateRoutineExercise(index, { sets: parseInt(e.target.value, 10) || 1 })} placeholder="sets" className="h-9 w-[60px] px-1 text-center" />
                       <Input data-testid={`input-routine-reps-${exercise.exerciseId}`} type="number" min="1" max="100" aria-label={`${exercise.exerciseName} reps`} value={exercise.reps} onChange={e => updateRoutineExercise(index, { reps: e.target.value })} placeholder="reps" className="h-9 w-[66px] px-1 text-center" />
                       <Input data-testid={`input-routine-weight-${exercise.exerciseId}`} type="number" min="0" step="0.5" aria-label={`${exercise.exerciseName} weight`} value={exercise.weight ?? ""} onChange={e => updateRoutineExercise(index, { weight: e.target.value ? Number(e.target.value) : null })} placeholder="kg" className="h-9 w-[66px] px-1 text-center" />

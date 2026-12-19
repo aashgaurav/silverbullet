@@ -18,7 +18,7 @@ import {
 } from "react-native";
 import { useQueryClient } from "@tanstack/react-query";
 
-import { CustomExerciseModal, type ExerciseModality } from "@/components/CustomExerciseModal";
+import { CustomExerciseModal, modalityLabel, type ExerciseModality } from "@/components/CustomExerciseModal";
 import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
 import { useColors } from "@/hooks/useColors";
 
@@ -32,6 +32,8 @@ type RoutineExercise = {
   duration: string;
   distance: string;
 };
+const isWeightedModality = (modality: ExerciseModality) =>
+  modality === "strength" || modality === "power" || modality === "hypertrophy" || modality === "ladders";
 
 type RoutineRecord = {
   id: number;
@@ -86,7 +88,7 @@ export function RoutineEditorModal({
         exerciseId: item.exerciseId,
         exerciseName: exercise?.name ?? item.exerciseName,
         modality,
-        sets: String(modality === "strength" || modality === "power" ? item.sets ?? 3 : 1),
+        sets: String(isWeightedModality(modality) ? item.sets ?? 3 : 1),
         reps: item.reps ?? "10",
         weight: item.weight == null ? "" : String(item.weight),
         duration: item.durationSeconds == null ? "" : String(item.durationSeconds / 60),
@@ -109,7 +111,7 @@ export function RoutineEditorModal({
         exerciseId: exercise.id,
         exerciseName: exercise.name,
         modality: exercise.modality ?? "strength",
-        sets: exercise.modality === "strength" || exercise.modality === "power" || !exercise.modality ? "3" : "1",
+        sets: isWeightedModality(exercise.modality ?? "strength") ? "3" : "1",
         reps: "10",
         weight: "",
         duration: "",
@@ -134,9 +136,9 @@ export function RoutineEditorModal({
     setError("");
     const inputExercises = routineExercises.map((item, index) => ({
       exerciseId: item.exerciseId,
-      sets: item.modality === "strength" || item.modality === "power" ? Math.max(1, Number.parseInt(item.sets, 10) || 1) : 1,
+      sets: isWeightedModality(item.modality) ? Math.max(1, Number.parseInt(item.sets, 10) || 1) : 1,
       order: index,
-      ...(item.modality === "strength" || item.modality === "power"
+      ...(isWeightedModality(item.modality)
         ? {
             reps: item.reps || "10",
             ...(item.weight.trim() ? { weight: Number(item.weight) } : {}),
@@ -250,7 +252,7 @@ export function RoutineEditorModal({
               <View style={{ flex: 1 }}>
                 <Text style={[styles.exerciseName, { color: colors.foreground }]}>{exercise.name}</Text>
                 <Text style={[styles.exerciseMeta, { color: colors.mutedForeground }]}>
-                  {exercise.muscleGroup} · {exercise.modality}
+                  {exercise.muscleGroup} · {modalityLabel(exercise.modality ?? "strength")}
                 </Text>
               </View>
               <Feather name="plus-circle" size={19} color={colors.primary} />
@@ -270,7 +272,7 @@ export function RoutineEditorModal({
               <View style={styles.exerciseCardHeader}>
                 <View style={{ flex: 1 }}>
                   <Text style={[styles.exerciseName, { color: colors.foreground }]}>{exercise.exerciseName}</Text>
-                  <Text style={[styles.exerciseMeta, { color: colors.mutedForeground }]}>{exercise.modality}</Text>
+                  <Text style={[styles.exerciseMeta, { color: colors.mutedForeground }]}>{modalityLabel(exercise.modality ?? "strength")}</Text>
                 </View>
                 <Pressable
                   testID={`routine-remove-exercise-${index}`}
@@ -281,7 +283,7 @@ export function RoutineEditorModal({
                 </Pressable>
               </View>
               <View style={styles.targetRow}>
-                {exercise.modality === "strength" || exercise.modality === "power" ? (
+                {isWeightedModality(exercise.modality) ? (
                   <>
                     <View style={styles.targetField}>
                       <Text style={[styles.targetLabel, { color: colors.mutedForeground }]}>Sets</Text>

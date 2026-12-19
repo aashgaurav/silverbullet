@@ -14,6 +14,10 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useColors } from "@/hooks/useColors";
+import type { ExerciseModality } from "@/components/CustomExerciseModal";
+
+const isWeightedModality = (modality?: ExerciseModality) =>
+  modality == null || modality === "strength" || modality === "power" || modality === "hypertrophy" || modality === "ladders";
 
 function WorkoutCard({
   workout,
@@ -33,12 +37,12 @@ function WorkoutCard({
     ...new Set(sets.map((s: any) => s.exerciseName).filter(Boolean)),
   ];
   const totalVolume = sets.reduce(
-    (acc: number, s: any) => acc + (s.modality === "strength" || s.modality === "power" || !s.modality ? (s.weight ?? 0) * (s.reps ?? 0) : 0),
+    (acc: number, s: any) => acc + (isWeightedModality(s.modality) ? (s.weight ?? 0) * (s.reps ?? 0) : 0),
     0
   );
   const durationMin = workout.durationMinutes ?? null;
   const cardioSets = sets.filter((set: any) => set.modality === "cardio");
-  const timedSets = sets.filter((set: any) => set.modality === "timed");
+  const timedSets = sets.filter((set: any) => set.modality !== "cardio" && !isWeightedModality(set.modality));
   const cardioDuration = cardioSets.reduce((total: number, set: any) => total + (set.durationSeconds ?? 0), 0);
   const cardioDistance = cardioSets.reduce((total: number, set: any) => total + (set.distanceKm ?? 0), 0);
   const timedDuration = timedSets.reduce((total: number, set: any) => total + (set.durationSeconds ?? 0), 0);
@@ -98,7 +102,7 @@ function WorkoutCard({
             cardioSets.length > 0
               ? `Cardio ${cardioDuration > 0 ? `${Math.round(cardioDuration / 60)} min` : ""}${cardioDistance > 0 ? `${cardioDuration > 0 ? " · " : ""}${cardioDistance.toFixed(1)} km` : ""}`
               : "",
-            timedSets.length > 0 && timedDuration > 0 ? `Timed ${Math.round(timedDuration / 60)} min` : "",
+            timedSets.length > 0 && timedDuration > 0 ? `Timed/Effort ${Math.round(timedDuration / 60)} min` : "",
           ].filter(Boolean).join(" · ")}
         </Text>
       )}

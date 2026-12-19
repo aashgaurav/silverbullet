@@ -42,6 +42,8 @@ type ExerciseBlock = {
   modality: ExerciseModality;
   sets: WorkoutSet[];
 };
+const isWeightedModality = (modality: ExerciseModality) =>
+  modality === "strength" || modality === "power" || modality === "hypertrophy" || modality === "ladders";
 
 function useTimer() {
   const [seconds, setSeconds] = useState(0);
@@ -91,7 +93,7 @@ function SetRow({
       <Text style={[styles.setNum, { color: colors.mutedForeground }]}>
         {setIndex + 1}
       </Text>
-      {modality === "strength" || modality === "power" ? (
+      {isWeightedModality(modality) ? (
         <>
           <TextInput
             style={[
@@ -223,7 +225,7 @@ export default function WorkoutNewScreen() {
           (e: any) => e.id === re.exerciseId
         );
         const modality: ExerciseModality = ex?.modality ?? "strength";
-        const sets = modality === "strength" || modality === "power" ? (re.sets ?? defaultSets) : Math.max(1, re.sets ?? 1);
+        const sets = isWeightedModality(modality) ? (re.sets ?? defaultSets) : Math.max(1, re.sets ?? 1);
         const reps = re.reps ?? defaultReps;
         const distance = re.distanceKm == null
           ? ""
@@ -405,7 +407,7 @@ export default function WorkoutNewScreen() {
         exerciseId: exercise.id,
         exerciseName: exercise.name,
         modality: exercise.modality ?? "strength",
-        sets: Array.from({ length: exercise.modality === "strength" || exercise.modality === "power" || !exercise.modality ? defaultSets : 1 }, () => ({
+        sets: Array.from({ length: isWeightedModality(exercise.modality ?? "strength") ? defaultSets : 1 }, () => ({
           weight: "",
           reps: String(defaultReps),
           duration: "",
@@ -428,7 +430,7 @@ export default function WorkoutNewScreen() {
           setNumber: index + 1,
           modality: block.modality,
           completed: true,
-          ...(block.modality === "strength" || block.modality === "power"
+          ...(isWeightedModality(block.modality)
             ? {
                 reps: parseInt(s.reps, 10) || 0,
                 ...(s.weight.trim() ? { weight: parseFloat(s.weight) } : {}),
@@ -585,7 +587,7 @@ export default function WorkoutNewScreen() {
                   },
                 ]}
               >
-                {block.modality === "strength" || block.modality === "power" ? "kg" : "min"}
+                {isWeightedModality(block.modality) ? "kg" : "min"}
               </Text>
               <Text
                 style={[
@@ -597,7 +599,7 @@ export default function WorkoutNewScreen() {
                   },
                 ]}
               >
-                {block.modality === "strength" || block.modality === "power" ? "reps" : block.modality === "cardio" ? distanceUnit : ""}
+                {isWeightedModality(block.modality) ? "reps" : block.modality === "cardio" ? distanceUnit : ""}
               </Text>
               <View style={{ width: 60 }} />
             </View>

@@ -48,9 +48,19 @@ const MUSCLE_OPTIONS = [
   "chest", "back", "shoulders", "biceps", "triceps", "legs", "core", "full body", "forearms", "neck", "cardio",
 ];
 const EQUIPMENT_OPTIONS = [
-  "bodyweight", "barbell", "dumbbell", "kettlebell", "cable", "machine", "bands", "rings", "trx", "sandbag", "plate", "cardio", "other",
+  "bodyweight", "barbell", "dumbbell", "kettlebell", "cable", "machine", "bands", "rings", "trx", "sandbag", "plate",
+  "landmine", "foam roller", "mini band/glute loop", "heavy bag", "double-ended bag", "cardio", "other",
 ];
-const CATEGORY_OPTIONS = ["compound", "isolation", "cardio", "mobility", "timed"];
+const CATEGORY_OPTIONS = ["compound", "isolation", "cardio", "mobility", "timed/effort"];
+const EQUIPMENT_LABELS: Record<string, string> = { plate: "Weight Plate" };
+const equipmentLabel = (value: string) =>
+  EQUIPMENT_LABELS[value] ?? (value === "mini band/glute loop" ? "Mini band/Glute loop" : value.replace(/\b\w/g, (letter) => letter.toUpperCase()));
+const MODALITY_OPTIONS = [
+  ["strength", "Strength"], ["power", "Power"], ["cardio", "Cardio"],
+  ["hypertrophy", "Hypertrophy"], ["yoga", "Yoga"], ["stretching", "Stretching"],
+  ["hiit", "HIIT"], ["amrap", "AMRAP"], ["emom", "EMOM"], ["ladders", "Ladders"],
+  ["for-time", "For Time"],
+] as const;
 
 const TIME_SERIES_CATEGORIES: ExportCategory[] = ["workouts", "nutrition", "body_metrics", "all"];
 
@@ -118,7 +128,7 @@ export default function DataPortability() {
     name: "",
     muscleGroup: "",
     category: "",
-    modality: "strength" as "strength" | "power" | "cardio" | "timed",
+    modality: "strength" as ExerciseInput["modality"],
     equipment: "",
     secondaryMuscles: "",
     notes: "",
@@ -200,7 +210,7 @@ export default function DataPortability() {
         name: existing.newExercise.name,
         muscleGroup: existing.newExercise.muscleGroup,
         category: existing.newExercise.category,
-        modality: (existing.newExercise.modality ?? match.inferredModality) as "strength" | "power" | "cardio" | "timed",
+        modality: existing.newExercise.modality ?? match.inferredModality,
         equipment: existing.newExercise.equipment ?? "",
         secondaryMuscles: (existing.newExercise.secondaryMuscles ?? []).join(", "),
         notes: existing.newExercise.notes ?? "",
@@ -1046,13 +1056,10 @@ export default function DataPortability() {
               </label>
               <label className="block space-y-1.5">
                 <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Modality *</span>
-                <Select value={customForm.modality} onValueChange={(v) => setCustomForm((prev) => ({ ...prev, modality: v as "strength" | "power" | "cardio" | "timed" }))}>
+                <Select value={customForm.modality} onValueChange={(v) => setCustomForm((prev) => ({ ...prev, modality: v as ExerciseInput["modality"] }))}>
                   <SelectTrigger data-testid="select-import-custom-modality"><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="strength">Strength</SelectItem>
-                    <SelectItem value="power">Power</SelectItem>
-                    <SelectItem value="cardio">Cardio</SelectItem>
-                    <SelectItem value="timed">Timed</SelectItem>
+                    {MODALITY_OPTIONS.map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </label>
@@ -1073,7 +1080,7 @@ export default function DataPortability() {
                   <SelectTrigger data-testid="select-import-custom-equipment"><SelectValue placeholder="Choose equipment" /></SelectTrigger>
                   <SelectContent>
                     {EQUIPMENT_OPTIONS.map((eq) => (
-                      <SelectItem key={eq} value={eq}>{eq.replace(/\b\w/g, (l) => l.toUpperCase())}</SelectItem>
+                      <SelectItem key={eq} value={eq}>{equipmentLabel(eq)}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>

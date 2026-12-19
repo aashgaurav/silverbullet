@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useListExercises, useCreateExercise, useDeleteExercise, useUpdateExercise, getListExercisesQueryKey } from "@workspace/api-client-react";
+import type { Exercise as ApiExercise } from "@workspace/api-client-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -38,7 +39,12 @@ const EQUIPMENT_OPTIONS = [
   { label: "Bands", value: "bands" },
   { label: "TRX", value: "trx" },
   { label: "Sandbag", value: "sandbag" },
-  { label: "Plate", value: "plate" },
+  { label: "Weight Plate", value: "plate" },
+  { label: "Landmine", value: "landmine" },
+  { label: "Foam Roller", value: "foam roller" },
+  { label: "Mini band/Glute loop", value: "mini band/glute loop" },
+  { label: "Heavy Bag", value: "heavy bag" },
+  { label: "Double-ended Bag", value: "double-ended bag" },
   { label: "Cardio", value: "cardio" },
   { label: "Other", value: "other" },
 ];
@@ -57,6 +63,33 @@ const EQUIPMENT_COLORS: Record<string, string> = {
   trx: "bg-lime-500/15 text-lime-600 dark:text-lime-400",
   sandbag: "bg-amber-500/15 text-amber-600 dark:text-amber-400",
   plate: "bg-slate-500/15 text-slate-600 dark:text-slate-400",
+};
+
+const MODALITY_OPTIONS = [
+  { label: "Strength", value: "strength" },
+  { label: "Power", value: "power" },
+  { label: "Cardio", value: "cardio" },
+  { label: "Hypertrophy", value: "hypertrophy" },
+  { label: "Yoga", value: "yoga" },
+  { label: "Stretching", value: "stretching" },
+  { label: "HIIT", value: "hiit" },
+  { label: "AMRAP", value: "amrap" },
+  { label: "EMOM", value: "emom" },
+  { label: "Ladders", value: "ladders" },
+  { label: "For Time", value: "for-time" },
+];
+const CATEGORY_OPTIONS = ["compound", "isolation", "cardio", "mobility", "timed/effort"];
+const modalityLabel = (value: string) =>
+  MODALITY_OPTIONS.find((item) => item.value === value)?.label ?? (value === "timed" ? "For Time" : value);
+const categoryLabel = (value: string) =>
+  value === "timed" || value === "timed/effort" ? "Timed/Effort" : value;
+const equipmentDisplayLabel = (value: string) =>
+  ["plate", "weight plate"].includes(value.toLowerCase()) ? "Weight Plate" : value;
+const defaultCategoryForModality = (value: string) => {
+  if (value === "cardio") return "cardio";
+  if (value === "yoga" || value === "stretching") return "mobility";
+  if (["hiit", "amrap", "emom", "for-time", "timed"].includes(value)) return "timed/effort";
+  return "compound";
 };
 
 function getYouTubeId(url: string): string | null {
@@ -92,7 +125,7 @@ type Exercise = {
   targetMuscleGroup?: string | null;
   primaryExerciseClassification?: string | null;
   difficultyLevel?: string | null;
-  modality: "strength" | "power" | "cardio" | "timed";
+  modality: ApiExercise["modality"];
   secondaryMuscles: string[];
   equipment?: string | null;
   primaryEquipment?: string | null;
@@ -119,7 +152,7 @@ function ExerciseDetailModal({
 
   const equipmentLabel = (eq: string | null | undefined) => {
     if (!eq) return null;
-    return EQUIPMENT_OPTIONS.find(o => o.value === eq.toLowerCase())?.label ?? eq;
+    return EQUIPMENT_OPTIONS.find(o => o.value === eq.toLowerCase())?.label ?? equipmentDisplayLabel(eq);
   };
 
   const handleSaveVideo = () => {
@@ -164,7 +197,7 @@ function ExerciseDetailModal({
         </span>
         {exercise.category !== "unclassified" && (
           <span className="inline-flex items-center px-2.5 py-1 rounded-lg text-[11px] font-bold uppercase tracking-wider bg-primary/10 text-primary">
-            {exercise.category}
+            {categoryLabel(exercise.category)}
           </span>
         )}
         {exercise.targetMuscleGroup && (
@@ -184,7 +217,7 @@ function ExerciseDetailModal({
         )}
         {(exercise.primaryEquipment || exercise.equipment) && (
           <span className={`inline-flex items-center px-2.5 py-1 rounded-lg text-[11px] font-bold uppercase tracking-wider ${equipmentColor(exercise.equipment || exercise.primaryEquipment)}`}>
-            {exercise.primaryEquipment || equipmentLabel(exercise.equipment)}
+            {exercise.primaryEquipment ? equipmentDisplayLabel(exercise.primaryEquipment) : equipmentLabel(exercise.equipment)}
           </span>
         )}
         {exercise.isCustom && (
@@ -195,7 +228,7 @@ function ExerciseDetailModal({
       </div>
 
       {exercise.modality && (
-        <p data-testid={`text-exercise-modality-${exercise.id}`} className="text-xs font-bold uppercase tracking-widest text-primary">{exercise.modality} · primary: {exercise.muscleGroup}</p>
+        <p data-testid={`text-exercise-modality-${exercise.id}`} className="text-xs font-bold uppercase tracking-widest text-primary">{modalityLabel(exercise.modality)} · primary: {exercise.muscleGroup}</p>
       )}
       {exercise.secondaryMuscles?.length > 0 && (
         <p className="text-sm text-muted-foreground">Also works {exercise.secondaryMuscles.join(", ")}</p>
@@ -325,7 +358,7 @@ export default function Exercises() {
     muscleGroup: "chest",
     category: "compound",
     equipment: "barbell",
-    modality: "strength" as "strength" | "power" | "cardio" | "timed",
+    modality: "strength" as ApiExercise["modality"],
     secondaryMuscles: "",
     notes: "",
   });
@@ -453,13 +486,10 @@ export default function Exercises() {
                 </div>
                 <div className="space-y-2">
                   <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Modality</label>
-                  <Select value={newEx.modality} onValueChange={v => setNewEx({ ...newEx, modality: v as typeof newEx.modality, category: v === "strength" || v === "power" ? "compound" : v, equipment: v === "cardio" ? "cardio" : newEx.equipment })}>
+                  <Select value={newEx.modality} onValueChange={v => setNewEx({ ...newEx, modality: v as typeof newEx.modality, category: defaultCategoryForModality(v), equipment: v === "cardio" ? "cardio" : newEx.equipment })}>
                     <SelectTrigger data-testid="select-exercise-modality"><SelectValue /></SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="strength">Strength</SelectItem>
-                      <SelectItem value="power">Power</SelectItem>
-                      <SelectItem value="cardio">Cardio</SelectItem>
-                      <SelectItem value="timed">Timed</SelectItem>
+                      {MODALITY_OPTIONS.map((item) => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}
                     </SelectContent>
                   </Select>
                 </div>
@@ -468,9 +498,7 @@ export default function Exercises() {
                   <Select value={newEx.category} onValueChange={v => setNewEx({ ...newEx, category: v })}>
                     <SelectTrigger data-testid="select-exercise-category"><SelectValue /></SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="compound">Compound</SelectItem>
-                      <SelectItem value="isolation">Isolation</SelectItem>
-                      <SelectItem value="cardio">Cardio</SelectItem>
+                      {CATEGORY_OPTIONS.map((item) => <SelectItem key={item} value={item}>{categoryLabel(item).replace(/\b\w/g, (letter) => letter.toUpperCase())}</SelectItem>)}
                     </SelectContent>
                   </Select>
                 </div>
@@ -545,10 +573,7 @@ export default function Exercises() {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All modalities</SelectItem>
-              <SelectItem value="strength">Strength</SelectItem>
-              <SelectItem value="power">Power</SelectItem>
-              <SelectItem value="cardio">Cardio</SelectItem>
-              <SelectItem value="timed">Timed</SelectItem>
+              {MODALITY_OPTIONS.map((item) => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}
             </SelectContent>
           </Select>
         </div>
@@ -597,11 +622,11 @@ export default function Exercises() {
                         {exercise.muscleGroup}
                       </span>
                       <span data-testid={`text-exercise-modality-${exercise.id}`} className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-primary/10 text-primary">
-                        {exercise.modality}
+                        {modalityLabel(exercise.modality)}
                       </span>
                       {exercise.category !== exercise.modality && exercise.category !== "unclassified" && (
                         <span className="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-secondary text-secondary-foreground">
-                          {exercise.category}
+                          {categoryLabel(exercise.category)}
                         </span>
                       )}
                       {exercise.targetMuscleGroup && (
@@ -621,7 +646,11 @@ export default function Exercises() {
                       )}
                       {(exercise.primaryEquipment || exercise.equipment) && (
                         <span className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${equipmentColor(exercise.equipment)}`}>
-                          {exercise.primaryEquipment || (exercise.equipment?.toLowerCase() === "cardio" ? "Cardio equipment" : equipmentLabel(exercise.equipment))}
+                        {exercise.primaryEquipment
+                          ? equipmentDisplayLabel(exercise.primaryEquipment)
+                          : exercise.equipment?.toLowerCase() === "cardio"
+                            ? "Cardio equipment"
+                            : equipmentLabel(exercise.equipment)}
                         </span>
                       )}
                       {exercise.isCustom && (
