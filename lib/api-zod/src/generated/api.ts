@@ -64,7 +64,7 @@ export const AddManagedUserResponse = zod.object({
  * @summary Revoke an account's access
  */
 export const RevokeManagedUserParams = zod.object({
-  "clerkUserId": zod.coerce.string()
+  "clerkUserId": zod.string()
 })
 
 export const RevokeManagedUserResponse = zod.void()
@@ -74,12 +74,12 @@ export const RevokeManagedUserResponse = zod.void()
  * @summary List the signed-in user's body progress photos
  */
 export const ListBodyPhotosResponseItem = zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "takenAt": zod.coerce.date(),
   "place": zod.string().nullable(),
   "comments": zod.string().nullable(),
   "contentType": zod.string(),
-  "sizeBytes": zod.number().int(),
+  "sizeBytes": zod.int(),
   "imageUrl": zod.string(),
   "createdAt": zod.coerce.date()
 })
@@ -96,12 +96,12 @@ export const requestBodyPhotoUploadBodySizeBytesMax = 10485760;
 
 export const RequestBodyPhotoUploadBody = zod.object({
   "contentType": zod.enum(['image/jpeg', 'image/png', 'image/webp']),
-  "sizeBytes": zod.number().int().min(requestBodyPhotoUploadBodySizeBytesMin).max(requestBodyPhotoUploadBodySizeBytesMax)
+  "sizeBytes": zod.int().min(requestBodyPhotoUploadBodySizeBytesMin).max(requestBodyPhotoUploadBodySizeBytesMax)
 })
 
 export const RequestBodyPhotoUploadResponse = zod.object({
-  "uploadId": zod.string().uuid(),
-  "uploadUrl": zod.string().url(),
+  "uploadId": zod.uuid(),
+  "uploadUrl": zod.url(),
   "expiresAt": zod.coerce.date()
 })
 
@@ -110,7 +110,7 @@ export const RequestBodyPhotoUploadResponse = zod.object({
  * @summary Finish uploading and save private photo metadata
  */
 export const CompleteBodyPhotoUploadParams = zod.object({
-  "uploadId": zod.coerce.string().uuid()
+  "uploadId": zod.uuid()
 })
 
 export const completeBodyPhotoUploadBodyPlaceMax = 160;
@@ -126,12 +126,12 @@ export const CompleteBodyPhotoUploadBody = zod.object({
 })
 
 export const CompleteBodyPhotoUploadResponse = zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "takenAt": zod.coerce.date(),
   "place": zod.string().nullable(),
   "comments": zod.string().nullable(),
   "contentType": zod.string(),
-  "sizeBytes": zod.number().int(),
+  "sizeBytes": zod.int(),
   "imageUrl": zod.string(),
   "createdAt": zod.coerce.date()
 })
@@ -151,13 +151,13 @@ export const GetBodyPhotoImageResponse = zod.unknown()
  * @summary Get dashboard summary stats
  */
 export const GetDashboardSummaryResponse = zod.object({
-  "totalWorkouts": zod.number().int(),
-  "workoutsThisWeek": zod.number().int(),
+  "totalWorkouts": zod.int(),
+  "workoutsThisWeek": zod.int(),
   "currentWeight": zod.number().nullish(),
   "weightChange": zod.number().nullish(),
-  "caloriesConsumedToday": zod.number().int(),
-  "dailyCalorieGoal": zod.number().int(),
-  "streakDays": zod.number().int(),
+  "caloriesConsumedToday": zod.int(),
+  "dailyCalorieGoal": zod.int(),
+  "streakDays": zod.int(),
   "activeProgram": zod.string().nullish()
 })
 
@@ -166,13 +166,13 @@ export const GetDashboardSummaryResponse = zod.object({
  * @summary Get recent workout and nutrition activity
  */
 export const GetRecentActivityResponseItem = zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "type": zod.enum(['workout', 'nutrition', 'body_metric']),
   "description": zod.string(),
   "date": zod.string(),
-  "metadata": zod.object({
+  "metadata": zod.looseObject({
 
-}).passthrough().optional()
+}).optional()
 })
 export const GetRecentActivityResponse = zod.array(GetRecentActivityResponseItem)
 
@@ -188,7 +188,7 @@ export const ListExercisesQueryParams = zod.object({
 })
 
 export const ListExercisesResponseItem = zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "name": zod.string(),
   "muscleGroup": zod.string(),
   "targetMuscleGroup": zod.string().nullable(),
@@ -229,7 +229,7 @@ export const CreateExerciseBody = zod.object({
 })
 
 export const CreateExerciseResponse = zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "name": zod.string(),
   "muscleGroup": zod.string(),
   "targetMuscleGroup": zod.string().nullable(),
@@ -251,7 +251,7 @@ export const GetExerciseParams = zod.object({
 })
 
 export const GetExerciseResponse = zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "name": zod.string(),
   "muscleGroup": zod.string(),
   "targetMuscleGroup": zod.string().nullable(),
@@ -288,7 +288,7 @@ export const UpdateExerciseBody = zod.object({
 })
 
 export const UpdateExerciseResponse = zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "name": zod.string(),
   "muscleGroup": zod.string(),
   "targetMuscleGroup": zod.string().nullable(),
@@ -316,12 +316,12 @@ export const DeleteExerciseResponse = zod.void()
  * @summary List all programs
  */
 export const ListProgramsResponseItem = zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "name": zod.string(),
   "description": zod.string().nullish(),
-  "daysPerWeek": zod.number().int(),
+  "daysPerWeek": zod.int(),
   "isActive": zod.boolean(),
-  "routineCount": zod.number().int(),
+  "routineCount": zod.int(),
   "createdAt": zod.string()
 })
 export const ListProgramsResponse = zod.array(ListProgramsResponseItem)
@@ -340,17 +340,17 @@ export const createProgramBodyDaysPerWeekMax = 7;
 export const CreateProgramBody = zod.object({
   "name": zod.string().min(createProgramBodyNameMin),
   "description": zod.string().optional(),
-  "daysPerWeek": zod.number().int().min(createProgramBodyDaysPerWeekMin).max(createProgramBodyDaysPerWeekMax),
+  "daysPerWeek": zod.int().min(createProgramBodyDaysPerWeekMin).max(createProgramBodyDaysPerWeekMax),
   "isActive": zod.boolean().optional()
 })
 
 export const CreateProgramResponse = zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "name": zod.string(),
   "description": zod.string().nullish(),
-  "daysPerWeek": zod.number().int(),
+  "daysPerWeek": zod.int(),
   "isActive": zod.boolean(),
-  "routineCount": zod.number().int(),
+  "routineCount": zod.int(),
   "createdAt": zod.string()
 })
 
@@ -360,12 +360,12 @@ export const GetProgramParams = zod.object({
 })
 
 export const GetProgramResponse = zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "name": zod.string(),
   "description": zod.string().nullish(),
-  "daysPerWeek": zod.number().int(),
+  "daysPerWeek": zod.int(),
   "isActive": zod.boolean(),
-  "routineCount": zod.number().int(),
+  "routineCount": zod.int(),
   "createdAt": zod.string()
 })
 
@@ -377,17 +377,17 @@ export const UpdateProgramParams = zod.object({
 export const UpdateProgramBody = zod.object({
   "name": zod.string().optional(),
   "description": zod.string().optional(),
-  "daysPerWeek": zod.number().int().optional(),
+  "daysPerWeek": zod.int().optional(),
   "isActive": zod.boolean().optional()
 })
 
 export const UpdateProgramResponse = zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "name": zod.string(),
   "description": zod.string().nullish(),
-  "daysPerWeek": zod.number().int(),
+  "daysPerWeek": zod.int(),
   "isActive": zod.boolean(),
-  "routineCount": zod.number().int(),
+  "routineCount": zod.int(),
   "createdAt": zod.string()
 })
 
@@ -407,21 +407,21 @@ export const ListRoutinesQueryParams = zod.object({
 })
 
 export const ListRoutinesResponseItem = zod.object({
-  "id": zod.number().int(),
-  "programId": zod.number().int().nullish(),
+  "id": zod.int(),
+  "programId": zod.int().nullish(),
   "name": zod.string(),
   "dayOfWeek": zod.string().nullish(),
   "exercises": zod.array(zod.object({
-  "exerciseId": zod.number().int(),
+  "exerciseId": zod.int(),
   "exerciseName": zod.string(),
-  "sets": zod.number().int(),
+  "sets": zod.int(),
   "reps": zod.string().nullish(),
   "weight": zod.number().nullish(),
-  "restSeconds": zod.number().int().nullish(),
-  "durationSeconds": zod.number().int().nullish(),
+  "restSeconds": zod.int().nullish(),
+  "durationSeconds": zod.int().nullish(),
   "distanceKm": zod.number().nullish(),
   "notes": zod.string().nullish(),
-  "order": zod.number().int()
+  "order": zod.int()
 })),
   "createdAt": zod.string()
 })
@@ -433,38 +433,38 @@ export const createRoutineBodyNameMin = 1;
 
 
 export const CreateRoutineBody = zod.object({
-  "programId": zod.number().int().optional(),
+  "programId": zod.int().optional(),
   "name": zod.string().min(createRoutineBodyNameMin),
   "dayOfWeek": zod.string().optional(),
   "exercises": zod.array(zod.object({
-  "exerciseId": zod.number().int(),
-  "sets": zod.number().int(),
+  "exerciseId": zod.int(),
+  "sets": zod.int(),
   "reps": zod.string().optional(),
   "weight": zod.number().optional(),
-  "restSeconds": zod.number().int().optional(),
-  "durationSeconds": zod.number().int().optional(),
+  "restSeconds": zod.int().optional(),
+  "durationSeconds": zod.int().optional(),
   "distanceKm": zod.number().optional(),
   "notes": zod.string().optional(),
-  "order": zod.number().int()
+  "order": zod.int()
 })).optional()
 })
 
 export const CreateRoutineResponse = zod.object({
-  "id": zod.number().int(),
-  "programId": zod.number().int().nullish(),
+  "id": zod.int(),
+  "programId": zod.int().nullish(),
   "name": zod.string(),
   "dayOfWeek": zod.string().nullish(),
   "exercises": zod.array(zod.object({
-  "exerciseId": zod.number().int(),
+  "exerciseId": zod.int(),
   "exerciseName": zod.string(),
-  "sets": zod.number().int(),
+  "sets": zod.int(),
   "reps": zod.string().nullish(),
   "weight": zod.number().nullish(),
-  "restSeconds": zod.number().int().nullish(),
-  "durationSeconds": zod.number().int().nullish(),
+  "restSeconds": zod.int().nullish(),
+  "durationSeconds": zod.int().nullish(),
   "distanceKm": zod.number().nullish(),
   "notes": zod.string().nullish(),
-  "order": zod.number().int()
+  "order": zod.int()
 })),
   "createdAt": zod.string()
 })
@@ -475,21 +475,21 @@ export const GetRoutineParams = zod.object({
 })
 
 export const GetRoutineResponse = zod.object({
-  "id": zod.number().int(),
-  "programId": zod.number().int().nullish(),
+  "id": zod.int(),
+  "programId": zod.int().nullish(),
   "name": zod.string(),
   "dayOfWeek": zod.string().nullish(),
   "exercises": zod.array(zod.object({
-  "exerciseId": zod.number().int(),
+  "exerciseId": zod.int(),
   "exerciseName": zod.string(),
-  "sets": zod.number().int(),
+  "sets": zod.int(),
   "reps": zod.string().nullish(),
   "weight": zod.number().nullish(),
-  "restSeconds": zod.number().int().nullish(),
-  "durationSeconds": zod.number().int().nullish(),
+  "restSeconds": zod.int().nullish(),
+  "durationSeconds": zod.int().nullish(),
   "distanceKm": zod.number().nullish(),
   "notes": zod.string().nullish(),
-  "order": zod.number().int()
+  "order": zod.int()
 })),
   "createdAt": zod.string()
 })
@@ -503,34 +503,34 @@ export const UpdateRoutineBody = zod.object({
   "name": zod.string().optional(),
   "dayOfWeek": zod.string().optional(),
   "exercises": zod.array(zod.object({
-  "exerciseId": zod.number().int(),
-  "sets": zod.number().int(),
+  "exerciseId": zod.int(),
+  "sets": zod.int(),
   "reps": zod.string().optional(),
   "weight": zod.number().optional(),
-  "restSeconds": zod.number().int().optional(),
-  "durationSeconds": zod.number().int().optional(),
+  "restSeconds": zod.int().optional(),
+  "durationSeconds": zod.int().optional(),
   "distanceKm": zod.number().optional(),
   "notes": zod.string().optional(),
-  "order": zod.number().int()
+  "order": zod.int()
 })).optional()
 })
 
 export const UpdateRoutineResponse = zod.object({
-  "id": zod.number().int(),
-  "programId": zod.number().int().nullish(),
+  "id": zod.int(),
+  "programId": zod.int().nullish(),
   "name": zod.string(),
   "dayOfWeek": zod.string().nullish(),
   "exercises": zod.array(zod.object({
-  "exerciseId": zod.number().int(),
+  "exerciseId": zod.int(),
   "exerciseName": zod.string(),
-  "sets": zod.number().int(),
+  "sets": zod.int(),
   "reps": zod.string().nullish(),
   "weight": zod.number().nullish(),
-  "restSeconds": zod.number().int().nullish(),
-  "durationSeconds": zod.number().int().nullish(),
+  "restSeconds": zod.int().nullish(),
+  "durationSeconds": zod.int().nullish(),
   "distanceKm": zod.number().nullish(),
   "notes": zod.string().nullish(),
-  "order": zod.number().int()
+  "order": zod.int()
 })),
   "createdAt": zod.string()
 })
@@ -552,22 +552,22 @@ export const ListWorkoutsQueryParams = zod.object({
 })
 
 export const ListWorkoutsResponseItem = zod.object({
-  "id": zod.number().int(),
-  "routineId": zod.number().int().nullish(),
+  "id": zod.int(),
+  "routineId": zod.int().nullish(),
   "routineName": zod.string().nullish(),
   "date": zod.string(),
-  "durationMinutes": zod.number().int().nullish(),
+  "durationMinutes": zod.int().nullish(),
   "notes": zod.string().nullish(),
   "sets": zod.array(zod.object({
-  "exerciseId": zod.number().int(),
+  "exerciseId": zod.int(),
   "exerciseName": zod.string().nullish(),
-  "setNumber": zod.number().int(),
-  "reps": zod.number().int().nullish(),
+  "setNumber": zod.int(),
+  "reps": zod.int().nullish(),
   "weight": zod.number().nullish(),
   "rpe": zod.number().nullish(),
   "completed": zod.boolean(),
   "modality": zod.enum(['strength', 'power', 'cardio', 'hypertrophy', 'yoga', 'stretching', 'hiit', 'amrap', 'emom', 'ladders', 'for-time', 'timed']).optional(),
-  "durationSeconds": zod.number().int().nullish(),
+  "durationSeconds": zod.int().nullish(),
   "distanceKm": zod.number().nullish()
 })),
   "totalVolume": zod.number(),
@@ -580,41 +580,41 @@ export const ListWorkoutsResponse = zod.array(ListWorkoutsResponseItem)
  * @summary Log a workout session
  */
 export const CreateWorkoutBody = zod.object({
-  "routineId": zod.number().int().optional(),
+  "routineId": zod.int().optional(),
   "date": zod.string(),
-  "durationMinutes": zod.number().int().optional(),
+  "durationMinutes": zod.int().optional(),
   "notes": zod.string().optional(),
   "sets": zod.array(zod.object({
-  "exerciseId": zod.number().int(),
+  "exerciseId": zod.int(),
   "exerciseName": zod.string().optional(),
-  "setNumber": zod.number().int(),
-  "reps": zod.number().int().optional(),
+  "setNumber": zod.int(),
+  "reps": zod.int().optional(),
   "weight": zod.number().optional(),
   "rpe": zod.number().optional(),
   "completed": zod.boolean(),
   "modality": zod.enum(['strength', 'power', 'cardio', 'hypertrophy', 'yoga', 'stretching', 'hiit', 'amrap', 'emom', 'ladders', 'for-time', 'timed']).optional(),
-  "durationSeconds": zod.number().int().optional(),
+  "durationSeconds": zod.int().optional(),
   "distanceKm": zod.number().optional()
 })).optional()
 })
 
 export const CreateWorkoutResponse = zod.object({
-  "id": zod.number().int(),
-  "routineId": zod.number().int().nullish(),
+  "id": zod.int(),
+  "routineId": zod.int().nullish(),
   "routineName": zod.string().nullish(),
   "date": zod.string(),
-  "durationMinutes": zod.number().int().nullish(),
+  "durationMinutes": zod.int().nullish(),
   "notes": zod.string().nullish(),
   "sets": zod.array(zod.object({
-  "exerciseId": zod.number().int(),
+  "exerciseId": zod.int(),
   "exerciseName": zod.string().nullish(),
-  "setNumber": zod.number().int(),
-  "reps": zod.number().int().nullish(),
+  "setNumber": zod.int(),
+  "reps": zod.int().nullish(),
   "weight": zod.number().nullish(),
   "rpe": zod.number().nullish(),
   "completed": zod.boolean(),
   "modality": zod.enum(['strength', 'power', 'cardio', 'hypertrophy', 'yoga', 'stretching', 'hiit', 'amrap', 'emom', 'ladders', 'for-time', 'timed']).optional(),
-  "durationSeconds": zod.number().int().nullish(),
+  "durationSeconds": zod.int().nullish(),
   "distanceKm": zod.number().nullish()
 })),
   "totalVolume": zod.number(),
@@ -627,22 +627,22 @@ export const GetWorkoutParams = zod.object({
 })
 
 export const GetWorkoutResponse = zod.object({
-  "id": zod.number().int(),
-  "routineId": zod.number().int().nullish(),
+  "id": zod.int(),
+  "routineId": zod.int().nullish(),
   "routineName": zod.string().nullish(),
   "date": zod.string(),
-  "durationMinutes": zod.number().int().nullish(),
+  "durationMinutes": zod.int().nullish(),
   "notes": zod.string().nullish(),
   "sets": zod.array(zod.object({
-  "exerciseId": zod.number().int(),
+  "exerciseId": zod.int(),
   "exerciseName": zod.string().nullish(),
-  "setNumber": zod.number().int(),
-  "reps": zod.number().int().nullish(),
+  "setNumber": zod.int(),
+  "reps": zod.int().nullish(),
   "weight": zod.number().nullish(),
   "rpe": zod.number().nullish(),
   "completed": zod.boolean(),
   "modality": zod.enum(['strength', 'power', 'cardio', 'hypertrophy', 'yoga', 'stretching', 'hiit', 'amrap', 'emom', 'ladders', 'for-time', 'timed']).optional(),
-  "durationSeconds": zod.number().int().nullish(),
+  "durationSeconds": zod.int().nullish(),
   "distanceKm": zod.number().nullish()
 })),
   "totalVolume": zod.number(),
@@ -656,39 +656,39 @@ export const UpdateWorkoutParams = zod.object({
 
 export const UpdateWorkoutBody = zod.object({
   "date": zod.string().optional(),
-  "durationMinutes": zod.number().int().optional(),
+  "durationMinutes": zod.int().optional(),
   "notes": zod.string().optional(),
   "sets": zod.array(zod.object({
-  "exerciseId": zod.number().int(),
+  "exerciseId": zod.int(),
   "exerciseName": zod.string().optional(),
-  "setNumber": zod.number().int(),
-  "reps": zod.number().int().optional(),
+  "setNumber": zod.int(),
+  "reps": zod.int().optional(),
   "weight": zod.number().optional(),
   "rpe": zod.number().optional(),
   "completed": zod.boolean(),
   "modality": zod.enum(['strength', 'power', 'cardio', 'hypertrophy', 'yoga', 'stretching', 'hiit', 'amrap', 'emom', 'ladders', 'for-time', 'timed']).optional(),
-  "durationSeconds": zod.number().int().optional(),
+  "durationSeconds": zod.int().optional(),
   "distanceKm": zod.number().optional()
 })).optional()
 })
 
 export const UpdateWorkoutResponse = zod.object({
-  "id": zod.number().int(),
-  "routineId": zod.number().int().nullish(),
+  "id": zod.int(),
+  "routineId": zod.int().nullish(),
   "routineName": zod.string().nullish(),
   "date": zod.string(),
-  "durationMinutes": zod.number().int().nullish(),
+  "durationMinutes": zod.int().nullish(),
   "notes": zod.string().nullish(),
   "sets": zod.array(zod.object({
-  "exerciseId": zod.number().int(),
+  "exerciseId": zod.int(),
   "exerciseName": zod.string().nullish(),
-  "setNumber": zod.number().int(),
-  "reps": zod.number().int().nullish(),
+  "setNumber": zod.int(),
+  "reps": zod.int().nullish(),
   "weight": zod.number().nullish(),
   "rpe": zod.number().nullish(),
   "completed": zod.boolean(),
   "modality": zod.enum(['strength', 'power', 'cardio', 'hypertrophy', 'yoga', 'stretching', 'hiit', 'amrap', 'emom', 'ladders', 'for-time', 'timed']).optional(),
-  "durationSeconds": zod.number().int().nullish(),
+  "durationSeconds": zod.int().nullish(),
   "distanceKm": zod.number().nullish()
 })),
   "totalVolume": zod.number(),
@@ -708,7 +708,7 @@ export const DeleteWorkoutResponse = zod.void()
  */
 export const GetWeeklyWorkoutStatsResponseItem = zod.object({
   "week": zod.string(),
-  "count": zod.number().int(),
+  "count": zod.int(),
   "totalVolume": zod.number()
 })
 export const GetWeeklyWorkoutStatsResponse = zod.array(GetWeeklyWorkoutStatsResponseItem)
@@ -723,8 +723,8 @@ export const ListNutritionLogsQueryParams = zod.object({
 })
 
 export const ListNutritionLogsResponseItem = zod.object({
-  "id": zod.number().int(),
-  "foodId": zod.number().int(),
+  "id": zod.int(),
+  "foodId": zod.int(),
   "foodName": zod.string(),
   "date": zod.string(),
   "meal": zod.enum(['breakfast', 'lunch', 'dinner', 'snack']),
@@ -739,15 +739,15 @@ export const ListNutritionLogsResponse = zod.array(ListNutritionLogsResponseItem
 
 
 export const CreateNutritionLogBody = zod.object({
-  "foodId": zod.number().int(),
+  "foodId": zod.int(),
   "date": zod.string(),
   "meal": zod.enum(['breakfast', 'lunch', 'dinner', 'snack']),
   "servings": zod.number()
 })
 
 export const CreateNutritionLogResponse = zod.object({
-  "id": zod.number().int(),
-  "foodId": zod.number().int(),
+  "id": zod.int(),
+  "foodId": zod.int(),
   "foodName": zod.string(),
   "date": zod.string(),
   "meal": zod.enum(['breakfast', 'lunch', 'dinner', 'snack']),
@@ -770,8 +770,8 @@ export const UpdateNutritionLogBody = zod.object({
 })
 
 export const UpdateNutritionLogResponse = zod.object({
-  "id": zod.number().int(),
-  "foodId": zod.number().int(),
+  "id": zod.int(),
+  "foodId": zod.int(),
   "foodName": zod.string(),
   "date": zod.string(),
   "meal": zod.enum(['breakfast', 'lunch', 'dinner', 'snack']),
@@ -809,8 +809,8 @@ export const GetDailyNutritionSummaryResponse = zod.object({
   "fat": zod.number(),
   "fatGoal": zod.number(),
   "logs": zod.array(zod.object({
-  "id": zod.number().int(),
-  "foodId": zod.number().int(),
+  "id": zod.int(),
+  "foodId": zod.int(),
   "foodName": zod.string(),
   "date": zod.string(),
   "meal": zod.enum(['breakfast', 'lunch', 'dinner', 'snack']),
@@ -832,7 +832,7 @@ export const ListFoodsQueryParams = zod.object({
 })
 
 export const ListFoodsResponseItem = zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "name": zod.string(),
   "brand": zod.string().nullish(),
   "servingSize": zod.number(),
@@ -869,7 +869,7 @@ export const CreateFoodBody = zod.object({
 })
 
 export const CreateFoodResponse = zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "name": zod.string(),
   "brand": zod.string().nullish(),
   "servingSize": zod.number(),
@@ -902,7 +902,7 @@ export const SearchFoodCatalogQueryParams = zod.object({
 
 export const SearchFoodCatalogResponse = zod.object({
   "foods": zod.array(zod.object({
-  "fdcId": zod.number().int(),
+  "fdcId": zod.int(),
   "name": zod.string(),
   "servingSize": zod.number(),
   "servingUnit": zod.string(),
@@ -913,9 +913,9 @@ export const SearchFoodCatalogResponse = zod.object({
   "fiber": zod.number().nullable()
 })),
   "source": zod.string(),
-  "sourceUrl": zod.string().url(),
+  "sourceUrl": zod.url(),
   "license": zod.string(),
-  "licenseUrl": zod.string().url(),
+  "licenseUrl": zod.url(),
   "citation": zod.string()
 })
 
@@ -928,11 +928,11 @@ export const importCatalogFoodBodyFdcIdMin = 1;
 
 
 export const ImportCatalogFoodBody = zod.object({
-  "fdcId": zod.number().int().min(importCatalogFoodBodyFdcIdMin)
+  "fdcId": zod.int().min(importCatalogFoodBodyFdcIdMin)
 })
 
 export const ImportCatalogFoodResponse = zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "name": zod.string(),
   "brand": zod.string().nullish(),
   "servingSize": zod.number(),
@@ -959,9 +959,9 @@ export const ListBodyMetricsQueryParams = zod.object({
 })
 
 export const ListBodyMetricsResponseItem = zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "date": zod.string(),
-  "programId": zod.number().int().nullish(),
+  "programId": zod.int().nullish(),
   "weight": zod.number().nullish(),
   "bodyFat": zod.number().nullish(),
   "chest": zod.number().nullish(),
@@ -989,7 +989,7 @@ export const ListBodyMetricsResponse = zod.array(ListBodyMetricsResponseItem)
 
 export const CreateBodyMetricBody = zod.object({
   "date": zod.string(),
-  "programId": zod.number().int().nullish(),
+  "programId": zod.int().nullish(),
   "weight": zod.number().optional(),
   "bodyFat": zod.number().optional(),
   "chest": zod.number().optional(),
@@ -1013,9 +1013,9 @@ export const CreateBodyMetricBody = zod.object({
 })
 
 export const CreateBodyMetricResponse = zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "date": zod.string(),
-  "programId": zod.number().int().nullish(),
+  "programId": zod.int().nullish(),
   "weight": zod.number().nullish(),
   "bodyFat": zod.number().nullish(),
   "chest": zod.number().nullish(),
@@ -1045,7 +1045,7 @@ export const UpdateBodyMetricParams = zod.object({
 })
 
 export const UpdateBodyMetricBody = zod.object({
-  "programId": zod.number().int().nullish(),
+  "programId": zod.int().nullish(),
   "weight": zod.number().optional(),
   "bodyFat": zod.number().optional(),
   "chest": zod.number().optional(),
@@ -1069,9 +1069,9 @@ export const UpdateBodyMetricBody = zod.object({
 })
 
 export const UpdateBodyMetricResponse = zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "date": zod.string(),
-  "programId": zod.number().int().nullish(),
+  "programId": zod.int().nullish(),
   "weight": zod.number().nullish(),
   "bodyFat": zod.number().nullish(),
   "chest": zod.number().nullish(),
@@ -1189,24 +1189,24 @@ export const getProfileResponseDefaultRestSecondsMax = 900;
 
 
 export const GetProfileResponse = zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "name": zod.string(),
-  "age": zod.number().int().nullish(),
+  "age": zod.int().nullish(),
   "dateOfBirth": zod.string().nullish(),
   "biologicalSex": zod.union([zod.literal('male'),zod.literal('female'),zod.literal(null)]).nullish(),
   "gender": zod.string().nullish(),
   "heightCm": zod.number().nullish(),
   "weightGoal": zod.number().nullish(),
-  "dailyCalorieGoal": zod.number().int(),
-  "proteinGoal": zod.number().int(),
-  "carbsGoal": zod.number().int(),
-  "fatGoal": zod.number().int(),
+  "dailyCalorieGoal": zod.int(),
+  "proteinGoal": zod.int(),
+  "carbsGoal": zod.int(),
+  "fatGoal": zod.int(),
   "unitSystem": zod.enum(['metric', 'imperial']),
   "timezone": zod.string(),
   "theme": zod.enum(['light', 'dark', 'system']),
-  "defaultSets": zod.number().int(),
-  "defaultReps": zod.number().int(),
-  "defaultRestSeconds": zod.number().int().min(getProfileResponseDefaultRestSecondsMin).max(getProfileResponseDefaultRestSecondsMax)
+  "defaultSets": zod.int(),
+  "defaultReps": zod.int(),
+  "defaultRestSeconds": zod.int().min(getProfileResponseDefaultRestSecondsMin).max(getProfileResponseDefaultRestSecondsMax)
 })
 
 
@@ -1217,22 +1217,22 @@ export const updateProfileBodyDefaultRestSecondsMax = 900;
 
 export const UpdateProfileBody = zod.object({
   "name": zod.string().optional(),
-  "age": zod.number().int().optional(),
+  "age": zod.int().optional(),
   "dateOfBirth": zod.string().nullish(),
   "biologicalSex": zod.union([zod.literal('male'),zod.literal('female'),zod.literal(null)]).nullish(),
   "gender": zod.string().optional(),
   "heightCm": zod.number().optional(),
   "weightGoal": zod.number().optional(),
-  "dailyCalorieGoal": zod.number().int().optional(),
-  "proteinGoal": zod.number().int().optional(),
-  "carbsGoal": zod.number().int().optional(),
-  "fatGoal": zod.number().int().optional(),
+  "dailyCalorieGoal": zod.int().optional(),
+  "proteinGoal": zod.int().optional(),
+  "carbsGoal": zod.int().optional(),
+  "fatGoal": zod.int().optional(),
   "unitSystem": zod.enum(['metric', 'imperial']).optional(),
   "timezone": zod.string().optional(),
   "theme": zod.enum(['light', 'dark', 'system']).optional(),
-  "defaultSets": zod.number().int().optional(),
-  "defaultReps": zod.number().int().optional(),
-  "defaultRestSeconds": zod.number().int().min(updateProfileBodyDefaultRestSecondsMin).max(updateProfileBodyDefaultRestSecondsMax).optional()
+  "defaultSets": zod.int().optional(),
+  "defaultReps": zod.int().optional(),
+  "defaultRestSeconds": zod.int().min(updateProfileBodyDefaultRestSecondsMin).max(updateProfileBodyDefaultRestSecondsMax).optional()
 })
 
 export const updateProfileResponseDefaultRestSecondsMin = 15;
@@ -1241,24 +1241,24 @@ export const updateProfileResponseDefaultRestSecondsMax = 900;
 
 
 export const UpdateProfileResponse = zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "name": zod.string(),
-  "age": zod.number().int().nullish(),
+  "age": zod.int().nullish(),
   "dateOfBirth": zod.string().nullish(),
   "biologicalSex": zod.union([zod.literal('male'),zod.literal('female'),zod.literal(null)]).nullish(),
   "gender": zod.string().nullish(),
   "heightCm": zod.number().nullish(),
   "weightGoal": zod.number().nullish(),
-  "dailyCalorieGoal": zod.number().int(),
-  "proteinGoal": zod.number().int(),
-  "carbsGoal": zod.number().int(),
-  "fatGoal": zod.number().int(),
+  "dailyCalorieGoal": zod.int(),
+  "proteinGoal": zod.int(),
+  "carbsGoal": zod.int(),
+  "fatGoal": zod.int(),
   "unitSystem": zod.enum(['metric', 'imperial']),
   "timezone": zod.string(),
   "theme": zod.enum(['light', 'dark', 'system']),
-  "defaultSets": zod.number().int(),
-  "defaultReps": zod.number().int(),
-  "defaultRestSeconds": zod.number().int().min(updateProfileResponseDefaultRestSecondsMin).max(updateProfileResponseDefaultRestSecondsMax)
+  "defaultSets": zod.int(),
+  "defaultReps": zod.int(),
+  "defaultRestSeconds": zod.int().min(updateProfileResponseDefaultRestSecondsMin).max(updateProfileResponseDefaultRestSecondsMax)
 })
 
 
@@ -1284,12 +1284,12 @@ export const PreviewWorkoutImportResponse = zod.object({
   "note": zod.string().nullish()
 })),
   "summary": zod.object({
-  "totalRows": zod.number().int(),
-  "sessionCount": zod.number().int(),
-  "setCount": zod.number().int(),
-  "matchedExerciseCount": zod.number().int(),
-  "needsResolutionCount": zod.number().int(),
-  "duplicateWarningCount": zod.number().int(),
+  "totalRows": zod.int(),
+  "sessionCount": zod.int(),
+  "setCount": zod.int(),
+  "matchedExerciseCount": zod.int(),
+  "needsResolutionCount": zod.int(),
+  "duplicateWarningCount": zod.int(),
   "dateRange": zod.object({
   "start": zod.string().nullable(),
   "end": zod.string().nullable()
@@ -1300,17 +1300,17 @@ export const PreviewWorkoutImportResponse = zod.object({
   "normalizedName": zod.string(),
   "status": zod.enum(['matched', 'ambiguous', 'unmatched']),
   "confidence": zod.enum(['exact', 'alias', 'ambiguous', 'none']),
-  "suggestedExerciseId": zod.number().int().nullish(),
+  "suggestedExerciseId": zod.int().nullish(),
   "suggestedExerciseName": zod.string().nullish(),
   "candidates": zod.array(zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "name": zod.string(),
   "muscleGroup": zod.string(),
   "modality": zod.enum(['strength', 'power', 'cardio', 'hypertrophy', 'yoga', 'stretching', 'hiit', 'amrap', 'emom', 'ladders', 'for-time', 'timed']),
   "equipment": zod.string().nullish()
 })),
   "inferredModality": zod.enum(['strength', 'power', 'cardio', 'hypertrophy', 'yoga', 'stretching', 'hiit', 'amrap', 'emom', 'ladders', 'for-time', 'timed']),
-  "occurrenceCount": zod.number().int()
+  "occurrenceCount": zod.int()
 })),
   "sessions": zod.array(zod.object({
   "sessionKey": zod.string(),
@@ -1319,17 +1319,17 @@ export const PreviewWorkoutImportResponse = zod.object({
   "sourceTimestamp": zod.string(),
   "sourceTimezone": zod.string().nullish(),
   "resolvedTimezone": zod.string(),
-  "durationMinutes": zod.number().int().nullish(),
+  "durationMinutes": zod.int().nullish(),
   "notes": zod.string().nullish(),
   "duplicateWarning": zod.string().nullish(),
   "sets": zod.array(zod.object({
   "sourceExerciseName": zod.string(),
-  "setNumber": zod.number().int(),
+  "setNumber": zod.int(),
   "setType": zod.string().nullish(),
-  "reps": zod.number().int().nullish(),
+  "reps": zod.int().nullish(),
   "weight": zod.number().nullish(),
   "rpe": zod.number().nullish(),
-  "durationSeconds": zod.number().int().nullish(),
+  "durationSeconds": zod.int().nullish(),
   "distanceKm": zod.number().nullish(),
   "notes": zod.string().nullish()
 }))
@@ -1355,7 +1355,7 @@ export const CommitWorkoutImportBody = zod.object({
   "exerciseMappings": zod.array(zod.object({
   "sourceName": zod.string(),
   "action": zod.enum(['map', 'create']),
-  "targetExerciseId": zod.number().int().nullish(),
+  "targetExerciseId": zod.int().nullish(),
   "newExercise": zod.object({
   "name": zod.string().min(commitWorkoutImportBodyExerciseMappingsItemNewExerciseNameMin),
   "muscleGroup": zod.string(),
@@ -1374,12 +1374,12 @@ export const CommitWorkoutImportBody = zod.object({
 })
 
 export const CommitWorkoutImportResponse = zod.object({
-  "importedWorkoutsCount": zod.number().int(),
-  "importedSetsCount": zod.number().int(),
-  "createdExercisesCount": zod.number().int(),
-  "skippedDuplicatesCount": zod.number().int(),
-  "workoutIds": zod.array(zod.number().int()),
-  "createdExerciseIds": zod.array(zod.number().int())
+  "importedWorkoutsCount": zod.int(),
+  "importedSetsCount": zod.int(),
+  "createdExercisesCount": zod.int(),
+  "skippedDuplicatesCount": zod.int(),
+  "workoutIds": zod.array(zod.int()),
+  "createdExerciseIds": zod.array(zod.int())
 })
 
 
@@ -1411,33 +1411,33 @@ export const ExportFitnessDataResponse = zod.object({
   "end": zod.string().nullable()
 }).optional(),
   "workouts": zod.array(zod.object({
-  "id": zod.number().int(),
-  "routineId": zod.number().int().nullish(),
+  "id": zod.int(),
+  "routineId": zod.int().nullish(),
   "routineName": zod.string().nullish(),
   "date": zod.string(),
-  "durationMinutes": zod.number().int().nullish(),
+  "durationMinutes": zod.int().nullish(),
   "notes": zod.string().nullish(),
   "sets": zod.array(zod.object({
-  "exerciseId": zod.number().int(),
+  "exerciseId": zod.int(),
   "exerciseName": zod.string().nullish(),
-  "setNumber": zod.number().int(),
-  "reps": zod.number().int().nullish(),
+  "setNumber": zod.int(),
+  "reps": zod.int().nullish(),
   "weight": zod.number().nullish(),
   "rpe": zod.number().nullish(),
   "completed": zod.boolean(),
   "modality": zod.enum(['strength', 'power', 'cardio', 'hypertrophy', 'yoga', 'stretching', 'hiit', 'amrap', 'emom', 'ladders', 'for-time', 'timed']).optional(),
-  "durationSeconds": zod.number().int().nullish(),
+  "durationSeconds": zod.int().nullish(),
   "distanceKm": zod.number().nullish()
 })),
   "totalVolume": zod.number(),
   "createdAt": zod.string()
 })).optional(),
   "nutrition": zod.array(zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "date": zod.string(),
   "meal": zod.string(),
   "servings": zod.number(),
-  "foodId": zod.number().int(),
+  "foodId": zod.int(),
   "foodName": zod.string(),
   "brand": zod.string().nullish(),
   "servingSize": zod.number(),
@@ -1455,9 +1455,9 @@ export const ExportFitnessDataResponse = zod.object({
   "createdAt": zod.string()
 })).optional(),
   "bodyMetrics": zod.array(zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "date": zod.string(),
-  "programId": zod.number().int().nullish(),
+  "programId": zod.int().nullish(),
   "programName": zod.string().nullish(),
   "weight": zod.number().nullish(),
   "bodyFat": zod.number().nullish(),
@@ -1482,7 +1482,7 @@ export const ExportFitnessDataResponse = zod.object({
   "createdAt": zod.string()
 })).optional(),
   "exercises": zod.array(zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "name": zod.string(),
   "muscleGroup": zod.string(),
   "targetMuscleGroup": zod.string().nullable(),
@@ -1498,31 +1498,31 @@ export const ExportFitnessDataResponse = zod.object({
   "isCustom": zod.boolean()
 })).optional(),
   "programs": zod.array(zod.object({
-  "id": zod.number().int(),
+  "id": zod.int(),
   "name": zod.string(),
   "description": zod.string().nullish(),
-  "daysPerWeek": zod.number().int(),
+  "daysPerWeek": zod.int(),
   "isActive": zod.boolean(),
-  "routineCount": zod.number().int(),
+  "routineCount": zod.int(),
   "createdAt": zod.string()
 })).optional(),
   "routines": zod.array(zod.object({
-  "id": zod.number().int(),
-  "programId": zod.number().int().nullish(),
+  "id": zod.int(),
+  "programId": zod.int().nullish(),
   "programName": zod.string().nullish(),
   "name": zod.string(),
   "dayOfWeek": zod.string().nullish(),
   "exercises": zod.array(zod.object({
-  "exerciseId": zod.number().int(),
+  "exerciseId": zod.int(),
   "exerciseName": zod.string(),
-  "sets": zod.number().int(),
+  "sets": zod.int(),
   "reps": zod.string().nullish(),
   "weight": zod.number().nullish(),
-  "restSeconds": zod.number().int().nullish(),
-  "durationSeconds": zod.number().int().nullish(),
+  "restSeconds": zod.int().nullish(),
+  "durationSeconds": zod.int().nullish(),
   "distanceKm": zod.number().nullish(),
   "notes": zod.string().nullish(),
-  "order": zod.number().int()
+  "order": zod.int()
 })),
   "createdAt": zod.string()
 })).optional()
