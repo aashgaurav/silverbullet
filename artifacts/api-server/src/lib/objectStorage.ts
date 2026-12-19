@@ -160,6 +160,14 @@ export class ObjectStorageService {
     return objectFile;
   }
 
+  async deleteObjectEntity(objectPath: string): Promise<void> {
+    if (!objectPath.startsWith('/objects/')) {
+      throw new ObjectNotFoundError();
+    }
+    const objectFile = await this.getObjectEntityFile(objectPath);
+    await objectFile.delete();
+  }
+
   normalizeObjectEntityPath(rawPath: string): string {
     if (!rawPath.startsWith('https://storage.googleapis.com/')) {
       return rawPath;
@@ -243,6 +251,9 @@ function wrapGcsFile(bucketName: string, file: File): StorageObject {
     },
     async setMetadata(metadata: Record<string, string>): Promise<void> {
       await file.setMetadata({ metadata });
+    },
+    async delete(): Promise<void> {
+      await file.delete();
     },
     createReadStream(): Readable {
       return file.createReadStream();

@@ -64,6 +64,9 @@ import type {
   NutritionLogInput,
   NutritionLogUpdate,
   Profile,
+  ProfilePhotoUploadCompleteInput,
+  ProfilePhotoUploadRequest,
+  ProfilePhotoUploadUrl,
   ProfileUpdate,
   Program,
   ProgramInput,
@@ -4237,6 +4240,325 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       > => {
       return useMutation(getUpdateProfileMutationOptions(options), queryClient);
     }
+
+export const getRequestProfilePhotoUploadUrl = () => {
+
+
+
+
+  return `/api/profile/photo/upload-url`
+}
+
+/**
+ * @summary Request a short-lived private profile photo upload URL
+ */
+export const requestProfilePhotoUpload = async (profilePhotoUploadRequest: ProfilePhotoUploadRequest, options?: Parameters<typeof customFetch>[1]): Promise<ProfilePhotoUploadUrl> => {
+
+  return customFetch<ProfilePhotoUploadUrl>(getRequestProfilePhotoUploadUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(profilePhotoUploadRequest)
+  }
+);}
+
+
+
+
+
+export const getRequestProfilePhotoUploadMutationKey = () => ['requestProfilePhotoUpload'] as const;
+
+export const getRequestProfilePhotoUploadMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof requestProfilePhotoUpload>>, TError,RequestProfilePhotoUploadMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof requestProfilePhotoUpload>>, TError,RequestProfilePhotoUploadMutationVariables, TContext> => {
+
+const mutationKey = getRequestProfilePhotoUploadMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof requestProfilePhotoUpload>>, RequestProfilePhotoUploadMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  requestProfilePhotoUpload(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RequestProfilePhotoUploadMutationResult = NonNullable<Awaited<ReturnType<typeof requestProfilePhotoUpload>>>
+    export type RequestProfilePhotoUploadMutationBody = BodyType<ProfilePhotoUploadRequest>
+    export type RequestProfilePhotoUploadMutationError = ErrorType<unknown>
+    export type RequestProfilePhotoUploadMutationVariables = {data: BodyType<ProfilePhotoUploadRequest>}
+
+    /** @summary Request a short-lived private profile photo upload URL */
+export const useRequestProfilePhotoUpload = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof requestProfilePhotoUpload>>, TError,RequestProfilePhotoUploadMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof requestProfilePhotoUpload>>,
+        TError,
+        RequestProfilePhotoUploadMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRequestProfilePhotoUploadMutationOptions(options), queryClient);
+    }
+
+export const getCompleteProfilePhotoUploadUrl = (uploadId: string,) => {
+
+
+
+
+  return `/api/profile/photo/${uploadId}/complete`
+}
+
+/**
+ * @summary Verify and save an uploaded private profile photo
+ */
+export const completeProfilePhotoUpload = async (uploadId: string,
+    profilePhotoUploadCompleteInput: ProfilePhotoUploadCompleteInput, options?: Parameters<typeof customFetch>[1]): Promise<Profile> => {
+
+  return customFetch<Profile>(getCompleteProfilePhotoUploadUrl(uploadId),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(profilePhotoUploadCompleteInput)
+  }
+);}
+
+
+
+
+
+export const getCompleteProfilePhotoUploadMutationKey = () => ['completeProfilePhotoUpload'] as const;
+
+export const getCompleteProfilePhotoUploadMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof completeProfilePhotoUpload>>, TError,CompleteProfilePhotoUploadMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof completeProfilePhotoUpload>>, TError,CompleteProfilePhotoUploadMutationVariables, TContext> => {
+
+const mutationKey = getCompleteProfilePhotoUploadMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof completeProfilePhotoUpload>>, CompleteProfilePhotoUploadMutationVariables> = (props) => {
+          const {uploadId,data} = props ?? {};
+
+          return  completeProfilePhotoUpload(uploadId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CompleteProfilePhotoUploadMutationResult = NonNullable<Awaited<ReturnType<typeof completeProfilePhotoUpload>>>
+    export type CompleteProfilePhotoUploadMutationBody = BodyType<ProfilePhotoUploadCompleteInput>
+    export type CompleteProfilePhotoUploadMutationError = ErrorType<unknown>
+    export type CompleteProfilePhotoUploadMutationVariables = {uploadId: string;data: BodyType<ProfilePhotoUploadCompleteInput>}
+
+    /** @summary Verify and save an uploaded private profile photo */
+export const useCompleteProfilePhotoUpload = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof completeProfilePhotoUpload>>, TError,CompleteProfilePhotoUploadMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof completeProfilePhotoUpload>>,
+        TError,
+        CompleteProfilePhotoUploadMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCompleteProfilePhotoUploadMutationOptions(options), queryClient);
+    }
+
+export const getDeleteProfilePhotoUrl = () => {
+
+
+
+
+  return `/api/profile/photo`
+}
+
+/**
+ * @summary Remove the signed-in user's profile photo
+ */
+export const deleteProfilePhoto = async ( options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+
+  return customFetch<void>(getDeleteProfilePhotoUrl(),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeleteProfilePhotoMutationKey = () => ['deleteProfilePhoto'] as const;
+
+export const getDeleteProfilePhotoMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteProfilePhoto>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteProfilePhoto>>, TError,void, TContext> => {
+
+const mutationKey = getDeleteProfilePhotoMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteProfilePhoto>>, void> = () => {
+
+
+          return  deleteProfilePhoto(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteProfilePhotoMutationResult = NonNullable<Awaited<ReturnType<typeof deleteProfilePhoto>>>
+
+    export type DeleteProfilePhotoMutationError = ErrorType<unknown>
+
+
+    /** @summary Remove the signed-in user's profile photo */
+export const useDeleteProfilePhoto = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteProfilePhoto>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteProfilePhoto>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getDeleteProfilePhotoMutationOptions(options), queryClient);
+    }
+
+export const getGetProfilePhotoImageUrl = () => {
+
+
+
+
+  return `/api/profile/photo/image`
+}
+
+/**
+ * @summary Stream the signed-in user's private profile photo
+ */
+export const getProfilePhotoImage = async ( options?: Parameters<typeof customFetch>[1]): Promise<Blob> => {
+
+  return customFetch<Blob>(getGetProfilePhotoImageUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetProfilePhotoImageQueryKey = () => {
+    const queryKey = [
+    `/api/profile/photo/image`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getProfilePhotoImage>>, ErrorType<unknown>>;
+    }
+
+
+export const getGetProfilePhotoImageQueryOptions = <TData = Awaited<ReturnType<typeof getProfilePhotoImage>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProfilePhotoImage>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetProfilePhotoImageQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getProfilePhotoImage>>> = ({ signal }) => getProfilePhotoImage({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getProfilePhotoImage>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getProfilePhotoImage>>, TError> }
+}
+
+export type GetProfilePhotoImageQueryResult = NonNullable<Awaited<ReturnType<typeof getProfilePhotoImage>>>
+export type GetProfilePhotoImageQueryError = ErrorType<unknown>
+
+
+/** @summary Stream the signed-in user's private profile photo */
+export function useGetProfilePhotoImage<TData = Awaited<ReturnType<typeof getProfilePhotoImage>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProfilePhotoImage>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getProfilePhotoImage>>,
+          TError,
+          Awaited<ReturnType<typeof getProfilePhotoImage>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getProfilePhotoImage>>, TError> }
+/** @summary Stream the signed-in user's private profile photo */
+export function useGetProfilePhotoImage<TData = Awaited<ReturnType<typeof getProfilePhotoImage>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProfilePhotoImage>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getProfilePhotoImage>>,
+          TError,
+          Awaited<ReturnType<typeof getProfilePhotoImage>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getProfilePhotoImage>>, TError> }
+/** @summary Stream the signed-in user's private profile photo */
+export function useGetProfilePhotoImage<TData = Awaited<ReturnType<typeof getProfilePhotoImage>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProfilePhotoImage>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getProfilePhotoImage>>, TError> }
+/** @summary Stream the signed-in user's private profile photo */
+export function useGetProfilePhotoImage<TData = Awaited<ReturnType<typeof getProfilePhotoImage>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getProfilePhotoImage>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getProfilePhotoImage>>, TError> } {
+
+  const queryOptions = getGetProfilePhotoImageQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getProfilePhotoImage>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getListGymProfilesUrl = () => {
 

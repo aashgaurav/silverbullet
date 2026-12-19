@@ -8,7 +8,16 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { getGetCurrentAccountQueryKey, useGetProfile, useUpdateProfile } from "@workspace/api-client-react";
 import { calculateAge, fromMetricLength, fromMetricWeight, toMetricLength, toMetricWeight } from "@workspace/body-composition";
 import { useQueryClient } from "@tanstack/react-query";
-import { Activity, ArrowLeftRight, Globe, Ruler, SunMoon, Target, UserRound, Dumbbell } from "lucide-react";
+import { Activity, ArrowLeftRight, Camera, Globe, ImagePlus, Ruler, SunMoon, Target, UserRound, Dumbbell, Trash2 } from "lucide-react";
+import {
+  getGetProfileQueryKey,
+  useCompleteProfilePhotoUpload,
+  useDeleteProfilePhoto,
+  useRequestProfilePhotoUpload,
+} from "@workspace/api-client-react";
+
+const PROFILE_PHOTO_MAX_BYTES = 5 * 1024 * 1024;
+const PROFILE_PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
 
 const COMMON_TIMEZONES = [
   "UTC",
@@ -39,9 +48,18 @@ export default function Profile() {
   const { data: profile, isLoading, isError, isFetching, error, refetch } = useGetProfile();
   const updateProfile = useUpdateProfile();
   const queryClient = useQueryClient();
+  const requestPhotoUpload = useRequestProfilePhotoUpload();
+  const completePhotoUpload = useCompleteProfilePhotoUpload();
+  const removePhoto = useDeleteProfilePhoto();
   const [form, setForm] = useState({ name: "", dob: "", height: "", sex: "none", units: "metric", timezone: "UTC", weightGoal: "", dailyCalorieGoal: "", proteinGoal: "", carbsGoal: "", fatGoal: "", defaultSets: "3", defaultReps: "10", defaultRestSeconds: "90" });
   const [saved, setSaved] = useState(false);
   const [formError, setFormError] = useState("");
+  const [photoFile, setPhotoFile] = useState<File | null>(null);
+  const [photoError, setPhotoError] = useState("");
+  const [photoMessage, setPhotoMessage] = useState("");
+  const [uploadingBytes, setUploadingBytes] = useState(false);
+  const photoInputRef = useRef<HTMLInputElement>(null);
+  const [selectedPhotoPreview, setSelectedPhotoPreview] = useState("");
   const timezoneOptions = useMemo(() => getAvailableTimezones(form.timezone), [form.timezone]);
   const accessRecheckAttempted = useRef(false);
   const profileErrorStatus =
@@ -78,6 +96,15 @@ export default function Profile() {
       defaultReps: String(profile.defaultReps ?? 10), defaultRestSeconds: String(profile.defaultRestSeconds ?? 90),
     });
   }, [profile]);
+  useEffect(() => {
+    if (!photoFile) {
+      setSelectedPhotoPreview("");
+      return;
+    }
+    const previewUrl = URL.createObjectURL(photoFile);
+    setSelectedPhotoPreview(previewUrl);
+    return () => URL.revokeObjectURL(previewUrl);
+  }, [photoFile]);
   const age = form.dob ? calculateAge(form.dob) : null;
   const legacyAge = profile?.age ?? null;
   const switchUnits = (next: "metric" | "imperial") => {
@@ -110,6 +137,72 @@ export default function Profile() {
       defaultRestSeconds: Math.max(15, Math.min(900, Number(form.defaultRestSeconds) || 90)),
     } }, { onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["/api/profile"] }); setSaved(true); }, onError: () => setSaved(false) });
   };
+  const handlePhotoSelection = (file: File | null) => {
+    setPhotoError("");
+    setPhotoMessage("");
+    if (!file) {
+      setPhotoFile(null);
+      return;
+    }
+    if (!(PROFILE_PHOTO_TYPES as readonly string[]).includes(file.type)) {
+      setPhotoFile(null);
+      setPhotoError("Choose a JPEG, PNG, or WebP image.");
+      return;
+    }
+    if (file.size <= 0 || file.size > PROFILE_PHOTO_MAX_BYTES) {
+      setPhotoFile(null);
+      setPhotoError("Choose an image larger than 0 bytes and no larger than 5 MB.");
+      return;
+    }
+    setPhotoFile(file);
+  };
+  const uploadPhoto = async () => {
+    if (!photoFile) {
+      setPhotoError("Choose an image before uploading.");
+      return;
+    }
+    setPhotoError("");
+    setPhotoMessage("");
+    try {
+      const upload = await requestPhotoUpload.mutateAsync({
+        data: {
+          contentType: photoFile.type as typeof PROFILE_PHOTO_TYPES[number],
+          sizeBytes: photoFile.size,
+        },
+      });
+      setUploadingBytes(true);
+      const response = await fetch(upload.uploadUrl, {
+        method: "PUT",
+        headers: { "Content-Type": photoFile.type },
+        body: photoFile,
+      });
+      if (!response.ok) throw new Error("The image upload failed.");
+      await completePhotoUpload.mutateAsync({
+        uploadId: upload.uploadId,
+        data: {},
+      });
+      await queryClient.invalidateQueries({ queryKey: getGetProfileQueryKey() });
+      setPhotoFile(null);
+      setPhotoMessage("Profile picture saved.");
+    } catch {
+      setPhotoError("The picture could not be saved. Your current profile picture is unchanged; please try again.");
+    } finally {
+      setUploadingBytes(false);
+    }
+  };
+  const deletePhoto = async () => {
+    setPhotoError("");
+    setPhotoMessage("");
+    try {
+      await removePhoto.mutateAsync();
+      await queryClient.invalidateQueries({ queryKey: getGetProfileQueryKey() });
+      setPhotoFile(null);
+      setPhotoMessage("Profile picture removed.");
+    } catch {
+      setPhotoError("The profile picture could not be removed. Your saved picture is unchanged; please try again.");
+    }
+  };
+  const photoBusy = requestPhotoUpload.isPending || uploadingBytes || completePhotoUpload.isPending || removePhoto.isPending;
   const fieldClass = "bg-secondary/45";
 
   if (isLoading) return <div className="mx-auto max-w-4xl space-y-5 p-6"><div className="h-12 w-48 animate-pulse rounded-xl bg-muted"/><div className="h-52 animate-pulse rounded-2xl bg-muted"/><div className="h-64 animate-pulse rounded-2xl bg-muted"/></div>;
@@ -119,6 +212,50 @@ export default function Profile() {
     <header className="flex flex-wrap items-end justify-between gap-4"><div><p className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-[.2em] text-primary"><Activity size={15}/>Your training setup</p><h1 className="text-4xl font-black tracking-tight sm:text-5xl">Profile</h1><p className="mt-2 text-muted-foreground">Keep the details behind your progress accurate.</p></div>
       <Button onClick={save} disabled={updateProfile.isPending} className="h-11 rounded-full px-6 font-bold" data-testid="save-profile">{updateProfile.isPending?"Saving…":saved?"Saved":"Save changes"}</Button>
     </header>
+     <Card className="border-border/70 shadow-sm" data-testid="section-profile-picture">
+       <CardHeader className="border-b bg-secondary/35">
+         <CardTitle className="flex items-center gap-2 text-xl font-black"><Camera className="h-5 w-5 text-primary"/>Profile picture</CardTitle>
+         <CardDescription>Choose a private JPEG, PNG, or WebP image up to 5 MB. Only your signed-in account can view it.</CardDescription>
+       </CardHeader>
+       <CardContent className="flex flex-col gap-5 p-5 sm:flex-row sm:items-center sm:p-7">
+         <div className="grid h-24 w-24 shrink-0 place-items-center overflow-hidden rounded-full border bg-secondary" data-testid="profile-picture-preview">
+           {selectedPhotoPreview
+             ? <img src={selectedPhotoPreview} alt="Selected profile picture preview" className="h-full w-full object-cover"/>
+             : profile?.profileImageUrl
+               ? <img src={profile.profileImageUrl} alt="Current profile picture" className="h-full w-full object-cover"/>
+               : <UserRound className="h-10 w-10 text-muted-foreground" aria-hidden="true"/>}
+         </div>
+         <div className="min-w-0 flex-1 space-y-3">
+           <label className="inline-flex cursor-pointer items-center gap-2 rounded-full border px-4 py-2.5 text-sm font-bold transition-colors hover:bg-secondary focus-within:ring-2 focus-within:ring-ring">
+             <ImagePlus className="h-4 w-4" aria-hidden="true"/>
+             {profile?.profileImageUrl ? "Choose replacement" : "Choose picture"}
+             <input
+               ref={photoInputRef}
+               type="file"
+               accept="image/jpeg,image/png,image/webp"
+               className="sr-only"
+               aria-label="Choose a profile picture"
+               data-testid="input-profile-picture"
+               onChange={(event) => {
+                 handlePhotoSelection(event.target.files?.[0] ?? null);
+                 event.currentTarget.value = "";
+               }}
+             />
+           </label>
+           <p className="truncate text-sm text-muted-foreground" data-testid="text-profile-picture-selection">
+             {photoFile ? `${photoFile.name} · ${(photoFile.size / (1024 * 1024)).toFixed(2)} MB selected` : profile?.profileImageUrl ? "Your current picture is saved privately." : "No picture selected. Your account menu will show a person icon."}
+           </p>
+           <div className="flex flex-wrap gap-2">
+             <Button type="button" onClick={uploadPhoto} disabled={!photoFile || photoBusy} className="rounded-full" data-testid="button-save-profile-picture">
+               {photoBusy && !removePhoto.isPending ? "Uploading…" : profile?.profileImageUrl ? "Save replacement" : "Save picture"}
+             </Button>
+             {profile?.profileImageUrl && <Button type="button" variant="outline" onClick={deletePhoto} disabled={photoBusy} className="rounded-full" data-testid="button-remove-profile-picture"><Trash2 className="mr-2 h-4 w-4"/>Remove picture</Button>}
+           </div>
+           {photoError && <p role="alert" className="text-sm text-destructive" data-testid="status-profile-picture-error">{photoError}</p>}
+           {photoMessage && <p role="status" className="text-sm font-semibold text-primary" data-testid="status-profile-picture-success">{photoMessage}</p>}
+         </div>
+       </CardContent>
+     </Card>
     <Card className="overflow-hidden border-border/70 shadow-sm"><CardHeader className="border-b bg-secondary/35"><CardTitle className="flex items-center gap-2 text-xl font-black"><UserRound className="h-5 w-5 text-primary"/>Personal details</CardTitle><CardDescription>Used for body-composition estimates and your personal record. Log current weight and body measurements on the <a href="/body" className="font-semibold text-primary underline-offset-4 hover:underline">Body page</a>.</CardDescription></CardHeader>
       <CardContent className="grid gap-5 p-5 sm:grid-cols-2 sm:p-7">
         <label className="space-y-1.5 text-xs font-bold uppercase tracking-wider text-muted-foreground">Name<Input data-testid="profile-name" value={form.name} onChange={(e)=>setForm({...form,name:e.target.value})} className={`mt-1.5 h-11 text-sm font-normal normal-case tracking-normal ${fieldClass}`}/></label>

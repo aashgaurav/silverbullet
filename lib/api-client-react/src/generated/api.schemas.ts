@@ -772,7 +772,35 @@ export interface Profile {
      * @maximum 900
      */
   defaultRestSeconds: number;
+  /** @nullable */
+  profileImageUrl: string | null;
 }
+
+export type ProfilePhotoUploadRequestContentType = typeof ProfilePhotoUploadRequestContentType[keyof typeof ProfilePhotoUploadRequestContentType];
+
+
+export const ProfilePhotoUploadRequestContentType = {
+  'image/jpeg': 'image/jpeg',
+  'image/png': 'image/png',
+  'image/webp': 'image/webp',
+} as const;
+
+export interface ProfilePhotoUploadRequest {
+  contentType: ProfilePhotoUploadRequestContentType;
+  /**
+     * @minimum 1
+     * @maximum 5242880
+     */
+  sizeBytes: number;
+}
+
+export interface ProfilePhotoUploadUrl {
+  uploadId: string;
+  uploadUrl: string;
+  expiresAt: string;
+}
+
+export interface ProfilePhotoUploadCompleteInput { [key: string]: never }
 
 export type GymEquipmentType = typeof GymEquipmentType[keyof typeof GymEquipmentType];
 

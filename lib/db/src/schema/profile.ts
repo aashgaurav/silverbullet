@@ -22,6 +22,9 @@ export const profileTable = pgTable("profile", {
   defaultSets: integer("default_sets").notNull().default(3),
   defaultReps: integer("default_reps").notNull().default(10),
   defaultRestSeconds: integer("default_rest_seconds").notNull().default(90),
+  profileImagePath: text("profile_image_path"),
+  profileImageContentType: text("profile_image_content_type"),
+  profileImageSizeBytes: integer("profile_image_size_bytes"),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 }, (table) => [uniqueIndex("profile_user_id_unique").on(table.userId)]);
 

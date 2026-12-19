@@ -38,4 +38,6 @@ export interface Profile {
      * @maximum 900
      */
   defaultRestSeconds: number;
+  /** @nullable */
+  profileImageUrl: string | null;
 }

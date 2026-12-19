@@ -22,5 +22,16 @@ export const bodyPhotoUploadIntentsTable = pgTable("body_photo_upload_intents", 
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (table) => [uniqueIndex("body_photo_upload_intents_object_path_unique").on(table.objectPath)]);
 
+export const profilePhotoUploadIntentsTable = pgTable("profile_photo_upload_intents", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  ownerId: text("owner_id").notNull(),
+  objectPath: text("object_path").notNull(),
+  contentType: text("content_type").notNull(),
+  expectedSizeBytes: integer("expected_size_bytes").notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [uniqueIndex("profile_photo_upload_intents_object_path_unique").on(table.objectPath)]);
+
 export type BodyPhoto = typeof bodyPhotosTable.$inferSelect;
 export type BodyPhotoUploadIntent = typeof bodyPhotoUploadIntentsTable.$inferSelect;
+export type ProfilePhotoUploadIntent = typeof profilePhotoUploadIntentsTable.$inferSelect;

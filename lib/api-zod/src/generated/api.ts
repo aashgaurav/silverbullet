@@ -1216,7 +1216,8 @@ export const GetProfileResponse = zod.object({
   "theme": zod.enum(['light', 'dark', 'system']),
   "defaultSets": zod.int(),
   "defaultReps": zod.int(),
-  "defaultRestSeconds": zod.int().min(getProfileResponseDefaultRestSecondsMin).max(getProfileResponseDefaultRestSecondsMax)
+  "defaultRestSeconds": zod.int().min(getProfileResponseDefaultRestSecondsMin).max(getProfileResponseDefaultRestSecondsMax),
+  "profileImageUrl": zod.string().nullable()
 })
 
 
@@ -1268,8 +1269,80 @@ export const UpdateProfileResponse = zod.object({
   "theme": zod.enum(['light', 'dark', 'system']),
   "defaultSets": zod.int(),
   "defaultReps": zod.int(),
-  "defaultRestSeconds": zod.int().min(updateProfileResponseDefaultRestSecondsMin).max(updateProfileResponseDefaultRestSecondsMax)
+  "defaultRestSeconds": zod.int().min(updateProfileResponseDefaultRestSecondsMin).max(updateProfileResponseDefaultRestSecondsMax),
+  "profileImageUrl": zod.string().nullable()
 })
+
+
+/**
+ * @summary Request a short-lived private profile photo upload URL
+ */
+export const requestProfilePhotoUploadBodySizeBytesMin = 1;
+export const requestProfilePhotoUploadBodySizeBytesMax = 5242880;
+
+
+
+export const RequestProfilePhotoUploadBody = zod.object({
+  "contentType": zod.enum(['image/jpeg', 'image/png', 'image/webp']),
+  "sizeBytes": zod.int().min(requestProfilePhotoUploadBodySizeBytesMin).max(requestProfilePhotoUploadBodySizeBytesMax)
+})
+
+export const RequestProfilePhotoUploadResponse = zod.object({
+  "uploadId": zod.uuid(),
+  "uploadUrl": zod.url(),
+  "expiresAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Verify and save an uploaded private profile photo
+ */
+export const CompleteProfilePhotoUploadParams = zod.object({
+  "uploadId": zod.uuid()
+})
+
+export const CompleteProfilePhotoUploadBody = zod.object({
+
+})
+
+export const completeProfilePhotoUploadResponseDefaultRestSecondsMin = 15;
+export const completeProfilePhotoUploadResponseDefaultRestSecondsMax = 900;
+
+
+
+export const CompleteProfilePhotoUploadResponse = zod.object({
+  "id": zod.int(),
+  "name": zod.string(),
+  "age": zod.int().nullish(),
+  "dateOfBirth": zod.string().nullish(),
+  "biologicalSex": zod.union([zod.literal('male'),zod.literal('female'),zod.literal(null)]).nullish(),
+  "gender": zod.string().nullish(),
+  "heightCm": zod.number().nullish(),
+  "weightGoal": zod.number().nullish(),
+  "dailyCalorieGoal": zod.int(),
+  "proteinGoal": zod.int(),
+  "carbsGoal": zod.int(),
+  "fatGoal": zod.int(),
+  "unitSystem": zod.enum(['metric', 'imperial']),
+  "timezone": zod.string(),
+  "theme": zod.enum(['light', 'dark', 'system']),
+  "defaultSets": zod.int(),
+  "defaultReps": zod.int(),
+  "defaultRestSeconds": zod.int().min(completeProfilePhotoUploadResponseDefaultRestSecondsMin).max(completeProfilePhotoUploadResponseDefaultRestSecondsMax),
+  "profileImageUrl": zod.string().nullable()
+})
+
+
+/**
+ * @summary Remove the signed-in user's profile photo
+ */
+export const DeleteProfilePhotoResponse = zod.void()
+
+
+/**
+ * @summary Stream the signed-in user's private profile photo
+ */
+export const GetProfilePhotoImageResponse = zod.unknown()
 
 
 /**

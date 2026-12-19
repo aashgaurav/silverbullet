@@ -14,6 +14,7 @@ export interface StorageObject {
   exists(): Promise<boolean>;
   getMetadata(): Promise<StorageObjectMetadata>;
   setMetadata(metadata: Record<string, string>): Promise<void>;
+  delete(): Promise<void>;
   createReadStream(): Readable;
 }
 
