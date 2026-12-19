@@ -139,6 +139,7 @@ export type ExerciseModality = typeof ExerciseModality[keyof typeof ExerciseModa
 
 export const ExerciseModality = {
   strength: 'strength',
+  power: 'power',
   cardio: 'cardio',
   timed: 'timed',
 } as const;
@@ -172,6 +173,7 @@ export type ExerciseInputModality = typeof ExerciseInputModality[keyof typeof Ex
 
 export const ExerciseInputModality = {
   strength: 'strength',
+  power: 'power',
   cardio: 'cardio',
   timed: 'timed',
 } as const;
@@ -201,6 +203,7 @@ export type ExerciseUpdateModality = typeof ExerciseUpdateModality[keyof typeof 
 
 export const ExerciseUpdateModality = {
   strength: 'strength',
+  power: 'power',
   cardio: 'cardio',
   timed: 'timed',
 } as const;
@@ -315,6 +318,7 @@ export type WorkoutSetModality = typeof WorkoutSetModality[keyof typeof WorkoutS
 
 export const WorkoutSetModality = {
   strength: 'strength',
+  power: 'power',
   cardio: 'cardio',
   timed: 'timed',
 } as const;
@@ -359,6 +363,7 @@ export type WorkoutSetInputModality = typeof WorkoutSetInputModality[keyof typeo
 
 export const WorkoutSetInputModality = {
   strength: 'strength',
+  power: 'power',
   cardio: 'cardio',
   timed: 'timed',
 } as const;
@@ -764,6 +769,7 @@ export type ImportExerciseCandidateModality = typeof ImportExerciseCandidateModa
 
 export const ImportExerciseCandidateModality = {
   strength: 'strength',
+  power: 'power',
   cardio: 'cardio',
   timed: 'timed',
 } as const;
@@ -801,6 +807,7 @@ export type ImportExerciseMatchInferredModality = typeof ImportExerciseMatchInfe
 
 export const ImportExerciseMatchInferredModality = {
   strength: 'strength',
+  power: 'power',
   cardio: 'cardio',
   timed: 'timed',
 } as const;
@@ -1069,6 +1076,7 @@ export type ListExercisesModality = typeof ListExercisesModality[keyof typeof Li
 
 export const ListExercisesModality = {
   strength: 'strength',
+  power: 'power',
   cardio: 'cardio',
   timed: 'timed',
 } as const;

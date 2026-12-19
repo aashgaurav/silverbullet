@@ -11,6 +11,7 @@ export type WorkoutSetModality = typeof WorkoutSetModality[keyof typeof WorkoutS
 
 export const WorkoutSetModality = {
   strength: 'strength',
+  power: 'power',
   cardio: 'cardio',
   timed: 'timed',
 } as const;

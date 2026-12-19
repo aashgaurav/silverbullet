@@ -86,7 +86,7 @@ export function RoutineEditorModal({
         exerciseId: item.exerciseId,
         exerciseName: exercise?.name ?? item.exerciseName,
         modality,
-        sets: String(modality === "strength" ? item.sets ?? 3 : 1),
+        sets: String(modality === "strength" || modality === "power" ? item.sets ?? 3 : 1),
         reps: item.reps ?? "10",
         weight: item.weight == null ? "" : String(item.weight),
         duration: item.durationSeconds == null ? "" : String(item.durationSeconds / 60),
@@ -109,7 +109,7 @@ export function RoutineEditorModal({
         exerciseId: exercise.id,
         exerciseName: exercise.name,
         modality: exercise.modality ?? "strength",
-        sets: exercise.modality === "strength" || !exercise.modality ? "3" : "1",
+        sets: exercise.modality === "strength" || exercise.modality === "power" || !exercise.modality ? "3" : "1",
         reps: "10",
         weight: "",
         duration: "",
@@ -134,9 +134,9 @@ export function RoutineEditorModal({
     setError("");
     const inputExercises = routineExercises.map((item, index) => ({
       exerciseId: item.exerciseId,
-      sets: item.modality === "strength" ? Math.max(1, Number.parseInt(item.sets, 10) || 1) : 1,
+      sets: item.modality === "strength" || item.modality === "power" ? Math.max(1, Number.parseInt(item.sets, 10) || 1) : 1,
       order: index,
-      ...(item.modality === "strength"
+      ...(item.modality === "strength" || item.modality === "power"
         ? {
             reps: item.reps || "10",
             ...(item.weight.trim() ? { weight: Number(item.weight) } : {}),
@@ -281,7 +281,7 @@ export function RoutineEditorModal({
                 </Pressable>
               </View>
               <View style={styles.targetRow}>
-                {exercise.modality === "strength" ? (
+                {exercise.modality === "strength" || exercise.modality === "power" ? (
                   <>
                     <View style={styles.targetField}>
                       <Text style={[styles.targetLabel, { color: colors.mutedForeground }]}>Sets</Text>

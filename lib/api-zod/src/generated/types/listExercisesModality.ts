@@ -11,6 +11,7 @@ export type ListExercisesModality = typeof ListExercisesModality[keyof typeof Li
 
 export const ListExercisesModality = {
   strength: 'strength',
+  power: 'power',
   cardio: 'cardio',
   timed: 'timed',
 } as const;

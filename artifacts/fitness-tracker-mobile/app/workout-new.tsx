@@ -91,7 +91,7 @@ function SetRow({
       <Text style={[styles.setNum, { color: colors.mutedForeground }]}>
         {setIndex + 1}
       </Text>
-      {modality === "strength" ? (
+      {modality === "strength" || modality === "power" ? (
         <>
           <TextInput
             style={[
@@ -223,7 +223,7 @@ export default function WorkoutNewScreen() {
           (e: any) => e.id === re.exerciseId
         );
         const modality: ExerciseModality = ex?.modality ?? "strength";
-        const sets = modality === "strength" ? (re.sets ?? defaultSets) : Math.max(1, re.sets ?? 1);
+        const sets = modality === "strength" || modality === "power" ? (re.sets ?? defaultSets) : Math.max(1, re.sets ?? 1);
         const reps = re.reps ?? defaultReps;
         const distance = re.distanceKm == null
           ? ""
@@ -405,7 +405,7 @@ export default function WorkoutNewScreen() {
         exerciseId: exercise.id,
         exerciseName: exercise.name,
         modality: exercise.modality ?? "strength",
-        sets: Array.from({ length: exercise.modality === "strength" || !exercise.modality ? defaultSets : 1 }, () => ({
+        sets: Array.from({ length: exercise.modality === "strength" || exercise.modality === "power" || !exercise.modality ? defaultSets : 1 }, () => ({
           weight: "",
           reps: String(defaultReps),
           duration: "",
@@ -428,7 +428,7 @@ export default function WorkoutNewScreen() {
           setNumber: index + 1,
           modality: block.modality,
           completed: true,
-          ...(block.modality === "strength"
+          ...(block.modality === "strength" || block.modality === "power"
             ? {
                 reps: parseInt(s.reps, 10) || 0,
                 ...(s.weight.trim() ? { weight: parseFloat(s.weight) } : {}),
@@ -585,7 +585,7 @@ export default function WorkoutNewScreen() {
                   },
                 ]}
               >
-                {block.modality === "strength" ? "kg" : "min"}
+                {block.modality === "strength" || block.modality === "power" ? "kg" : "min"}
               </Text>
               <Text
                 style={[
@@ -597,7 +597,7 @@ export default function WorkoutNewScreen() {
                   },
                 ]}
               >
-                {block.modality === "strength" ? "reps" : block.modality === "cardio" ? distanceUnit : ""}
+                {block.modality === "strength" || block.modality === "power" ? "reps" : block.modality === "cardio" ? distanceUnit : ""}
               </Text>
               <View style={{ width: 60 }} />
             </View>

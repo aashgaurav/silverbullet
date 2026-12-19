@@ -15,7 +15,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
 import { useColors } from "@/hooks/useColors";
 
-export type ExerciseModality = "strength" | "cardio" | "timed";
+export type ExerciseModality = "strength" | "power" | "cardio" | "timed";
 
 const MUSCLE_GROUPS = [
   "chest", "back", "shoulders", "biceps", "triceps", "forearms",
@@ -29,6 +29,7 @@ const EQUIPMENT_OPTIONS = [
 
 const MODALITIES: { value: ExerciseModality; label: string }[] = [
   { value: "strength", label: "Strength" },
+  { value: "power", label: "Power" },
   { value: "cardio", label: "Cardio" },
   { value: "timed", label: "Timed" },
 ];
@@ -191,7 +192,7 @@ export function CustomExerciseModal({
             ))}
           </View>
 
-          {modality === "strength" && (
+          {(modality === "strength" || modality === "power") && (
             <>
               <Text style={[styles.label, { color: colors.mutedForeground }]}>Movement type</Text>
               <View style={styles.choices}>

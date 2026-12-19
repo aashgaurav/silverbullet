@@ -11,6 +11,7 @@ export type WorkoutSetInputModality = typeof WorkoutSetInputModality[keyof typeo
 
 export const WorkoutSetInputModality = {
   strength: 'strength',
+  power: 'power',
   cardio: 'cardio',
   timed: 'timed',
 } as const;

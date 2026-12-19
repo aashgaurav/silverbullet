@@ -21,7 +21,7 @@ type SetRow = {
 type ExerciseGroup = {
   exerciseId: number;
   exerciseName: string;
-  modality: "strength" | "cardio" | "timed";
+  modality: "strength" | "power" | "cardio" | "timed";
   sets: SetRow[];
 };
 
@@ -97,8 +97,8 @@ function SetTable({
         {/* Column header */}
         <div className={`grid ${group.modality === "timed" ? "grid-cols-[32px_1fr_48px_68px]" : "grid-cols-[32px_1fr_1fr_48px_68px]"} gap-2 px-4 py-2 text-[10px] font-black uppercase tracking-widest text-muted-foreground border-b border-border/30`}>
           <span className="text-center">#</span>
-          <span className="text-center">{group.modality === "strength" ? "kg" : "min"}</span>
-          {group.modality !== "timed" && <span className="text-center">{group.modality === "strength" ? "reps" : "km"}</span>}
+          <span className="text-center">{group.modality === "strength" || group.modality === "power" ? "kg" : "min"}</span>
+          {group.modality !== "timed" && <span className="text-center">{group.modality === "strength" || group.modality === "power" ? "reps" : "km"}</span>}
           <span className="text-center">done</span>
           <span />
         </div>
@@ -112,7 +112,7 @@ function SetTable({
               <span className={`text-center text-xs font-black ${set.completed ? "text-primary" : "text-muted-foreground"}`}>
                 {si + 1}
               </span>
-              {group.modality === "strength" ? <>
+              {group.modality === "strength" || group.modality === "power" ? <>
               <Input
                 data-testid={`input-workout-weight-${group.exerciseId}-${si}`}
                 type="number"
@@ -428,7 +428,7 @@ export default function NewWorkout() {
 
     const loadedGroups: ExerciseGroup[] = routineExercises.map((re: any) => {
       const modality = exercises.find(e => e.id === re.exerciseId)?.modality ?? "strength";
-      const numSets = modality === "strength" ? re.sets ?? defaultSets : 1;
+      const numSets = modality === "strength" || modality === "power" ? re.sets ?? defaultSets : 1;
       const numReps = re.reps ? parseInt(re.reps) || defaultReps : defaultReps;
       const weight = re.weight ?? "";
       return {
@@ -459,9 +459,9 @@ export default function NewWorkout() {
         exerciseId: ex.id,
         exerciseName: ex.name,
         modality,
-        sets: Array.from({ length: modality === "strength" ? defaultSets : 1 }, () => ({
+        sets: Array.from({ length: modality === "strength" || modality === "power" ? defaultSets : 1 }, () => ({
           weight: "",
-          reps: modality === "strength" ? defaultReps : "",
+          reps: modality === "strength" || modality === "power" ? defaultReps : "",
           durationSeconds: "",
           distanceKm: "",
           completed: false,
@@ -487,7 +487,7 @@ export default function NewWorkout() {
       exerciseName: string;
       setNumber: number;
       completed: boolean;
-      modality: "strength" | "cardio" | "timed";
+      modality: "strength" | "power" | "cardio" | "timed";
       reps?: number;
       weight?: number;
       durationSeconds?: number;
@@ -502,7 +502,7 @@ export default function NewWorkout() {
           setNumber: i + 1,
           completed: true,
           modality: g.modality,
-          ...(g.modality === "strength" ? {
+          ...(g.modality === "strength" || g.modality === "power" ? {
             reps: Number(s.reps) || 0,
             ...(s.weight === "" ? {} : { weight: Number(s.weight) }),
           } : {

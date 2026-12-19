@@ -183,7 +183,7 @@ export const GetRecentActivityResponse = zod.array(GetRecentActivityResponseItem
 export const ListExercisesQueryParams = zod.object({
   "muscleGroup": zod.coerce.string().optional(),
   "equipment": zod.coerce.string().optional(),
-  "modality": zod.enum(['strength', 'cardio', 'timed']).optional(),
+  "modality": zod.enum(['strength', 'power', 'cardio', 'timed']).optional(),
   "search": zod.coerce.string().optional()
 })
 
@@ -195,7 +195,7 @@ export const ListExercisesResponseItem = zod.object({
   "category": zod.string(),
   "primaryExerciseClassification": zod.string().nullable(),
   "difficultyLevel": zod.string().nullable(),
-  "modality": zod.enum(['strength', 'cardio', 'timed']),
+  "modality": zod.enum(['strength', 'power', 'cardio', 'timed']),
   "secondaryMuscles": zod.array(zod.string()),
   "equipment": zod.string().nullable(),
   "primaryEquipment": zod.string().nullable(),
@@ -220,7 +220,7 @@ export const CreateExerciseBody = zod.object({
   "category": zod.string(),
   "primaryExerciseClassification": zod.string().nullish(),
   "difficultyLevel": zod.string().nullish(),
-  "modality": zod.enum(['strength', 'cardio', 'timed']).optional(),
+  "modality": zod.enum(['strength', 'power', 'cardio', 'timed']).optional(),
   "secondaryMuscles": zod.array(zod.string()).optional(),
   "equipment": zod.string().optional(),
   "primaryEquipment": zod.string().nullish(),
@@ -236,7 +236,7 @@ export const CreateExerciseResponse = zod.object({
   "category": zod.string(),
   "primaryExerciseClassification": zod.string().nullable(),
   "difficultyLevel": zod.string().nullable(),
-  "modality": zod.enum(['strength', 'cardio', 'timed']),
+  "modality": zod.enum(['strength', 'power', 'cardio', 'timed']),
   "secondaryMuscles": zod.array(zod.string()),
   "equipment": zod.string().nullable(),
   "primaryEquipment": zod.string().nullable(),
@@ -258,7 +258,7 @@ export const GetExerciseResponse = zod.object({
   "category": zod.string(),
   "primaryExerciseClassification": zod.string().nullable(),
   "difficultyLevel": zod.string().nullable(),
-  "modality": zod.enum(['strength', 'cardio', 'timed']),
+  "modality": zod.enum(['strength', 'power', 'cardio', 'timed']),
   "secondaryMuscles": zod.array(zod.string()),
   "equipment": zod.string().nullable(),
   "primaryEquipment": zod.string().nullable(),
@@ -279,7 +279,7 @@ export const UpdateExerciseBody = zod.object({
   "category": zod.string().optional(),
   "primaryExerciseClassification": zod.string().nullish(),
   "difficultyLevel": zod.string().nullish(),
-  "modality": zod.enum(['strength', 'cardio', 'timed']).optional(),
+  "modality": zod.enum(['strength', 'power', 'cardio', 'timed']).optional(),
   "secondaryMuscles": zod.array(zod.string()).optional(),
   "equipment": zod.string().optional(),
   "primaryEquipment": zod.string().nullish(),
@@ -295,7 +295,7 @@ export const UpdateExerciseResponse = zod.object({
   "category": zod.string(),
   "primaryExerciseClassification": zod.string().nullable(),
   "difficultyLevel": zod.string().nullable(),
-  "modality": zod.enum(['strength', 'cardio', 'timed']),
+  "modality": zod.enum(['strength', 'power', 'cardio', 'timed']),
   "secondaryMuscles": zod.array(zod.string()),
   "equipment": zod.string().nullable(),
   "primaryEquipment": zod.string().nullable(),
@@ -566,7 +566,7 @@ export const ListWorkoutsResponseItem = zod.object({
   "weight": zod.number().nullish(),
   "rpe": zod.number().nullish(),
   "completed": zod.boolean(),
-  "modality": zod.enum(['strength', 'cardio', 'timed']).optional(),
+  "modality": zod.enum(['strength', 'power', 'cardio', 'timed']).optional(),
   "durationSeconds": zod.number().int().nullish(),
   "distanceKm": zod.number().nullish()
 })),
@@ -592,7 +592,7 @@ export const CreateWorkoutBody = zod.object({
   "weight": zod.number().optional(),
   "rpe": zod.number().optional(),
   "completed": zod.boolean(),
-  "modality": zod.enum(['strength', 'cardio', 'timed']).optional(),
+  "modality": zod.enum(['strength', 'power', 'cardio', 'timed']).optional(),
   "durationSeconds": zod.number().int().optional(),
   "distanceKm": zod.number().optional()
 })).optional()
@@ -613,7 +613,7 @@ export const CreateWorkoutResponse = zod.object({
   "weight": zod.number().nullish(),
   "rpe": zod.number().nullish(),
   "completed": zod.boolean(),
-  "modality": zod.enum(['strength', 'cardio', 'timed']).optional(),
+  "modality": zod.enum(['strength', 'power', 'cardio', 'timed']).optional(),
   "durationSeconds": zod.number().int().nullish(),
   "distanceKm": zod.number().nullish()
 })),
@@ -641,7 +641,7 @@ export const GetWorkoutResponse = zod.object({
   "weight": zod.number().nullish(),
   "rpe": zod.number().nullish(),
   "completed": zod.boolean(),
-  "modality": zod.enum(['strength', 'cardio', 'timed']).optional(),
+  "modality": zod.enum(['strength', 'power', 'cardio', 'timed']).optional(),
   "durationSeconds": zod.number().int().nullish(),
   "distanceKm": zod.number().nullish()
 })),
@@ -666,7 +666,7 @@ export const UpdateWorkoutBody = zod.object({
   "weight": zod.number().optional(),
   "rpe": zod.number().optional(),
   "completed": zod.boolean(),
-  "modality": zod.enum(['strength', 'cardio', 'timed']).optional(),
+  "modality": zod.enum(['strength', 'power', 'cardio', 'timed']).optional(),
   "durationSeconds": zod.number().int().optional(),
   "distanceKm": zod.number().optional()
 })).optional()
@@ -687,7 +687,7 @@ export const UpdateWorkoutResponse = zod.object({
   "weight": zod.number().nullish(),
   "rpe": zod.number().nullish(),
   "completed": zod.boolean(),
-  "modality": zod.enum(['strength', 'cardio', 'timed']).optional(),
+  "modality": zod.enum(['strength', 'power', 'cardio', 'timed']).optional(),
   "durationSeconds": zod.number().int().nullish(),
   "distanceKm": zod.number().nullish()
 })),
@@ -1233,10 +1233,10 @@ export const PreviewWorkoutImportResponse = zod.object({
   "id": zod.number().int(),
   "name": zod.string(),
   "muscleGroup": zod.string(),
-  "modality": zod.enum(['strength', 'cardio', 'timed']),
+  "modality": zod.enum(['strength', 'power', 'cardio', 'timed']),
   "equipment": zod.string().nullish()
 })),
-  "inferredModality": zod.enum(['strength', 'cardio', 'timed']),
+  "inferredModality": zod.enum(['strength', 'power', 'cardio', 'timed']),
   "occurrenceCount": zod.number().int()
 })),
   "sessions": zod.array(zod.object({
@@ -1290,7 +1290,7 @@ export const CommitWorkoutImportBody = zod.object({
   "category": zod.string(),
   "primaryExerciseClassification": zod.string().nullish(),
   "difficultyLevel": zod.string().nullish(),
-  "modality": zod.enum(['strength', 'cardio', 'timed']).optional(),
+  "modality": zod.enum(['strength', 'power', 'cardio', 'timed']).optional(),
   "secondaryMuscles": zod.array(zod.string()).optional(),
   "equipment": zod.string().optional(),
   "primaryEquipment": zod.string().nullish(),
@@ -1352,7 +1352,7 @@ export const ExportFitnessDataResponse = zod.object({
   "weight": zod.number().nullish(),
   "rpe": zod.number().nullish(),
   "completed": zod.boolean(),
-  "modality": zod.enum(['strength', 'cardio', 'timed']).optional(),
+  "modality": zod.enum(['strength', 'power', 'cardio', 'timed']).optional(),
   "durationSeconds": zod.number().int().nullish(),
   "distanceKm": zod.number().nullish()
 })),
@@ -1416,7 +1416,7 @@ export const ExportFitnessDataResponse = zod.object({
   "category": zod.string(),
   "primaryExerciseClassification": zod.string().nullable(),
   "difficultyLevel": zod.string().nullable(),
-  "modality": zod.enum(['strength', 'cardio', 'timed']),
+  "modality": zod.enum(['strength', 'power', 'cardio', 'timed']),
   "secondaryMuscles": zod.array(zod.string()),
   "equipment": zod.string().nullable(),
   "primaryEquipment": zod.string().nullable(),

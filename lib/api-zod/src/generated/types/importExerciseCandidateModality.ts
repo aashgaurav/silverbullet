@@ -11,6 +11,7 @@ export type ImportExerciseCandidateModality = typeof ImportExerciseCandidateModa
 
 export const ImportExerciseCandidateModality = {
   strength: 'strength',
+  power: 'power',
   cardio: 'cardio',
   timed: 'timed',
 } as const;

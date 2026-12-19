@@ -94,10 +94,11 @@ export function ExerciseCreator({
             </label>
             <label className="block space-y-1.5">
               <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Modality</span>
-              <Select value={modality} onValueChange={(value) => { setModality(value as ExerciseInput["modality"]); setCategory(value === "strength" ? "compound" : value); setSelectedEquipment(value === "cardio" ? "cardio" : "bodyweight"); }}>
+              <Select value={modality} onValueChange={(value) => { setModality(value as ExerciseInput["modality"]); setCategory(value === "strength" || value === "power" ? "compound" : value); setSelectedEquipment(value === "cardio" ? "cardio" : "bodyweight"); }}>
                 <SelectTrigger data-testid="select-custom-exercise-modality"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="strength">Strength</SelectItem>
+                  <SelectItem value="power">Power</SelectItem>
                   <SelectItem value="cardio">Cardio</SelectItem>
                   <SelectItem value="timed">Timed</SelectItem>
                 </SelectContent>

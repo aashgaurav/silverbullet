@@ -11,6 +11,7 @@ export type ExerciseInputModality = typeof ExerciseInputModality[keyof typeof Ex
 
 export const ExerciseInputModality = {
   strength: 'strength',
+  power: 'power',
   cardio: 'cardio',
   timed: 'timed',
 } as const;

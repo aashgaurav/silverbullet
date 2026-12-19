@@ -11,6 +11,7 @@ export type ImportExerciseMatchInferredModality = typeof ImportExerciseMatchInfe
 
 export const ImportExerciseMatchInferredModality = {
   strength: 'strength',
+  power: 'power',
   cardio: 'cardio',
   timed: 'timed',
 } as const;

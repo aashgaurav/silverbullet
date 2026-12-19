@@ -11,7 +11,7 @@ export interface RoutineExercise {
   order: number;
 }
 
-export type ExerciseModality = "strength" | "cardio" | "timed";
+export type ExerciseModality = "strength" | "power" | "cardio" | "timed";
 
 export interface WorkoutSet {
   exerciseId: number;

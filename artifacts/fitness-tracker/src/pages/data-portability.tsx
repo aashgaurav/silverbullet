@@ -118,7 +118,7 @@ export default function DataPortability() {
     name: "",
     muscleGroup: "",
     category: "",
-    modality: "strength" as "strength" | "cardio" | "timed",
+    modality: "strength" as "strength" | "power" | "cardio" | "timed",
     equipment: "",
     secondaryMuscles: "",
     notes: "",
@@ -200,7 +200,7 @@ export default function DataPortability() {
         name: existing.newExercise.name,
         muscleGroup: existing.newExercise.muscleGroup,
         category: existing.newExercise.category,
-        modality: (existing.newExercise.modality ?? match.inferredModality) as "strength" | "cardio" | "timed",
+        modality: (existing.newExercise.modality ?? match.inferredModality) as "strength" | "power" | "cardio" | "timed",
         equipment: existing.newExercise.equipment ?? "",
         secondaryMuscles: (existing.newExercise.secondaryMuscles ?? []).join(", "),
         notes: existing.newExercise.notes ?? "",
@@ -1046,10 +1046,11 @@ export default function DataPortability() {
               </label>
               <label className="block space-y-1.5">
                 <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Modality *</span>
-                <Select value={customForm.modality} onValueChange={(v) => setCustomForm((prev) => ({ ...prev, modality: v as "strength" | "cardio" | "timed" }))}>
+                <Select value={customForm.modality} onValueChange={(v) => setCustomForm((prev) => ({ ...prev, modality: v as "strength" | "power" | "cardio" | "timed" }))}>
                   <SelectTrigger data-testid="select-import-custom-modality"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="strength">Strength</SelectItem>
+                    <SelectItem value="power">Power</SelectItem>
                     <SelectItem value="cardio">Cardio</SelectItem>
                     <SelectItem value="timed">Timed</SelectItem>
                   </SelectContent>

@@ -33,7 +33,7 @@ function WorkoutCard({
     ...new Set(sets.map((s: any) => s.exerciseName).filter(Boolean)),
   ];
   const totalVolume = sets.reduce(
-    (acc: number, s: any) => acc + (s.modality === "strength" || !s.modality ? (s.weight ?? 0) * (s.reps ?? 0) : 0),
+    (acc: number, s: any) => acc + (s.modality === "strength" || s.modality === "power" || !s.modality ? (s.weight ?? 0) * (s.reps ?? 0) : 0),
     0
   );
   const durationMin = workout.durationMinutes ?? null;

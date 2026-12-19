@@ -92,7 +92,7 @@ type Exercise = {
   targetMuscleGroup?: string | null;
   primaryExerciseClassification?: string | null;
   difficultyLevel?: string | null;
-  modality: "strength" | "cardio" | "timed";
+  modality: "strength" | "power" | "cardio" | "timed";
   secondaryMuscles: string[];
   equipment?: string | null;
   primaryEquipment?: string | null;
@@ -325,7 +325,7 @@ export default function Exercises() {
     muscleGroup: "chest",
     category: "compound",
     equipment: "barbell",
-    modality: "strength" as "strength" | "cardio" | "timed",
+    modality: "strength" as "strength" | "power" | "cardio" | "timed",
     secondaryMuscles: "",
     notes: "",
   });
@@ -453,10 +453,11 @@ export default function Exercises() {
                 </div>
                 <div className="space-y-2">
                   <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Modality</label>
-                  <Select value={newEx.modality} onValueChange={v => setNewEx({ ...newEx, modality: v as typeof newEx.modality, category: v === "strength" ? "compound" : v, equipment: v === "cardio" ? "cardio" : newEx.equipment })}>
+                  <Select value={newEx.modality} onValueChange={v => setNewEx({ ...newEx, modality: v as typeof newEx.modality, category: v === "strength" || v === "power" ? "compound" : v, equipment: v === "cardio" ? "cardio" : newEx.equipment })}>
                     <SelectTrigger data-testid="select-exercise-modality"><SelectValue /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="strength">Strength</SelectItem>
+                      <SelectItem value="power">Power</SelectItem>
                       <SelectItem value="cardio">Cardio</SelectItem>
                       <SelectItem value="timed">Timed</SelectItem>
                     </SelectContent>
@@ -545,6 +546,7 @@ export default function Exercises() {
             <SelectContent>
               <SelectItem value="all">All modalities</SelectItem>
               <SelectItem value="strength">Strength</SelectItem>
+              <SelectItem value="power">Power</SelectItem>
               <SelectItem value="cardio">Cardio</SelectItem>
               <SelectItem value="timed">Timed</SelectItem>
             </SelectContent>
