@@ -304,9 +304,10 @@ export default function Workouts() {
               <CardContent className="p-0">
                 <div className="p-5 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 bg-card">
                   <div>
-                    <h3 className="text-base font-black uppercase tracking-tight">
+                    <Link href={`/workouts/${workout.id}`} className="inline-flex items-center gap-2 text-base font-black uppercase tracking-tight hover:text-primary transition-colors" data-testid={`link-workout-detail-${workout.id}`}>
                       {workout.routineName || (workout.notes?.startsWith("Program: ") ? workout.notes.slice(9) : "Custom Workout")}
-                    </h3>
+                      <ChevronRight className="h-4 w-4 shrink-0"/>
+                    </Link>
                     <div className="flex items-center flex-wrap gap-3 mt-1.5 text-xs text-muted-foreground font-medium">
                       <span className="flex items-center gap-1">
                         <Calendar className="h-3.5 w-3.5" />

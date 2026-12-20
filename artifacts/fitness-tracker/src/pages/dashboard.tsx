@@ -3,6 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Activity, Flame, Dumbbell, Trophy } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from "recharts";
+import { Link } from "wouter";
 
 export default function Dashboard() {
   const { data: summary, isLoading: loadingSummary } = useGetDashboardSummary();
@@ -118,19 +119,30 @@ export default function Dashboard() {
             ) : recent && recent.length > 0 ? (
               <div className="space-y-4">
                 {recent.map((item) => (
-                  <div key={item.id} className="flex items-center gap-4 p-4 rounded-xl bg-secondary/50">
+                  item.type === "workout" && typeof item.metadata?.workoutId === "number" ? (
+                  <Link href={`/workouts/${item.metadata.workoutId}`} key={item.id} className="group flex items-center gap-4 rounded-xl bg-secondary/50 p-4 transition-colors hover:bg-primary/10" data-testid={`link-recent-workout-${item.metadata.workoutId}`}>
                     <div className="h-10 w-10 rounded-full bg-primary/20 flex items-center justify-center text-primary">
-                      {item.type === 'workout' ? <Dumbbell className="h-5 w-5" /> : 
-                       item.type === 'nutrition' ? <Activity className="h-5 w-5" /> : 
-                       <Flame className="h-5 w-5" />}
+                      <Dumbbell className="h-5 w-5" />
                     </div>
-                    <div>
+                    <div className="min-w-0 flex-1">
                       <p className="font-semibold">{item.description}</p>
                       <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider mt-0.5">
                         {new Date(item.date).toLocaleDateString()}
                       </p>
                     </div>
+                    <span className="text-xs font-bold uppercase tracking-wider text-primary opacity-0 transition-opacity group-hover:opacity-100">View</span>
+                  </Link>
+                  ) : (
+                  <div key={item.id} className="flex items-center gap-4 p-4 rounded-xl bg-secondary/50">
+                    <div className="h-10 w-10 rounded-full bg-primary/20 flex items-center justify-center text-primary">
+                      {item.type === "nutrition" ? <Activity className="h-5 w-5" /> : item.type === "workout" ? <Dumbbell className="h-5 w-5" /> : <Flame className="h-5 w-5" />}
+                    </div>
+                    <div>
+                      <p className="font-semibold">{item.description}</p>
+                      <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider mt-0.5">{new Date(item.date).toLocaleDateString()}</p>
+                    </div>
                   </div>
+                  )
                 ))}
               </div>
             ) : (

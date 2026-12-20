@@ -54,9 +54,11 @@ function workoutSetupSummary(setup?: WorkoutSetup | null) {
 function WorkoutCard({
   workout,
   colors,
+  onPress,
 }: {
   workout: any;
   colors: ReturnType<typeof useColors>;
+  onPress: () => void;
 }) {
   const date = new Date(workout.date ?? workout.createdAt);
   const label = date.toLocaleDateString("en-US", {
@@ -82,7 +84,11 @@ function WorkoutCard({
     ?? (typeof workout.notes === "string" && workout.notes.startsWith("Program: ") ? workout.notes.slice(9) : "Workout");
 
   return (
-    <View
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`View ${workoutTitle} workout details`}
+      testID={`button-open-workout-${workout.id}`}
       style={[
         styles.card,
         { backgroundColor: colors.card, borderColor: colors.border },
@@ -176,7 +182,7 @@ function WorkoutCard({
           )}
         </View>
       )}
-    </View>
+    </Pressable>
   );
 }
 
@@ -236,7 +242,11 @@ export default function WorkoutsScreen() {
           data={workouts as any[]}
           keyExtractor={(item) => String(item.id)}
           renderItem={({ item }) => (
-            <WorkoutCard workout={item} colors={colors} />
+            <WorkoutCard
+              workout={item}
+              colors={colors}
+              onPress={() => router.push(`/workout/${item.id}` as any)}
+            />
           )}
           contentContainerStyle={{
             padding: 16,

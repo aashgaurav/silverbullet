@@ -5,9 +5,11 @@ import {
 } from "@workspace/api-client-react";
 import { Feather, MaterialCommunityIcons } from "@expo/vector-icons";
 import React from "react";
+import { useRouter } from "expo-router";
 import {
   ActivityIndicator,
   Platform,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -92,6 +94,7 @@ function WeekBar({
 export default function DashboardScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
+  const router = useRouter();
   const { data: summary, isLoading: loadingSummary } = useGetDashboardSummary();
   const { data: recent, isLoading: loadingRecent } = useGetRecentActivity();
   const { data: weekly, isLoading: loadingWeekly } = useGetWeeklyWorkoutStats();
@@ -219,8 +222,16 @@ export default function DashboardScreen() {
           </Text>
         ) : (
           (recent as any[]).slice(0, 5).map((item: any, idx: number) => (
-            <View
+            <Pressable
               key={idx}
+              accessibilityRole={item.type === "workout" && item.metadata?.workoutId ? "button" : undefined}
+              disabled={item.type !== "workout" || !item.metadata?.workoutId}
+              onPress={() => {
+                const workoutId = item.metadata?.workoutId;
+                if (item.type === "workout" && typeof workoutId === "number") {
+                  router.push(`/workout/${workoutId}` as any);
+                }
+              }}
               style={[
                 styles.activityRow,
                 {
@@ -247,7 +258,7 @@ export default function DashboardScreen() {
               >
                 {item.date ?? ""}
               </Text>
-            </View>
+            </Pressable>
           ))
         )}
       </View>
