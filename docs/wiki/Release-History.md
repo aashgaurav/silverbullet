@@ -135,7 +135,6 @@ Main advanced from `5ea8eea` to `9ef88c5` and received `S-20261220`. This batch 
 ## Related pages
 
 - [Home](Home)
-- [Workout logging](Workout-Logging)
 - [S-20261220 changelog](https://github.com/aashgaurav/silverbullet/blob/main/docs/CHANGELOG.md#s-20261220---released-2026-12-20-tag-s-20261220)
 
 Last updated: S-20261220
