@@ -1,5 +1,30 @@
 # Changelog
 
+## S-20261220-2 - Draft (awaiting user testing)
+
+**Summary:** This draft groups personal-record celebrations, timed static-hold logging, clearer exercise-picker labels, and an archived dependency snapshot update.
+
+### Added
+
+- T64 Log Timed Static Holds — Static holds use duration-based logging with a timer instead of repetitions; new timed sets retain their modality in workout history and exports.
+- T71 Celebrate Workout Milestones and PRs — Completed workouts can return personal-record and milestone feedback.
+
+### Changed
+
+- T73 Close Four Archived Dependabot Alerts — Updated the archived migration-backup dependency snapshot. GitHub alert status still needs verification before release; no alerts were dismissed.
+- T81 Audit Timed Holds and Picker Names — Expanded the audited static-hold catalog and shortened picker labels while keeping canonical names for search and accessibility.
+
+### Fixed
+
+- T85 Repair Existing Static-Hold Records — Updated 108 audited shared exercise records to timed modality in the development database, including Bodyweight Hollow Body Hold, Bodyweight Forearm Plank, and Deep Squat Hold. User-created exercises and historical workout sets were not changed.
+
+### Testing and sign-off
+
+- `pnpm run typecheck` passed.
+- `pnpm --filter @workspace/scripts run test:static-holds` passed.
+- The development catalog dry run listed 108 shared records before the scoped update; a follow-up query confirmed the three reported exercises now use timed modality.
+- Awaiting user testing of the web and mobile workout loggers. This sprint has not been signed off or released.
+
 ## S-20261220 - Released 2026-12-20 (tag S-20261220)
 
 **Summary:** This sprint added workout setup formats, completed-set corrections, mixed setup preservation, and clearer mobile set values. It also replaced set reorder arrows with accessible drag handles to give weight and rep values more room on narrow screens.

@@ -1,5 +1,14 @@
 # Decision Records
 
+## D-006 - Update audited shared static-hold records (S-20261220-2, T85)
+
+- **Context:** The timed-hold logger uses an exercise's saved modality, but existing static-hold records still had `strength`, so they continued to show repetitions.
+- **Options considered:** Infer timed behavior in the workout UI from exercise names, or update the curated shared exercise records.
+- **Decision:** Update only shared records whose names match the audited static-hold list. Keep user-created exercise records and workout history unchanged.
+- **Reasoning:** The user reported that Bodyweight Hollow Body Hold and Bodyweight Forearm Plank still showed repetitions; Deep Squat Hold was also confirmed as an explicit static hold.
+- **Consequences:** The development catalog now marks 108 audited shared records as timed. New workouts use duration fields and the timer; historical set modalities remain as originally logged.
+- **Status:** Draft pending user testing.
+
 ## D-001 - Keep workout formats separate from exercise modalities (S-20261220, T53)
 
 - **Context:** EMOM, AMRAP, Ladders, and For Time describe how a workout is performed, not an individual exercise.

@@ -12,6 +12,18 @@ Workout setup formats describe how a workout is performed. They are separate fro
 
 Workout setup and results are retained with workout history and exports.
 
+## Timed static holds
+
+Exercises classified as static holds use a duration field and a timer instead of repetitions. Start the timer for a set and save the elapsed time; optional added load can also be recorded. Existing workout history keeps the modality and values recorded at the time.
+
+## Workout milestones and personal records
+
+After a workout is saved, the completion response can include newly earned personal records and workout milestones.
+
+## Exercise picker labels
+
+Picker labels may abbreviate repeated exercise-name terms to fit the available space. Search, accessibility labels, and saved exercise names continue to use the full canonical name.
+
 ## Changing a workout setup
 
 If the setup changes after work has been logged, previous work stays in its original segment. New work is logged in a separate segment using the new setup. Changing formats should not turn completed sets into rows for the new setup.
@@ -30,7 +42,7 @@ Use the grip handle at the end of a set row to drag that set to a new position. 
 
 ## Related records
 
-- [Sprint S-20261220 changelog](../CHANGELOG.md#s-20261220---released-2026-12-20-tag-s-20261220)
+- [Sprint S-20261220-2 changelog](../CHANGELOG.md#s-20261220-2---draft-awaiting-user-testing)
 - [Decision records](../DECISIONS.md)
 
-Last updated: S-20261220
+Last updated: S-20261220-2 (draft)
