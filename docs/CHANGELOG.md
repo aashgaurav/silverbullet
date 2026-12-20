@@ -1,6 +1,6 @@
 # Changelog
 
-## S-20261220-2 - Draft (awaiting user testing)
+## S-20261220-2 - Draft (awaiting sign-off)
 
 **Summary:** This draft groups personal-record celebrations, timed static-hold logging, clearer exercise-picker labels, and an archived dependency snapshot update.
 

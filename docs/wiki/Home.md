@@ -9,4 +9,4 @@
 
 Last updated: S-20261220-2 (draft)
 
-See the [sprint changelog](../CHANGELOG.md#s-20261220-2---draft-awaiting-user-testing).
+See the [sprint changelog](../CHANGELOG.md#s-20261220-2---draft-awaiting-sign-off).
