@@ -11,7 +11,7 @@
 
 ### Changed
 
-- T73 Close Four Archived Dependabot Alerts — Updated the archived migration-backup dependency snapshot. A local audit now finds one low minimatch advisory in the archived lockfile; GitHub still reports the original four alerts on main, and no alerts were dismissed.
+- T73 Close Four Archived Dependabot Alerts — Updated the archived migration-backup dependency snapshot; its lockfile-only audit now reports zero vulnerabilities. GitHub still reports the original four alerts on main until the CERT change is released; no alerts were dismissed.
 - T81 Audit Timed Holds and Picker Names — Expanded the audited static-hold catalog and shortened picker labels while keeping canonical names for search and accessibility.
 
 ### Fixed
@@ -26,8 +26,8 @@
 - The development catalog dry run listed 108 shared records before the scoped update; a follow-up query confirmed the three reported exercises now use timed modality.
 - The user verified the timed-hold duration fields and timer flow in web and mobile screenshots, and confirmed the picker labels read correctly.
 - The user verified the Task #71 workout-completion celebration and personal-record display in a screenshot.
-- The active pnpm lockfile's minimatch 11.0.18 is outside the new advisory range; the remaining low advisory is confined to the archived snapshot.
-- Task #73's four Dependabot alerts remain on the default branch; no alerts were dismissed.
+- `npm audit --prefix .migration-backup --package-lock-only` reported zero vulnerabilities after updating archived minimatch to 11.0.19.
+- GitHub still reports four Dependabot alerts on the default branch because the fix is only on CERT; no alerts were dismissed.
 - This sprint has not been signed off or released.
 
 ## S-20261220 - Released 2026-12-20 (tag S-20261220)
