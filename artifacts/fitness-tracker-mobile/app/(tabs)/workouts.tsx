@@ -1,4 +1,4 @@
-import { useListWorkouts } from "@workspace/api-client-react";
+import { formatTimedHoldDuration, useListWorkouts } from "@workspace/api-client-react";
 import { MaterialCommunityIcons, Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
 import React from "react";
@@ -77,6 +77,7 @@ function WorkoutCard({
   const durationMin = workout.durationMinutes ?? null;
   const cardioSets = sets.filter((set: any) => set.modality === "cardio");
   const timedSets = sets.filter((set: any) => set.modality !== "cardio" && !isWeightedModality(set.modality));
+  const timedHoldSets = sets.filter((set: any) => set.modality === "timed");
   const cardioDuration = cardioSets.reduce((total: number, set: any) => total + (set.durationSeconds ?? 0), 0);
   const cardioDistance = cardioSets.reduce((total: number, set: any) => total + (set.distanceKm ?? 0), 0);
   const timedDuration = timedSets.reduce((total: number, set: any) => total + (set.durationSeconds ?? 0), 0);
@@ -149,6 +150,16 @@ function WorkoutCard({
             timedSets.length > 0 && timedDuration > 0 ? `Timed/Effort ${Math.round(timedDuration / 60)} min` : "",
           ].filter(Boolean).join(" · ")}
         </Text>
+      )}
+      {timedHoldSets.length > 0 && (
+        <View style={styles.timedHoldDetails} testID={`list-timed-hold-sets-${workout.id}`}>
+          {timedHoldSets.map((set: any, index: number) => (
+            <Text key={`${set.exerciseId}-${set.setNumber}-${index}`} style={[styles.modalitySummary, { color: colors.mutedForeground }]}>
+              {set.exerciseName} · Set {set.setNumber} · {formatTimedHoldDuration(set.durationSeconds ?? 0)}
+              {set.weight == null ? " · Bodyweight" : ` · ${set.weight} kg`}
+            </Text>
+          ))}
+        </View>
       )}
       {(workout.setupSegments?.length ?? 0) > 1
         ? workout.setupSegments.map((segment: any) => (
@@ -327,6 +338,7 @@ const styles = StyleSheet.create({
   },
   chipText: { fontSize: 12, fontFamily: "Inter_400Regular" },
   modalitySummary: { fontSize: 12, fontFamily: "Inter_500Medium", marginTop: 10 },
+  timedHoldDetails: { gap: 3, marginTop: 6 },
   empty: {
     flex: 1,
     alignItems: "center",

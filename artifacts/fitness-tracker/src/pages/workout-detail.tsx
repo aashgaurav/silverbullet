@@ -11,7 +11,7 @@ import {
   useUpdateWorkout,
 } from "@workspace/api-client-react";
 import type { WorkoutSet, WorkoutSetInput } from "@workspace/api-client-react";
-import { ArrowLeft, CalendarDays, Clock3, Dumbbell, LockKeyhole, MapPin, Minus, Plus, Save } from "lucide-react";
+import { ArrowLeft, CalendarDays, Clock3, Dumbbell, LockKeyhole, MapPin, Minus, Plus, Save, Star } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -243,7 +243,7 @@ export default function WorkoutDetail() {
             </div>
             <CardContent className="p-0">
               <div className="grid grid-cols-[minmax(3.5rem,0.7fr)_minmax(5rem,1fr)_minmax(5rem,1fr)_minmax(4rem,.8fr)] items-center gap-2 px-5 py-2.5 text-[9px] font-black uppercase tracking-[.15em] text-muted-foreground sm:grid-cols-[1fr_1fr_1fr_1fr] sm:px-6">
-                <span>Set</span><span>Reps</span><span>Load</span><span className="text-right">Effort</span>
+                <span>Set</span><span>{group.sets.some(({ set }) => set.modality === "timed") ? "Duration" : "Reps"}</span><span>Load</span><span className="text-right">Effort</span>
               </div>
               {group.sets.map(({ set, index }, setIndex) => (
                 <div key={`${set.exerciseId}-${set.setNumber}-${index}`} className={`grid grid-cols-[minmax(3.5rem,0.7fr)_minmax(5rem,1fr)_minmax(5rem,1fr)_minmax(4rem,.8fr)] items-center gap-2 border-t border-border/50 px-5 py-3 sm:grid-cols-[1fr_1fr_1fr_1fr] sm:px-6 ${set.completed ? "" : "opacity-65"}`} data-testid={`row-workout-set-${groupIndex}-${setIndex}`}>
@@ -252,15 +252,20 @@ export default function WorkoutDetail() {
                       ? `AMRAP ${workout.setupSegments?.find((segment) => segment.id === set.setupSegmentId)?.setup.amrapMode === "rounds" ? "Rounds" : "Reps"}`
                       : workout.setupSegments?.find((segment) => segment.id === set.setupSegmentId)?.setup.type.replace("-", " ")}</span>}
                     {String(set.setNumber).padStart(2, "0")}{!set.completed && <span className="ml-1 text-[9px] font-sans font-semibold">SKIP</span>}
+                    {!!set.prTypes?.length && <span className="ml-2 inline-flex items-center gap-1 font-sans text-[9px] font-black uppercase text-primary" data-testid={`workout-set-pr-${groupIndex}-${setIndex}`} title={set.prTypes.map((type) => type === "top_set_weight" ? "Top set record" : "Exercise volume record").join(" and ")}>
+                      <Star className="h-3 w-3 fill-current" aria-hidden="true" /> PR
+                    </span>}
                   </span>
-                  {editable ? <Input type="number" min="0" step="1" inputMode="numeric" disabled={updateWorkout.isPending} aria-label={`${group.label} set ${set.setNumber} reps`} value={set.reps ?? ""} onChange={(event) => updateSet(index, event.target.value)} className="h-9 w-full bg-background px-2 text-sm font-bold tabular-nums" data-testid={`input-reps-${groupIndex}-${setIndex}`}/> : <span className="text-sm font-bold tabular-nums">{set.reps ?? "—"}</span>}
+                  {set.modality === "timed"
+                    ? <span className="text-sm font-bold tabular-nums" data-testid={`text-timed-duration-${groupIndex}-${setIndex}`}>{formatDuration(set.durationSeconds) || "—"}</span>
+                    : editable ? <Input type="number" min="0" step="1" inputMode="numeric" disabled={updateWorkout.isPending} aria-label={`${group.label} set ${set.setNumber} reps`} value={set.reps ?? ""} onChange={(event) => updateSet(index, event.target.value)} className="h-9 w-full bg-background px-2 text-sm font-bold tabular-nums" data-testid={`input-reps-${groupIndex}-${setIndex}`}/> : <span className="text-sm font-bold tabular-nums">{set.reps ?? "—"}</span>}
                   <span className="text-sm font-semibold tabular-nums">{set.weight == null ? "—" : `${set.weight} kg`}</span>
                   <span className="text-right text-sm font-semibold tabular-nums">{set.rpe == null ? "—" : set.rpe}</span>
                 </div>
               ))}
-              {group.sets.some(({ set }) => set.modality === "cardio" || set.durationSeconds != null || set.distanceKm != null) && (
+              {group.sets.some(({ set }) => set.modality === "cardio" || (set.modality !== "timed" && set.durationSeconds != null) || set.distanceKm != null) && (
                 <div className="flex flex-wrap gap-x-5 gap-y-2 border-t border-border/50 bg-background/60 px-5 py-3 text-xs text-muted-foreground sm:px-6">
-                  {group.sets.some(({ set }) => set.durationSeconds != null) && <span>Duration · {group.sets.map(({ set }) => formatDuration(set.durationSeconds)).filter(Boolean).join(" / ")}</span>}
+                  {group.sets.some(({ set }) => set.modality !== "timed" && set.durationSeconds != null) && <span>Duration · {group.sets.map(({ set }) => set.modality === "timed" ? null : formatDuration(set.durationSeconds)).filter(Boolean).join(" / ")}</span>}
                   {group.sets.some(({ set }) => set.distanceKm != null) && <span>Distance · {group.sets.map(({ set }) => set.distanceKm == null ? null : `${set.distanceKm} km`).filter(Boolean).join(" / ")}</span>}
                 </div>
               )}

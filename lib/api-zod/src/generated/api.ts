@@ -220,7 +220,7 @@ export const CreateExerciseBody = zod.object({
   "category": zod.string(),
   "primaryExerciseClassification": zod.string().nullish(),
   "difficultyLevel": zod.string().nullish(),
-  "modality": zod.enum(['strength', 'power', 'cardio', 'hypertrophy', 'yoga', 'stretching', 'hiit']).optional(),
+  "modality": zod.enum(['strength', 'power', 'cardio', 'hypertrophy', 'yoga', 'stretching', 'hiit', 'amrap', 'emom', 'ladders', 'for-time', 'timed']).optional(),
   "secondaryMuscles": zod.array(zod.string()).optional(),
   "equipment": zod.string().optional(),
   "primaryEquipment": zod.string().nullish(),
@@ -279,7 +279,7 @@ export const UpdateExerciseBody = zod.object({
   "category": zod.string().optional(),
   "primaryExerciseClassification": zod.string().nullish(),
   "difficultyLevel": zod.string().nullish(),
-  "modality": zod.enum(['strength', 'power', 'cardio', 'hypertrophy', 'yoga', 'stretching', 'hiit']).optional(),
+  "modality": zod.enum(['strength', 'power', 'cardio', 'hypertrophy', 'yoga', 'stretching', 'hiit', 'amrap', 'emom', 'ladders', 'for-time', 'timed']).optional(),
   "secondaryMuscles": zod.array(zod.string()).optional(),
   "equipment": zod.string().optional(),
   "primaryEquipment": zod.string().nullish(),
@@ -706,9 +706,26 @@ export const ListWorkoutsResponseItem = zod.object({
   "modality": zod.enum(['strength', 'power', 'cardio', 'hypertrophy', 'yoga', 'stretching', 'hiit', 'amrap', 'emom', 'ladders', 'for-time', 'timed']).optional(),
   "durationSeconds": zod.int().nullish(),
   "distanceKm": zod.number().nullish(),
-  "setupSegmentId": zod.string().optional()
+  "setupSegmentId": zod.string().optional(),
+  "prTypes": zod.array(zod.enum(['top_set_weight', 'exercise_volume'])).optional()
 })),
   "totalVolume": zod.number(),
+  "celebration": zod.object({
+  "type": zod.enum(['return', 'weekly', 'lifetime', 'volume', 'general']),
+  "message": zod.string(),
+  "volumeEquivalent": zod.union([zod.object({
+  "reference": zod.string(),
+  "count": zod.number(),
+  "weightKg": zod.number()
+}),zod.null()]).optional()
+}).optional(),
+  "personalRecords": zod.array(zod.object({
+  "exerciseId": zod.int(),
+  "exerciseName": zod.string(),
+  "records": zod.array(zod.enum(['top_set_weight', 'exercise_volume'])),
+  "maxSetWeight": zod.number(),
+  "workoutVolume": zod.number()
+})).optional(),
   "createdAt": zod.string()
 })
 export const ListWorkoutsResponse = zod.array(ListWorkoutsResponseItem)
@@ -1028,9 +1045,26 @@ export const CreateWorkoutResponse = zod.object({
   "modality": zod.enum(['strength', 'power', 'cardio', 'hypertrophy', 'yoga', 'stretching', 'hiit', 'amrap', 'emom', 'ladders', 'for-time', 'timed']).optional(),
   "durationSeconds": zod.int().nullish(),
   "distanceKm": zod.number().nullish(),
-  "setupSegmentId": zod.string().optional()
+  "setupSegmentId": zod.string().optional(),
+  "prTypes": zod.array(zod.enum(['top_set_weight', 'exercise_volume'])).optional()
 })),
   "totalVolume": zod.number(),
+  "celebration": zod.object({
+  "type": zod.enum(['return', 'weekly', 'lifetime', 'volume', 'general']),
+  "message": zod.string(),
+  "volumeEquivalent": zod.union([zod.object({
+  "reference": zod.string(),
+  "count": zod.number(),
+  "weightKg": zod.number()
+}),zod.null()]).optional()
+}).optional(),
+  "personalRecords": zod.array(zod.object({
+  "exerciseId": zod.int(),
+  "exerciseName": zod.string(),
+  "records": zod.array(zod.enum(['top_set_weight', 'exercise_volume'])),
+  "maxSetWeight": zod.number(),
+  "workoutVolume": zod.number()
+})).optional(),
   "createdAt": zod.string()
 })
 
@@ -1194,9 +1228,26 @@ export const GetWorkoutResponse = zod.object({
   "modality": zod.enum(['strength', 'power', 'cardio', 'hypertrophy', 'yoga', 'stretching', 'hiit', 'amrap', 'emom', 'ladders', 'for-time', 'timed']).optional(),
   "durationSeconds": zod.int().nullish(),
   "distanceKm": zod.number().nullish(),
-  "setupSegmentId": zod.string().optional()
+  "setupSegmentId": zod.string().optional(),
+  "prTypes": zod.array(zod.enum(['top_set_weight', 'exercise_volume'])).optional()
 })),
   "totalVolume": zod.number(),
+  "celebration": zod.object({
+  "type": zod.enum(['return', 'weekly', 'lifetime', 'volume', 'general']),
+  "message": zod.string(),
+  "volumeEquivalent": zod.union([zod.object({
+  "reference": zod.string(),
+  "count": zod.number(),
+  "weightKg": zod.number()
+}),zod.null()]).optional()
+}).optional(),
+  "personalRecords": zod.array(zod.object({
+  "exerciseId": zod.int(),
+  "exerciseName": zod.string(),
+  "records": zod.array(zod.enum(['top_set_weight', 'exercise_volume'])),
+  "maxSetWeight": zod.number(),
+  "workoutVolume": zod.number()
+})).optional(),
   "createdAt": zod.string()
 })
 
@@ -1446,9 +1497,26 @@ export const UpdateWorkoutResponse = zod.object({
   "modality": zod.enum(['strength', 'power', 'cardio', 'hypertrophy', 'yoga', 'stretching', 'hiit', 'amrap', 'emom', 'ladders', 'for-time', 'timed']).optional(),
   "durationSeconds": zod.int().nullish(),
   "distanceKm": zod.number().nullish(),
-  "setupSegmentId": zod.string().optional()
+  "setupSegmentId": zod.string().optional(),
+  "prTypes": zod.array(zod.enum(['top_set_weight', 'exercise_volume'])).optional()
 })),
   "totalVolume": zod.number(),
+  "celebration": zod.object({
+  "type": zod.enum(['return', 'weekly', 'lifetime', 'volume', 'general']),
+  "message": zod.string(),
+  "volumeEquivalent": zod.union([zod.object({
+  "reference": zod.string(),
+  "count": zod.number(),
+  "weightKg": zod.number()
+}),zod.null()]).optional()
+}).optional(),
+  "personalRecords": zod.array(zod.object({
+  "exerciseId": zod.int(),
+  "exerciseName": zod.string(),
+  "records": zod.array(zod.enum(['top_set_weight', 'exercise_volume'])),
+  "maxSetWeight": zod.number(),
+  "workoutVolume": zod.number()
+})).optional(),
   "createdAt": zod.string()
 })
 
@@ -2322,7 +2390,7 @@ export const CommitWorkoutImportBody = zod.object({
   "category": zod.string(),
   "primaryExerciseClassification": zod.string().nullish(),
   "difficultyLevel": zod.string().nullish(),
-  "modality": zod.enum(['strength', 'power', 'cardio', 'hypertrophy', 'yoga', 'stretching', 'hiit']).optional(),
+  "modality": zod.enum(['strength', 'power', 'cardio', 'hypertrophy', 'yoga', 'stretching', 'hiit', 'amrap', 'emom', 'ladders', 'for-time', 'timed']).optional(),
   "secondaryMuscles": zod.array(zod.string()).optional(),
   "equipment": zod.string().optional(),
   "primaryEquipment": zod.string().nullish(),
@@ -2524,9 +2592,26 @@ export const ExportFitnessDataResponse = zod.object({
   "modality": zod.enum(['strength', 'power', 'cardio', 'hypertrophy', 'yoga', 'stretching', 'hiit', 'amrap', 'emom', 'ladders', 'for-time', 'timed']).optional(),
   "durationSeconds": zod.int().nullish(),
   "distanceKm": zod.number().nullish(),
-  "setupSegmentId": zod.string().optional()
+  "setupSegmentId": zod.string().optional(),
+  "prTypes": zod.array(zod.enum(['top_set_weight', 'exercise_volume'])).optional()
 })),
   "totalVolume": zod.number(),
+  "celebration": zod.object({
+  "type": zod.enum(['return', 'weekly', 'lifetime', 'volume', 'general']),
+  "message": zod.string(),
+  "volumeEquivalent": zod.union([zod.object({
+  "reference": zod.string(),
+  "count": zod.number(),
+  "weightKg": zod.number()
+}),zod.null()]).optional()
+}).optional(),
+  "personalRecords": zod.array(zod.object({
+  "exerciseId": zod.int(),
+  "exerciseName": zod.string(),
+  "records": zod.array(zod.enum(['top_set_weight', 'exercise_volume'])),
+  "maxSetWeight": zod.number(),
+  "workoutVolume": zod.number()
+})).optional(),
   "createdAt": zod.string()
 })).optional(),
   "nutrition": zod.array(zod.object({

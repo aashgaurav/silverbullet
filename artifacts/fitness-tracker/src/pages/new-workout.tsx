@@ -1,14 +1,14 @@
 import { useState, useEffect, useRef } from "react";
 import { calculatePlateLoad } from "@workspace/body-composition";
-import { matchesExerciseSearch, useCreateWorkout, useListExercises, useGetProfile, useGetRoutine, useListGymProfiles, getGetRoutineQueryKey, getListExercisesQueryKey, getListWorkoutsQueryKey, getGetDashboardSummaryQueryKey, getGetRecentActivityQueryKey } from "@workspace/api-client-react";
-import type { Exercise, GymProfile } from "@workspace/api-client-react";
+import { correctTimedHoldDuration, formatExercisePickerName, formatTimedHoldDuration, getTimedHoldCountdownCue, getTimedHoldElapsedSeconds, getTimedHoldStopCue, matchesExerciseSearch, useCreateWorkout, useListExercises, useGetProfile, useGetRoutine, useListGymProfiles, getGetRoutineQueryKey, getListExercisesQueryKey, getListWorkoutsQueryKey, getGetDashboardSummaryQueryKey, getGetRecentActivityQueryKey } from "@workspace/api-client-react";
+import type { Exercise, GymProfile, Workout } from "@workspace/api-client-react";
 import type { WorkoutSetup, WorkoutSetupSegment, WorkoutSetInput } from "@workspace/api-client-react";
 import { assembleWorkoutSetupSegments } from "@workspace/api-zod";
 import { useLocation, useSearch } from "wouter";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Calculator, Dumbbell, Plus, Save, Trash2, X, Check, ChevronLeft, Clock, Search, Timer, GripVertical, Bell, Minus, MapPin } from "lucide-react";
+import { Calculator, Dumbbell, Plus, Save, Trash2, X, Check, ChevronLeft, Clock, Search, Timer, GripVertical, Bell, Minus, MapPin, Star, Trophy } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ExerciseCreator } from "@/components/exercise-creator";
@@ -42,7 +42,7 @@ function getIntervalPosition(groups: ExerciseGroup[], position: number) {
 
 const modalityLabel = (value: Exercise["modality"]) => ({
   "for-time": "For Time",
-  timed: "For Time",
+  timed: "Timed Hold",
   hiit: "HIIT",
   amrap: "AMRAP",
   emom: "EMOM",
@@ -161,6 +161,7 @@ function SetTable({
   gymProfile,
   onUpdate,
   onToggleSet,
+  onStartTimedSet,
   onMoveSet,
   onRemoveGroup,
   onDoneButtonRef,
@@ -174,6 +175,7 @@ function SetTable({
   gymProfile?: GymProfile;
   onUpdate: (gi: number, sets: SetRow[]) => void;
   onToggleSet: (gi: number, si: number) => void;
+  onStartTimedSet: (gi: number, si: number) => void;
   onMoveSet: (gi: number, from: number, to: number) => void;
   onRemoveGroup: (gi: number) => void;
   onDoneButtonRef: (gi: number, si: number, node: HTMLButtonElement | null) => void;
@@ -230,6 +232,11 @@ function SetTable({
   };
 
   const completedCount = group.sets.filter(s => s.completed).length;
+  const timedHold = group.modality === "timed" && !repsOnly;
+  const compactColumns = repsOnly || (!timedHold && isDurationOnlyModality(group.modality));
+  const gridColumns = compactColumns
+    ? "grid-cols-[32px_minmax(0,1fr)_48px_56px]"
+    : "grid-cols-[32px_minmax(0,1fr)_minmax(0,1fr)_48px_56px]";
 
   return (
     <Card className="overflow-hidden border-border/50 shadow-sm">
@@ -275,10 +282,10 @@ function SetTable({
 
       <CardContent className="p-0">
         {/* Column header */}
-        <div className={`grid ${repsOnly || isDurationOnlyModality(group.modality) ? "grid-cols-[32px_minmax(0,1fr)_48px_56px]" : "grid-cols-[32px_minmax(0,1fr)_minmax(0,1fr)_48px_56px]"} gap-2 px-4 py-2 text-[10px] font-black uppercase tracking-widest text-muted-foreground border-b border-border/30`}>
+        <div className={`grid ${gridColumns} gap-2 px-4 py-2 text-[10px] font-black uppercase tracking-widest text-muted-foreground border-b border-border/30`}>
           <span className="text-center">#</span>
-          <span className="text-center">{repsOnly ? "reps" : isWeightedModality(group.modality) ? "kg" : "min"}</span>
-          {!repsOnly && !isDurationOnlyModality(group.modality) && <span className="text-center">{isWeightedModality(group.modality) ? "reps" : "km"}</span>}
+          <span className="text-center">{repsOnly ? "reps" : timedHold || isWeightedModality(group.modality) ? "kg" : "min"}</span>
+          {!compactColumns && <span className="text-center">{timedHold ? "sec" : isWeightedModality(group.modality) ? "reps" : "km"}</span>}
           <span className="text-center">done</span>
           <span />
         </div>
@@ -289,7 +296,7 @@ function SetTable({
               key={si}
               data-set-row={groupIndex}
               data-set-index={si}
-              className={`grid ${repsOnly || isDurationOnlyModality(group.modality) ? "grid-cols-[32px_minmax(0,1fr)_48px_56px]" : "grid-cols-[32px_minmax(0,1fr)_minmax(0,1fr)_48px_56px]"} gap-2 items-center px-4 py-2.5 transition-colors ${set.completed ? "bg-primary/5" : ""} ${draggingSetIndex === si ? "bg-primary/10" : ""}`}
+              className={`grid ${gridColumns} gap-2 items-center px-4 py-2.5 transition-colors ${set.completed ? "bg-primary/5" : ""} ${draggingSetIndex === si ? "bg-primary/10" : ""}`}
             >
               <span className={`text-center text-xs font-black ${set.completed ? "text-primary" : "text-muted-foreground"}`}>
                 {si + 1}
@@ -303,7 +310,32 @@ function SetTable({
                 placeholder="reps"
                 disabled={locked || set.completed}
                 className="h-8 min-w-0 px-1 text-center font-bold text-sm bg-secondary/50 border-0 focus-visible:ring-1 disabled:opacity-50"
-              /> : isWeightedModality(group.modality) ? <>
+              /> : timedHold ? <>
+                <Input
+                  data-testid={`input-workout-weight-${group.exerciseId}-${si}`}
+                  aria-label={`${group.exerciseName} added weight in kilograms`}
+                  type="number"
+                  min="0"
+                  step="0.5"
+                  value={set.weight === "" ? "" : set.weight}
+                  onChange={e => updateSet(si, "weight", e.target.value === "" ? "" : parseFloat(e.target.value))}
+                  placeholder="kg"
+                  disabled={set.completed}
+                  className="h-8 min-w-0 px-1 text-center font-bold text-sm bg-secondary/50 border-0 focus-visible:ring-1 disabled:opacity-50"
+                />
+                <Input
+                  data-testid={`input-workout-duration-${group.exerciseId}-${si}`}
+                  aria-label={`${group.exerciseName} duration in seconds`}
+                  type="number"
+                  min="0"
+                  step="1"
+                  value={set.durationSeconds === "" ? "" : set.durationSeconds}
+                  onChange={e => updateSet(si, "durationSeconds", e.target.value === "" ? "" : Number(e.target.value))}
+                  placeholder="sec"
+                  disabled={set.completed}
+                  className="h-8 min-w-0 px-1 text-center font-bold text-sm bg-secondary/50 border-0 focus-visible:ring-1 disabled:opacity-50"
+                />
+              </> : isWeightedModality(group.modality) ? <>
               <Input
                 data-testid={`input-workout-weight-${group.exerciseId}-${si}`}
                 type="number"
@@ -334,9 +366,10 @@ function SetTable({
                 variant={set.completed ? "default" : "outline"}
                 size="sm"
                 className={`h-8 w-full p-0 font-bold ${set.completed ? "bg-primary text-primary-foreground" : ""}`}
-                onClick={() => onToggleSet(groupIndex, si)}
+                onClick={() => timedHold && !set.completed ? onStartTimedSet(groupIndex, si) : onToggleSet(groupIndex, si)}
+                aria-label={timedHold && !set.completed ? `Start ${group.exerciseName} set ${si + 1} timer` : undefined}
               >
-                {set.completed ? <Check className="h-3.5 w-3.5" /> : <span className="text-[10px] font-black">GO</span>}
+                {set.completed ? <Check className="h-3.5 w-3.5" /> : timedHold ? <Timer className="h-3.5 w-3.5" /> : <span className="text-[10px] font-black">GO</span>}
               </Button>
               <div className="flex items-center justify-end gap-1">
                 <Button
@@ -471,11 +504,12 @@ function ExercisePicker({
                 <button
                   data-testid={`button-select-workout-exercise-${ex.id}`}
                   key={ex.id}
-                  className="w-full text-left px-4 py-2.5 flex items-center justify-between hover:bg-primary/5 transition-colors text-sm group border-b border-border/30 last:border-0"
+                  aria-label={`Add ${ex.name}`}
+                  className="w-full text-left px-4 py-2.5 flex flex-col items-start gap-1 hover:bg-primary/5 transition-colors text-sm group border-b border-border/30 last:border-0 sm:flex-row sm:items-center sm:justify-between"
                   onMouseDown={e => { e.preventDefault(); handleAdd(ex); }}
                 >
-                  <span className="font-bold truncate">{ex.name}</span>
-                  <span className="text-[10px] text-muted-foreground font-medium ml-2 shrink-0 group-hover:text-primary">
+                  <span className="min-w-0 break-words font-bold sm:truncate" title={ex.name}>{formatExercisePickerName(ex.name)}</span>
+                  <span className="max-w-full text-[10px] text-muted-foreground font-medium sm:ml-2 sm:shrink-0 group-hover:text-primary">
                     {modalityLabel(ex.modality ?? "strength")} · {ex.muscleGroup}
                   </span>
                 </button>
@@ -503,6 +537,7 @@ export default function NewWorkout() {
 
   const queryClient = useQueryClient();
   const createWorkout = useCreateWorkout();
+  const [completedWorkout, setCompletedWorkout] = useState<Workout | null>(null);
 
   const { data: exercises } = useListExercises();
   const { data: profile } = useGetProfile();
@@ -556,6 +591,15 @@ export default function NewWorkout() {
   const [restOpen, setRestOpen] = useState(false);
   const [restRemaining, setRestRemaining] = useState(0);
   const restDeadline = useRef<number | null>(null);
+  const [holdTimerOpen, setHoldTimerOpen] = useState(false);
+  const [holdTimerPhase, setHoldTimerPhase] = useState<"countdown" | "running" | "stopped">("countdown");
+  const [holdCountdown, setHoldCountdown] = useState(3);
+  const [holdElapsed, setHoldElapsed] = useState(0);
+  const [holdDurationInput, setHoldDurationInput] = useState("");
+  const [activeHoldSet, setActiveHoldSet] = useState<{ groupIndex: number; setIndex: number } | null>(null);
+  const holdCountdownDeadline = useRef<number | null>(null);
+  const holdStartedAt = useRef<number | null>(null);
+  const holdCountdownDingsPlayed = useRef(new Set<number>());
   const countdownDingsPlayed = useRef(new Set<number>());
   const intervalDingsPlayed = useRef(new Set<number>());
   const amrapRoundDingsPlayed = useRef(new Set<number>());
@@ -647,6 +691,76 @@ export default function NewWorkout() {
     setRestRemaining(defaultRestSeconds);
     restDeadline.current = Date.now() + defaultRestSeconds * 1000;
     setRestOpen(true);
+  };
+
+  const startTimedHold = (groupIndex: number, setIndex: number) => {
+    prepareRestAudio();
+    setActiveHoldSet({ groupIndex, setIndex });
+    setHoldTimerPhase("countdown");
+    setHoldCountdown(3);
+    setHoldElapsed(0);
+    setHoldDurationInput("");
+    holdCountdownDingsPlayed.current = new Set();
+    holdStartedAt.current = null;
+    holdCountdownDeadline.current = Date.now() + 3000;
+    setHoldTimerOpen(true);
+  };
+
+  useEffect(() => {
+    if (!holdTimerOpen || holdTimerPhase !== "countdown" || holdCountdownDeadline.current === null) return;
+    const interval = window.setInterval(() => {
+      const remaining = Math.max(0, Math.ceil((holdCountdownDeadline.current! - Date.now()) / 1000));
+      setHoldCountdown(remaining);
+      const cue = getTimedHoldCountdownCue(remaining);
+      if (cue?.startsWith("countdown-") && !holdCountdownDingsPlayed.current.has(remaining)) {
+        holdCountdownDingsPlayed.current.add(remaining);
+        playRestCountdownDing(Number(cue.slice(-1)) === 3 ? 0 : Number(cue.slice(-1)) === 2 ? 1 : 2, restAudioContext.current);
+      }
+      if (remaining !== 0) return;
+      holdCountdownDeadline.current = null;
+      holdStartedAt.current = Date.now();
+      setHoldElapsed(0);
+      setHoldTimerPhase("running");
+      if (cue === "start-bell") playWorkoutHorn();
+    }, 80);
+    return () => window.clearInterval(interval);
+  }, [holdTimerOpen, holdTimerPhase]);
+
+  useEffect(() => {
+    if (!holdTimerOpen || holdTimerPhase !== "running" || holdStartedAt.current === null) return;
+    const interval = window.setInterval(() => {
+      setHoldElapsed(getTimedHoldElapsedSeconds(holdStartedAt.current!, Date.now()));
+    }, 80);
+    return () => window.clearInterval(interval);
+  }, [holdTimerOpen, holdTimerPhase]);
+
+  const stopTimedHold = () => {
+    if (holdTimerPhase !== "running" || holdStartedAt.current === null) return;
+    const seconds = getTimedHoldElapsedSeconds(holdStartedAt.current, Date.now());
+    holdStartedAt.current = null;
+    setHoldElapsed(seconds);
+    setHoldDurationInput(String(seconds));
+    setHoldTimerPhase("stopped");
+    if (getTimedHoldStopCue() === "stop-bell") playWorkoutHorn();
+  };
+
+  const confirmTimedHold = () => {
+    if (!activeHoldSet) return;
+    const durationSeconds = correctTimedHoldDuration(holdDurationInput);
+    const { groupIndex, setIndex } = activeHoldSet;
+    updateGroupSets(groupIndex, groups[groupIndex].sets.map((set, index) => index === setIndex
+      ? { ...set, durationSeconds, completed: true }
+      : set));
+    setHoldTimerOpen(false);
+    setActiveHoldSet(null);
+    startRestTimer();
+  };
+
+  const closeTimedHold = () => {
+    holdCountdownDeadline.current = null;
+    holdStartedAt.current = null;
+    setHoldTimerOpen(false);
+    setActiveHoldSet(null);
   };
 
   useEffect(() => {
@@ -852,7 +966,7 @@ export default function NewWorkout() {
     const loadedGroups: ExerciseGroup[] = routineExercises.map((re: any) => {
       const exercise = exercises.find((item) => item.id === re.exerciseId);
       const modality = exercise?.modality ?? "strength";
-      const numSets = isWeightedModality(modality) ? re.sets ?? defaultSets : 1;
+      const numSets = isWeightedModality(modality) || modality === "timed" ? re.sets ?? defaultSets : 1;
       const numReps = re.reps ? parseInt(re.reps) || defaultReps : defaultReps;
       const weight = re.weight ?? "";
       return {
@@ -885,7 +999,7 @@ export default function NewWorkout() {
     const repsOnly = setupType !== "strength";
     const initialSets = setupType === "emom" || (setupType === "amrap" && amrapMode === "reps")
       ? 5
-      : setupType === "ladders" ? ladderRungs.length : repsOnly ? 1 : isWeightedModality(modality) ? defaultSets : 1;
+      : setupType === "ladders" ? ladderRungs.length : repsOnly ? 1 : isWeightedModality(modality) || modality === "timed" ? defaultSets : 1;
     if (groups.some(g => g.exerciseId === ex.id)) {
       // Exercise already added — scroll to it or just add another set block anyway
     }
@@ -1156,11 +1270,13 @@ export default function NewWorkout() {
         },
       },
       {
-        onSuccess: () => {
+        onSuccess: (workout) => {
+          restDeadline.current = null;
+          setRestOpen(false);
           queryClient.invalidateQueries({ queryKey: getListWorkoutsQueryKey() });
           queryClient.invalidateQueries({ queryKey: getGetDashboardSummaryQueryKey() });
           queryClient.invalidateQueries({ queryKey: getGetRecentActivityQueryKey() });
-          setLocation("/workouts");
+          setCompletedWorkout(workout);
         },
       }
     );
@@ -1475,6 +1591,7 @@ export default function NewWorkout() {
               gymProfile={selectedGymProfile}
               onUpdate={updateGroupSets}
               onToggleSet={toggleSetDone}
+              onStartTimedSet={startTimedHold}
               onMoveSet={moveSet}
               onRemoveGroup={removeGroup}
               onDoneButtonRef={(groupIndex, setIndex, node) => {
@@ -1529,6 +1646,53 @@ export default function NewWorkout() {
         </div>
       )}
 
+      <Dialog open={holdTimerOpen} onOpenChange={(open) => {
+        if (!open) closeTimedHold();
+      }}>
+        <DialogContent className="max-w-sm" data-testid="dialog-timed-hold">
+          <DialogHeader className="items-center text-center">
+            <div className="mb-2 rounded-full bg-primary/10 p-3 text-primary"><Timer className="h-6 w-6" /></div>
+            <DialogTitle className="font-black uppercase tracking-tight">
+              {holdTimerPhase === "countdown" ? "Get Ready" : holdTimerPhase === "running" ? "Hold Timer" : "Record Hold"}
+            </DialogTitle>
+            <DialogDescription>
+              {holdTimerPhase === "stopped"
+                ? "Adjust the duration if needed, then record this set."
+                : activeHoldSet ? `${groups[activeHoldSet.groupIndex]?.exerciseName ?? "Timed hold"} · Set ${activeHoldSet.setIndex + 1}` : "Timed hold"}
+            </DialogDescription>
+          </DialogHeader>
+          {holdTimerPhase === "countdown" ? (
+            <div className="py-3 text-center text-6xl font-black tabular-nums" role="timer" data-testid="text-hold-countdown">{holdCountdown}</div>
+            ) : holdTimerPhase === "running" ? (
+            <div className="py-3 text-center text-5xl font-black tabular-nums" role="timer" data-testid="text-hold-elapsed">{formatTimedHoldDuration(holdElapsed)}</div>
+          ) : (
+            <div className="space-y-2">
+              <label htmlFor="input-hold-duration" className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Duration · seconds</label>
+              <Input
+                id="input-hold-duration"
+                data-testid="input-hold-duration-correction"
+                aria-label="Recorded hold duration in seconds"
+                type="number"
+                min="0"
+                step="1"
+                value={holdDurationInput}
+                onChange={(event) => setHoldDurationInput(event.target.value)}
+                autoFocus
+              />
+            </div>
+          )}
+          {holdTimerPhase === "running" ? (
+            <Button type="button" onClick={stopTimedHold} data-testid="button-stop-hold-timer" className="w-full font-bold uppercase tracking-wider">Stop hold</Button>
+          ) : holdTimerPhase === "stopped" ? (
+            <div className="grid grid-cols-2 gap-2">
+              <Button type="button" variant="outline" onClick={closeTimedHold}>Cancel</Button>
+              <Button type="button" onClick={confirmTimedHold} data-testid="button-confirm-hold-duration" className="font-bold">Record set</Button>
+            </div>
+          ) : (
+            <Button type="button" variant="outline" onClick={closeTimedHold}>Cancel</Button>
+          )}
+        </DialogContent>
+      </Dialog>
       <Dialog open={restOpen} onOpenChange={(open) => {
         setRestOpen(open);
         if (!open) {
@@ -1561,6 +1725,49 @@ export default function NewWorkout() {
               <Plus className="mr-1 h-4 w-4" /> 15s
             </Button>
           </div>
+        </DialogContent>
+      </Dialog>
+      <Dialog open={completedWorkout !== null} onOpenChange={(open) => {
+        if (!open && completedWorkout) {
+          setCompletedWorkout(null);
+          setLocation("/workouts");
+        }
+      }}>
+        <DialogContent className="max-h-[85vh] max-w-lg overflow-y-auto" data-testid="dialog-workout-complete">
+          <DialogHeader className="items-center text-center">
+            <div className="mb-2 rounded-full bg-primary/10 p-3 text-primary"><Trophy className="h-6 w-6" /></div>
+            <DialogTitle className="font-black uppercase tracking-tight">Workout complete</DialogTitle>
+            <DialogDescription data-testid="text-workout-celebration">
+              {completedWorkout?.celebration?.message ?? "Workout complete. Great work showing up!"}
+            </DialogDescription>
+          </DialogHeader>
+          {!!completedWorkout?.personalRecords?.length && <section className="rounded-xl border border-primary/20 bg-primary/5 p-4" aria-label="New personal records">
+            <h3 className="flex items-center gap-2 text-sm font-black"><Star className="h-4 w-4 fill-current text-primary" /> New personal records</h3>
+            <ul className="mt-3 space-y-3">
+              {completedWorkout.personalRecords.map((record) => <li key={record.exerciseId} className="text-sm" data-testid={`workout-pr-${record.exerciseId}`}>
+                <p className="font-bold">{record.exerciseName}</p>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  {record.records.map((type) => type === "top_set_weight"
+                    ? `Top set · ${record.maxSetWeight.toLocaleString()} kg`
+                    : `Exercise volume · ${record.workoutVolume.toLocaleString()} kg`).join(" · ")}
+                </p>
+              </li>)}
+            </ul>
+          </section>}
+          {!!completedWorkout?.sets.some((set) => set.prTypes?.length) && <section className="rounded-xl border border-border bg-secondary/30 p-4" aria-label="Personal record sets">
+            <h3 className="text-sm font-black">Starred sets in this workout</h3>
+            <ul className="mt-2 space-y-2">
+              {completedWorkout.sets.filter((set) => set.prTypes?.length).map((set, index) => <li key={`${set.exerciseId}-${set.setNumber}-${index}`} className="flex items-start gap-2 text-xs" data-testid={`completion-pr-set-${set.exerciseId}-${set.setNumber}`}>
+                <Star className="mt-0.5 h-3.5 w-3.5 shrink-0 fill-current text-primary" aria-hidden="true" />
+                <span><strong>{set.exerciseName || `Exercise ${set.exerciseId}`} · Set {set.setNumber}</strong>{" — "}
+                  {set.prTypes?.map((type) => type === "top_set_weight" ? "Top set record" : "Exercise volume record").join(" · ")}
+                </span>
+              </li>)}
+            </ul>
+          </section>}
+          <Button className="w-full" onClick={() => setLocation("/workouts")} data-testid="button-continue-workout-history">
+            Continue to workout history
+          </Button>
         </DialogContent>
       </Dialog>
     </div>

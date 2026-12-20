@@ -6,6 +6,10 @@
   "scripts": {
     "hello": "tsx ./src/hello.ts",
     "import-exercise-catalog": "tsx ./src/import-exercise-catalog.ts",
+    "classify-static-holds": "tsx ./src/import-exercise-catalog.ts --apply-static-holds",
+    "test:static-holds": "tsx --test ./src/static-holds.test.ts",
+    "test:exercise-picker-labels": "tsx --test ./src/exercise-picker-label.test.ts",
+    "test:timed-holds": "tsx --test ./src/timed-hold.test.mjs",
     "audit:dependencies": "node ./src/dependency-audit.mjs",
     "test:dependency-audit": "node --test ./src/dependency-audit.test.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit"

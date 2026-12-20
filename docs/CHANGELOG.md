@@ -1,5 +1,35 @@
 # Changelog
 
+## S-20261220-2 - Released 2026-12-20 (tag S-20261220-2)
+
+**Summary:** This sprint added workout milestone and personal-record feedback, timed static-hold logging, clearer exercise-picker labels, and a clean archived dependency snapshot.
+
+### Added
+
+- T64 Log Timed Static Holds — Static holds use duration-based logging with a timer instead of repetitions; new timed sets retain their modality in workout history and exports.
+- T71 Celebrate Workout Milestones and PRs — Completed workouts can return personal-record and milestone feedback.
+
+### Changed
+
+- T73 Close Four Archived Dependabot Alerts — Updated the archived migration-backup dependency snapshot; its lockfile-only audit now reports zero vulnerabilities. GitHub still reports the original four alerts on main until the CERT change is released; no alerts were dismissed.
+- T81 Audit Timed Holds and Picker Names — Expanded the audited static-hold catalog and shortened picker labels while keeping canonical names for search and accessibility.
+
+### Fixed
+
+- T85 Repair Existing Static-Hold Records — Updated 108 audited shared exercise records to timed modality in the development database, including Bodyweight Hollow Body Hold, Bodyweight Forearm Plank, and Deep Squat Hold. User-created exercises and historical workout sets were not changed.
+
+### Testing and sign-off
+
+- `pnpm run typecheck` passed.
+- `pnpm --filter @workspace/scripts run test:static-holds` passed.
+- The workout-completion test passed for personal records, workout milestones, and celebration calculations.
+- The development catalog dry run listed 108 shared records before the scoped update; a follow-up query confirmed the three reported exercises now use timed modality.
+- The user verified the timed-hold duration fields and timer flow in web and mobile screenshots, and confirmed the picker labels read correctly.
+- The user verified the Task #71 workout-completion celebration and personal-record display in a screenshot.
+- `npm audit --prefix .migration-backup --package-lock-only` reported zero vulnerabilities after updating archived minimatch to 11.0.19.
+- No Dependabot alerts were dismissed; the archived dependency snapshot was updated to patched versions.
+- The user signed off the sprint and approved the final documentation on 2026-12-20.
+
 ## S-20261220 - Released 2026-12-20 (tag S-20261220)
 
 **Summary:** This sprint added workout setup formats, completed-set corrections, mixed setup preservation, and clearer mobile set values. It also replaced set reorder arrows with accessible drag handles to give weight and rep values more room on narrow screens.

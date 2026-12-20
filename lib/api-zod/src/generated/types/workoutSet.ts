@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { WorkoutSetModality } from './workoutSetModality';
+import type { WorkoutSetPrTypesItem } from './workoutSetPrTypesItem';
 
 export interface WorkoutSet {
   exerciseId: number;
@@ -25,4 +26,5 @@ export interface WorkoutSet {
   /** @nullable */
   distanceKm?: number | null;
   setupSegmentId?: string;
+  prTypes?: WorkoutSetPrTypesItem[];
 }

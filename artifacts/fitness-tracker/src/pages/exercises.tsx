@@ -73,6 +73,7 @@ const MODALITY_OPTIONS = [
   { label: "Yoga", value: "yoga" },
   { label: "Stretching", value: "stretching" },
   { label: "HIIT", value: "hiit" },
+  { label: "Timed Hold", value: "timed" },
 ];
 const MODALITY_FILTER_OPTIONS = [
   ...MODALITY_OPTIONS,
@@ -80,12 +81,11 @@ const MODALITY_FILTER_OPTIONS = [
   { label: "EMOM · legacy", value: "emom" },
   { label: "Ladders · legacy", value: "ladders" },
   { label: "For Time · legacy", value: "for-time" },
-  { label: "For Time · legacy", value: "timed" },
 ];
 const CATEGORY_OPTIONS = ["compound", "isolation", "cardio", "mobility", "timed/effort"];
 const modalityLabel = (value: string) =>
   MODALITY_OPTIONS.find((item) => item.value === value)?.label
-  ?? ({ amrap: "AMRAP · legacy", emom: "EMOM · legacy", ladders: "Ladders · legacy", "for-time": "For Time · legacy", timed: "For Time · legacy" }[value] ?? value);
+  ?? ({ amrap: "AMRAP · legacy", emom: "EMOM · legacy", ladders: "Ladders · legacy", "for-time": "For Time · legacy" }[value] ?? value);
 const categoryLabel = (value: string) =>
   value === "timed" || value === "timed/effort" ? "Timed/Effort" : value;
 const equipmentDisplayLabel = (value: string) =>

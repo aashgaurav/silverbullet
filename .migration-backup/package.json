@@ -54,7 +54,7 @@
     "recharts": "^2.15.1",
     "tailwind-merge": "^3.0.1",
     "tailwindcss-animate": "^1.0.7",
-    "zod": "^3.24.2"
+    "zod": "4.6.6"
   },
   "devDependencies": {
     "@types/node": "^20",
@@ -70,7 +70,10 @@
     "@opentelemetry/auto-instrumentations-node": ">=0.85.0",
     "@opentelemetry/core": ">=2.8.0",
     "@opentelemetry/sdk-node": ">=0.303.0",
+    "glob": "14.0.6",
+    "minimatch": "11.0.8",
     "postcss": "$postcss",
+    "zod": "4.6.6",
     "uuid": ">=11.1.1"
   }
 }

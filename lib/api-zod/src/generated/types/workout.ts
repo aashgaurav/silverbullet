@@ -5,6 +5,8 @@
  * SilverBullet API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { WorkoutCelebration } from './workoutCelebration';
+import type { WorkoutPersonalRecord } from './workoutPersonalRecord';
 import type { WorkoutSet } from './workoutSet';
 import type { WorkoutSetup } from './workoutSetup';
 import type { WorkoutSetupSegment } from './workoutSetupSegment';
@@ -28,5 +30,7 @@ export interface Workout {
   setupSegments?: WorkoutSetupSegment[];
   sets: WorkoutSet[];
   totalVolume: number;
+  celebration?: WorkoutCelebration;
+  personalRecords?: WorkoutPersonalRecord[];
   createdAt: string;
 }

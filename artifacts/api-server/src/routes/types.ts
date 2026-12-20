@@ -37,6 +37,7 @@ export interface WorkoutSet {
   durationSeconds?: number | null;
   distanceKm?: number | null;
   setupSegmentId?: string;
+  prTypes?: Array<"top_set_weight" | "exercise_volume">;
 }
 
 export type WorkoutSetupType = "strength" | "emom" | "amrap" | "ladders" | "for-time";

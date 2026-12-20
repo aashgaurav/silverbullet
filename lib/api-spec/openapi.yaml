@@ -1321,7 +1321,7 @@ components:
           type: ["string", "null"]
         modality:
           type: string
-          enum: [strength, power, cardio, hypertrophy, yoga, stretching, hiit]
+          enum: [strength, power, cardio, hypertrophy, yoga, stretching, hiit, amrap, emom, ladders, for-time, timed]
         secondaryMuscles:
           type: array
           items:
@@ -1353,7 +1353,7 @@ components:
           type: ["string", "null"]
         modality:
           type: string
-          enum: [strength, power, cardio, hypertrophy, yoga, stretching, hiit]
+          enum: [strength, power, cardio, hypertrophy, yoga, stretching, hiit, amrap, emom, ladders, for-time, timed]
         secondaryMuscles:
           type: array
           items:
@@ -1542,9 +1542,58 @@ components:
             $ref: "#/components/schemas/WorkoutSet"
         totalVolume:
           type: number
+        celebration:
+          $ref: "#/components/schemas/WorkoutCelebration"
+        personalRecords:
+          type: array
+          items:
+            $ref: "#/components/schemas/WorkoutPersonalRecord"
         createdAt:
           type: string
       required: [id, gymProfileId, gymProfileName, date, sets, totalVolume, createdAt]
+
+    WorkoutCelebration:
+      type: object
+      properties:
+        type:
+          type: string
+          enum: [return, weekly, lifetime, volume, general]
+        message:
+          type: string
+        volumeEquivalent:
+          oneOf:
+            - $ref: "#/components/schemas/WorkoutVolumeEquivalent"
+            - type: "null"
+      required: [type, message]
+
+    WorkoutVolumeEquivalent:
+      type: object
+      properties:
+        reference:
+          type: string
+        count:
+          type: number
+        weightKg:
+          type: number
+      required: [reference, count, weightKg]
+
+    WorkoutPersonalRecord:
+      type: object
+      properties:
+        exerciseId:
+          type: integer
+        exerciseName:
+          type: string
+        records:
+          type: array
+          items:
+            type: string
+            enum: [top_set_weight, exercise_volume]
+        maxSetWeight:
+          type: number
+        workoutVolume:
+          type: number
+      required: [exerciseId, exerciseName, records, maxSetWeight, workoutVolume]
 
     WorkoutSet:
       type: object
@@ -1572,6 +1621,11 @@ components:
           type: ["number", "null"]
         setupSegmentId:
           type: string
+        prTypes:
+          type: array
+          items:
+            type: string
+            enum: [top_set_weight, exercise_volume]
       required: [exerciseId, setNumber, completed]
 
     WorkoutInput:

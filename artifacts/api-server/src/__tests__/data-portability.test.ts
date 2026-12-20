@@ -22,6 +22,7 @@ import {
 } from "../lib/workout-importer";
 import { isValidIanaTimezone, resolveTimestamp } from "../lib/timezone";
 import { buildFitnessExport, validateExportDateRange } from "../lib/data-export";
+import { resolveWorkoutSetModality } from "../lib/workout-set-modality";
 import { ExportFitnessDataResponse, ListWorkoutsResponse } from "@workspace/api-zod";
 
 const ROOT = path.resolve(process.cwd(), "../..");
@@ -30,6 +31,18 @@ const STRONG_CSV_PATH = path.join(ROOT, "attached_assets/strong_workouts_2026121
 
 async function runTests() {
   console.log("1. Testing IANA timezone validation & timestamp precedence...");
+  assert.equal(resolveWorkoutSetModality(
+    { modality: "strength", reps: 10, durationSeconds: null },
+    { modality: "timed", category: "timed/effort" },
+  ), "strength", "Historical set modality remains unchanged after its exercise is reclassified");
+  assert.equal(resolveWorkoutSetModality(
+    { reps: 10, durationSeconds: null },
+    { modality: "timed", category: "timed/effort" },
+  ), "strength", "Legacy rep-only hold records remain readable without a stored modality");
+  assert.equal(resolveWorkoutSetModality(
+    { modality: "timed", reps: null, durationSeconds: 42 },
+    { modality: "timed", category: "timed/effort" },
+  ), "timed", "New timed sets use their persisted timed modality");
   assert.equal(isValidIanaTimezone("Asia/Kolkata"), true);
   assert.equal(isValidIanaTimezone("America/New_York"), true);
   assert.equal(isValidIanaTimezone("UTC"), true);
@@ -206,6 +219,17 @@ async function runTests() {
     }).returning();
     cleanupIds.exercises.push(exA.id);
 
+    const [holdExercise] = await db.insert(exercisesTable).values({
+      userId: userA,
+      name: "Weighted Side Plank Hold",
+      muscleGroup: "core",
+      category: "timed/effort",
+      modality: "timed",
+      equipment: "bodyweight+weight",
+      isCustom: true,
+    }).returning();
+    cleanupIds.exercises.push(holdExercise.id);
+
     // Seed Program + Routine (ordered exercises with prescriptions) for User A
     const [progA] = await db.insert(programsTable).values({
       userId: userA,
@@ -258,6 +282,8 @@ async function runTests() {
       sets: [
         { exerciseId: exA.id, exerciseName: exA.name, setNumber: 1, reps: 12, weight: 12.5, rpe: 8, completed: true, modality: "strength", durationSeconds: null, distanceKm: null, setupSegmentId: "segment-strength" },
         { exerciseId: exA.id, exerciseName: exA.name, setNumber: 2, reps: 14, weight: null, rpe: null, completed: true, modality: "strength", setupSegmentId: "segment-amrap" },
+        { exerciseId: holdExercise.id, exerciseName: holdExercise.name, setNumber: 1, reps: null, weight: null, completed: true, modality: "timed", durationSeconds: 37 },
+        { exerciseId: holdExercise.id, exerciseName: holdExercise.name, setNumber: 2, reps: null, weight: 7.5, completed: true, modality: "timed", durationSeconds: 42 },
       ],
       totalVolume: 150,
     }).returning();
@@ -331,6 +357,15 @@ async function runTests() {
     assert.equal(parsedListWorkoutsA[0].setup?.results?.[0].reps, 14);
     assert.deepEqual(parsedListWorkoutsA[0].setupSegments?.map((segment) => segment.id), ["segment-strength", "segment-amrap"]);
     assert.equal(parsedListWorkoutsA[0].sets[1].setupSegmentId, "segment-amrap");
+    assert.deepEqual(parsedListWorkoutsA[0].sets.slice(2).map((set) => ({
+      modality: set.modality,
+      durationSeconds: set.durationSeconds,
+      weight: set.weight,
+      reps: set.reps,
+    })), [
+      { modality: "timed", durationSeconds: 37, weight: null, reps: null },
+      { modality: "timed", durationSeconds: 42, weight: 7.5, reps: null },
+    ]);
 
     const exportedWorkouts = parsedAllExportA.workouts ?? [];
     assert.equal(exportedWorkouts.length, 1);
@@ -341,6 +376,10 @@ async function runTests() {
     assert.equal((exportedWorkouts[0].setup as any).results[0].reps, 14);
     assert.equal((exportedWorkouts[0].setupSegments as any[]).length, 2);
     assert.equal((exportedWorkouts[0].sets[1] as any).setupSegmentId, "segment-amrap");
+    assert.equal(exportedWorkouts[0].sets[2].durationSeconds, 37);
+    assert.equal(exportedWorkouts[0].sets[2].weight, null);
+    assert.equal(exportedWorkouts[0].sets[3].durationSeconds, 42);
+    assert.equal(exportedWorkouts[0].sets[3].weight, 7.5);
 
     const workoutCsv = await buildFitnessExport({
       userId: userA,
@@ -356,6 +395,12 @@ async function runTests() {
     const setupSegmentColumn = workoutCsvRows[0].indexOf("setup_segment_id");
     assert.notEqual(setupSegmentColumn, -1, "CSV export includes a set-to-segment column");
     assert.equal(workoutCsvRows[2][setupSegmentColumn], "segment-amrap", "CSV export associates each set with its setup segment");
+    const csvDurationColumn = workoutCsvRows[0].indexOf("duration_seconds");
+    const csvWeightColumn = workoutCsvRows[0].indexOf("weight_kg");
+    assert.equal(workoutCsvRows[3][csvDurationColumn], "37", "CSV export retains unweighted hold duration");
+    assert.equal(workoutCsvRows[3][csvWeightColumn], "", "CSV export keeps optional hold weight empty");
+    assert.equal(workoutCsvRows[4][csvDurationColumn], "42", "CSV export retains corrected weighted hold duration");
+    assert.equal(workoutCsvRows[4][csvWeightColumn], "7.5", "CSV export retains optional hold weight");
 
     const exportedNutrition = allExportA.payload.nutrition as any[];
     assert.equal(exportedNutrition.length, 1);

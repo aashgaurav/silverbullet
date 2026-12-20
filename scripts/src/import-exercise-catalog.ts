@@ -1,7 +1,12 @@
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
-import { and, eq, isNull, or } from "drizzle-orm";
+import { and, eq, isNull, ne, or } from "drizzle-orm";
 import { db, exercisesTable, pool } from "@workspace/db";
+import {
+  applyStaticHoldModalityUpdates,
+  getStaticHoldModalityUpdates,
+  isStaticHoldExercise,
+} from "./static-holds";
 
 type LegacyExercise = {
   exercise?: unknown;
@@ -261,7 +266,7 @@ function buildInsert(catalog: CatalogExercise): ExerciseInsert {
     category: "unclassified",
     primaryExerciseClassification: catalog.primaryExerciseClassification,
     difficultyLevel: catalog.difficultyLevel,
-    modality: "strength",
+    modality: isStaticHoldExercise(catalog.name) ? "timed" : "strength",
     secondaryMuscles: [],
     equipment: mapEquipment(catalog.primaryEquipment),
     primaryEquipment: catalog.primaryEquipment,
@@ -273,9 +278,12 @@ function buildInsert(catalog: CatalogExercise): ExerciseInsert {
 
 async function main() {
   const apply = process.argv.includes("--apply-development");
-  const unexpectedArgs = process.argv.slice(2).filter((arg) => arg !== "--" && arg !== "--apply-development");
+  const applyStaticHoldsOnly = process.argv.includes("--apply-static-holds");
+  const unexpectedArgs = process.argv.slice(2).filter(
+    (arg) => arg !== "--" && arg !== "--apply-development" && arg !== "--apply-static-holds",
+  );
   if (unexpectedArgs.length) throw new Error(`Unknown argument(s): ${unexpectedArgs.join(", ")}`);
-  if (apply && process.env.NODE_ENV === "production") {
+  if ((apply || applyStaticHoldsOnly) && process.env.NODE_ENV === "production") {
     throw new Error("Refusing to write while NODE_ENV is production.");
   }
 
@@ -310,12 +318,13 @@ async function main() {
   const metadataUpdates = matches.filter((match) =>
     Object.entries(sourceMetadata(match.catalog)).some(([key, value]) =>
       value && !match.existing[key as keyof ExistingExercise],
-    ),
+    ) || (isStaticHoldExercise(match.catalog.name) && match.existing.modality !== "timed"),
   );
+  const holdModalityUpdates = getStaticHoldModalityUpdates(existingRows);
   const videoConflicts = catalog.filter((item) => item.alternateVideoUrls.length > 0);
 
   console.log(JSON.stringify({
-    mode: apply ? "apply-development" : "dry-run",
+    mode: applyStaticHoldsOnly ? "apply-static-holds" : apply ? "apply-development" : "dry-run",
     sourceRows: parseRawData(source).length,
     uniqueCatalogExercises: catalog.length,
     existingSharedExercises: existingRows.length,
@@ -324,6 +333,13 @@ async function main() {
     newExercises: newExercises.length,
     videoBackfills: backfills.length,
     metadataBackfills: metadataUpdates.length,
+    staticHoldModalityUpdates: holdModalityUpdates.length,
+    staticHoldModalityUpdateCandidates: holdModalityUpdates.map(({ id, name, modality }) => ({
+      id,
+      name,
+      currentModality: modality,
+      newModality: "timed",
+    })),
     duplicateNamesWithDifferentVideoIds: videoConflicts.map((item) => ({
       name: item.name,
       chosenVideo: item.videoUrl,
@@ -331,15 +347,28 @@ async function main() {
     })),
   }, null, 2));
 
-  if (!apply) {
-    console.log("Dry run only. Use --apply-development to write to the development database.");
+  if (!apply && !applyStaticHoldsOnly) {
+    console.log("Dry run only. Use --apply-static-holds to update only audited shared static holds.");
     return;
   }
-  if (ambiguous.length) {
+  if (apply && ambiguous.length) {
     throw new Error("Refusing to import while any catalog names have ambiguous existing matches.");
   }
 
   await db.transaction(async (tx) => {
+    if (applyStaticHoldsOnly) {
+      await applyStaticHoldModalityUpdates(existingRows, (exercise) =>
+        tx.update(exercisesTable)
+          .set({ modality: "timed" })
+          .where(and(
+            eq(exercisesTable.id, exercise.id),
+            isNull(exercisesTable.userId),
+            ne(exercisesTable.modality, "timed"),
+          )),
+      );
+      return;
+    }
+
     for (const match of matches) {
       const metadata = sourceMetadata(match.catalog);
       const update: Partial<ExerciseInsert> = {};
@@ -352,7 +381,6 @@ async function main() {
       if (Object.keys(update).length) {
         await tx.update(exercisesTable).set(update).where(eq(exercisesTable.id, match.existing.id));
       }
-
       if (!match.existing.videoUrl?.trim() && match.catalog.videoUrl) {
         await tx.update(exercisesTable)
           .set({ videoUrl: match.catalog.videoUrl })
@@ -369,13 +397,27 @@ async function main() {
       }
     }
 
+    await applyStaticHoldModalityUpdates(existingRows, (exercise) =>
+      tx.update(exercisesTable)
+        .set({ modality: "timed" })
+        .where(and(
+          eq(exercisesTable.id, exercise.id),
+          isNull(exercisesTable.userId),
+          ne(exercisesTable.modality, "timed"),
+        )),
+    );
+
     const inserts = newExercises.map(buildInsert);
     for (let offset = 0; offset < inserts.length; offset += 250) {
       await tx.insert(exercisesTable).values(inserts.slice(offset, offset + 250));
     }
   });
 
-  console.log(`Applied ${newExercises.length} new exercises, ${backfills.length} video backfills, and ${metadataUpdates.length} metadata backfills.`);
+  if (applyStaticHoldsOnly) {
+    console.log(`Updated ${holdModalityUpdates.length} shared static holds to timed modality. Workout history was not changed.`);
+  } else {
+    console.log(`Applied ${newExercises.length} new exercises, ${backfills.length} video backfills, and ${metadataUpdates.length} metadata backfills.`);
+  }
 }
 
 main()
