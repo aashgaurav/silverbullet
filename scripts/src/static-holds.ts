@@ -165,4 +165,26 @@ export function isStaticHoldExercise(name: string): boolean {
   return STATIC_HOLD_NAMES.has(name.trim().replace(/\s+/g, " ").toLocaleLowerCase());
 }
 
+export type StaticHoldModalityRow = {
+  id: number;
+  userId: string | null;
+  name: string;
+  modality: string;
+};
+
+export function getStaticHoldModalityUpdates<T extends StaticHoldModalityRow>(rows: T[]): T[] {
+  return rows.filter(
+    (row) => row.userId === null && isStaticHoldExercise(row.name) && row.modality !== "timed",
+  );
+}
+
+export async function applyStaticHoldModalityUpdates<T extends StaticHoldModalityRow>(
+  rows: T[],
+  update: (row: T) => Promise<unknown>,
+): Promise<T[]> {
+  const candidates = getStaticHoldModalityUpdates(rows);
+  for (const row of candidates) await update(row);
+  return candidates;
+}
+
 export const auditedStaticHoldCount = STATIC_HOLD_NAMES.size;

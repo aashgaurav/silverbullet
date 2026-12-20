@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { auditedStaticHoldCount, isStaticHoldExercise } from "./static-holds";
+import {
+  applyStaticHoldModalityUpdates,
+  auditedStaticHoldCount,
+  getStaticHoldModalityUpdates,
+  isStaticHoldExercise,
+} from "./static-holds";
 
 test("classifies audited static hold variants as timed", () => {
   for (const name of [
@@ -49,4 +54,45 @@ test("does not classify dynamic plank, hollow-body, lever, wall-sit, or pressing
   ]) {
     assert.equal(isStaticHoldExercise(name), false, `${name} should remain rep-based`);
   }
+});
+
+test("updates only existing shared audited holds, including rows absent from the catalog", async () => {
+  const rows = [
+    { id: 1, userId: null, name: "Bodyweight Side Plank", modality: "strength" },
+    { id: 2, userId: null, name: "Ring Support Hold", modality: "strength" },
+    { id: 3, userId: "user-1", name: "Bodyweight Side Plank", modality: "strength" },
+    { id: 4, userId: null, name: "Bodyweight Side Plank Reach Through", modality: "strength" },
+    { id: 5, userId: null, name: "Bodyweight Superman", modality: "strength" },
+    { id: 6, userId: null, name: "Ring Support Hold", modality: "timed" },
+  ];
+  const incomingCatalogNames = new Set(["Bodyweight Side Plank"]);
+
+  const candidates = getStaticHoldModalityUpdates(rows);
+  assert.deepEqual(candidates.map(({ id }) => id), [1, 2]);
+  assert.equal(incomingCatalogNames.has(candidates[1].name), false);
+
+  const updates: number[] = [];
+  await applyStaticHoldModalityUpdates(rows, async (row) => {
+    updates.push(row.id);
+    row.modality = "timed";
+  });
+  assert.deepEqual(updates, [1, 2]);
+  assert.deepEqual(
+    rows.map(({ id, modality }) => [id, modality]),
+    [
+      [1, "timed"],
+      [2, "timed"],
+      [3, "strength"],
+      [4, "strength"],
+      [5, "strength"],
+      [6, "timed"],
+    ],
+  );
+
+  updates.length = 0;
+  await applyStaticHoldModalityUpdates(rows, async (row) => {
+    updates.push(row.id);
+    row.modality = "timed";
+  });
+  assert.deepEqual(updates, []);
 });

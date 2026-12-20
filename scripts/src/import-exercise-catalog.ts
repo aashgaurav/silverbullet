@@ -1,8 +1,12 @@
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
-import { and, eq, isNull, or } from "drizzle-orm";
+import { and, eq, isNull, ne, or } from "drizzle-orm";
 import { db, exercisesTable, pool } from "@workspace/db";
-import { isStaticHoldExercise } from "./static-holds";
+import {
+  applyStaticHoldModalityUpdates,
+  getStaticHoldModalityUpdates,
+  isStaticHoldExercise,
+} from "./static-holds";
 
 type LegacyExercise = {
   exercise?: unknown;
@@ -316,9 +320,7 @@ async function main() {
       value && !match.existing[key as keyof ExistingExercise],
     ) || (isStaticHoldExercise(match.catalog.name) && match.existing.modality !== "timed"),
   );
-  const holdModalityUpdates = existingRows.filter(
-    (exercise) => isStaticHoldExercise(exercise.name) && exercise.modality !== "timed",
-  );
+  const holdModalityUpdates = getStaticHoldModalityUpdates(existingRows);
   const videoConflicts = catalog.filter((item) => item.alternateVideoUrls.length > 0);
 
   console.log(JSON.stringify({
@@ -332,6 +334,12 @@ async function main() {
     videoBackfills: backfills.length,
     metadataBackfills: metadataUpdates.length,
     staticHoldModalityUpdates: holdModalityUpdates.length,
+    staticHoldModalityUpdateCandidates: holdModalityUpdates.map(({ id, name, modality }) => ({
+      id,
+      name,
+      currentModality: modality,
+      newModality: "timed",
+    })),
     duplicateNamesWithDifferentVideoIds: videoConflicts.map((item) => ({
       name: item.name,
       chosenVideo: item.videoUrl,
@@ -349,9 +357,15 @@ async function main() {
 
   await db.transaction(async (tx) => {
     if (applyStaticHoldsOnly) {
-      for (const exercise of holdModalityUpdates) {
-        await tx.update(exercisesTable).set({ modality: "timed" }).where(eq(exercisesTable.id, exercise.id));
-      }
+      await applyStaticHoldModalityUpdates(existingRows, (exercise) =>
+        tx.update(exercisesTable)
+          .set({ modality: "timed" })
+          .where(and(
+            eq(exercisesTable.id, exercise.id),
+            isNull(exercisesTable.userId),
+            ne(exercisesTable.modality, "timed"),
+          )),
+      );
       return;
     }
 
@@ -383,9 +397,15 @@ async function main() {
       }
     }
 
-    for (const exercise of holdModalityUpdates) {
-      await tx.update(exercisesTable).set({ modality: "timed" }).where(eq(exercisesTable.id, exercise.id));
-    }
+    await applyStaticHoldModalityUpdates(existingRows, (exercise) =>
+      tx.update(exercisesTable)
+        .set({ modality: "timed" })
+        .where(and(
+          eq(exercisesTable.id, exercise.id),
+          isNull(exercisesTable.userId),
+          ne(exercisesTable.modality, "timed"),
+        )),
+    );
 
     const inserts = newExercises.map(buildInsert);
     for (let offset = 0; offset < inserts.length; offset += 250) {
