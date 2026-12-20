@@ -1,9 +1,9 @@
 # Sprints
 
-## S-20261220-2 - In progress
+## S-20261220-2 - Released
 - Tasks: T64, T71, T73, T81, T85
-- Started: 2026-12-20   Signed off: 2026-12-20
-- Notes: Folded five unreleased CERT task commits into this sprint. T64, T81, and T85's hold and picker flows were verified by the user on web and mobile; historical workout sets were not changed. T71's completion celebration and PR display were also verified by the user. T73's archived snapshot audit now reports zero vulnerabilities; GitHub's four default-branch alerts await the CERT release, and none were dismissed. Final documentation review remains before release.
+- Started: 2026-12-20   Signed off: 2026-12-20   Tag: S-20261220-2
+- Notes: Folded five unreleased CERT task commits into this sprint. T64, T81, and T85's hold and picker flows were verified by the user on web and mobile; historical workout sets were not changed. T71's completion celebration and PR display were also verified by the user. T73's archived snapshot audit reports zero vulnerabilities; no Dependabot alerts were dismissed. The release was merged to main and the Wiki update was pushed.
 
 ## S-20261220 - Released
 
