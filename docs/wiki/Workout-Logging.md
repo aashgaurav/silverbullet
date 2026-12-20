@@ -26,6 +26,10 @@ Set count and repetitions can be corrected for up to 48 hours after a workout is
 
 Completed set rows retain full contrast. Weight and repetition inputs use larger semibold numerals to make values easier to read on mobile.
 
+## Reordering sets
+
+Use the grip handle at the end of a set row to drag that set to a new position. On web, keyboard users can focus the handle and use the up or down arrow key. On mobile, the handle supports touch dragging and exposes move-up and move-down accessibility actions. Reordering keeps the set's weight, reps, and completion state together.
+
 ## Related records
 
 - [Sprint S-20261220 changelog](../CHANGELOG.md#s-20261220---draft-awaiting-testing-and-sign-off)

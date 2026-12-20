@@ -2,7 +2,7 @@
 
 ## S-20261220 - Draft, awaiting testing and sign-off
 
-**Summary:** This sprint groups workout setup formats, completed-set corrections, mixed setup preservation, and a mobile readability fix. The changes are on `CERT` and are not released to `main`.
+**Summary:** This sprint groups workout setup formats, completed-set corrections, mixed setup preservation, mobile set readability, and set reordering controls. The changes are on `CERT` and are not released to `main`.
 
 ### Added
 
@@ -12,6 +12,7 @@
 ### Changed
 
 - T66 Preserve Mixed Workout Sets — Switching formats keeps previously completed work in its original segment and applies the new format only to new logging.
+- Project task #72 Replace Set Reorder Arrows — Web and mobile set rows use drag handles instead of up/down buttons, with accessible movement controls and more space for weight and rep values.
 
 ### Fixed
 
@@ -21,9 +22,11 @@
 
 - Mixed workouts retain setup segments and associate each saved set with the segment that produced it. Legacy single-setup workouts remain supported.
 - Completed-workout corrections are restricted by the server using the completion timestamp.
+- Set reordering remains client-side and moves complete set records without changing the workout payload.
 
 ### Testing and sign-off
 
 - `pnpm run typecheck` passed.
+- Web and mobile app typechecks passed after the drag-handle changes.
 - The focused workout setup validation and legacy compatibility test passed.
-- Manual testing and user sign-off are pending. The signed-in mobile workout screen could not be verified in the unauthenticated preview.
+- Manual drag, keyboard, touch, narrow-screen, and accessibility testing for the new handles is pending, as is sprint sign-off. The signed-in workout screens could not be verified in the unauthenticated preview.

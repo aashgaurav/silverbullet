@@ -35,3 +35,12 @@
 - **Reasoning:** The user asked for the weight and rep numbers to be readable in the mobile view.
 - **Consequences:** Completion remains indicated by the row's existing done control, while the logged values remain easier to read.
 - **Status:** Draft, awaiting sign-off.
+
+## D-005 - Use drag handles to reorder workout sets (S-20261220, project task #72)
+
+- **Context:** Set values were difficult to read on narrow screens because each row reserved space for separate up and down controls.
+- **Options considered:** Keep the directional buttons and further shrink their layout, or replace them with a dedicated drag handle.
+- **Decision:** Replace the per-set arrows with a drag handle on web and mobile, while retaining keyboard and assistive-technology movement controls.
+- **Reasoning:** The task asks to make narrow rows wide enough for complete values such as 127.5 kg and to support accessible reordering.
+- **Consequences:** Set rows gain input width; mouse, touch, keyboard, and assistive-technology interactions must continue to preserve set values and completion state.
+- **Status:** Draft, awaiting testing and sign-off.
