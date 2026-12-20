@@ -25,6 +25,7 @@ const STATIC_HOLD_NAMES = new Set([
   "psoas march hold",
   "isometric squat hold",
   "bodyweight isometric squat hold",
+  "deep squat hold",
   "goblet squat hold",
   "back squat hold",
   "front squat hold",

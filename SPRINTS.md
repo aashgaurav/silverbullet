@@ -1,5 +1,10 @@
 # Sprints
 
+## S-20261220-2 - In progress
+- Tasks: T64, T71, T73, T81, T85
+- Started: 2026-12-20
+- Notes: Folded five unreleased CERT task commits into this sprint. T85 updated 108 audited shared static-hold records in development; the three reported exercises now use timed modality, and historical workout sets were not changed.
+
 ## S-20261220 - Released
 
 - Tasks: T53, T65, T66, T72 (mobile readability fix), project task #72 (Replace Set Reorder Arrows)

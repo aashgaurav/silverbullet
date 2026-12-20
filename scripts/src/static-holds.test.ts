@@ -23,6 +23,7 @@ test("classifies audited static hold variants as timed", () => {
     "Ring Advanced Tuck Front Lever",
     "Bodyweight Bear Plank",
     "Spanish Squat Hold",
+    "Deep Squat Hold",
     "Parallette L Sit",
     "Bodyweight Tuck L Sit",
     "Ring Straddle L Sit",
@@ -33,7 +34,7 @@ test("classifies audited static hold variants as timed", () => {
   ]) {
     assert.equal(isStaticHoldExercise(name), true, `${name} should be timed`);
   }
-  assert.equal(auditedStaticHoldCount, 160);
+  assert.equal(auditedStaticHoldCount, 161);
 });
 
 test("does not classify dynamic plank, hollow-body, lever, wall-sit, or pressing moves", () => {
