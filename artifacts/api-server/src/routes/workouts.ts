@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
-import { and, eq, desc, gt, inArray, isNull, lte, or } from "drizzle-orm";
-import { db, exercisesTable, workoutsTable, routinesTable } from "@workspace/db";
+import { and, eq, desc, gt, inArray, isNull, lte, or, sql } from "drizzle-orm";
+import { db, exercisePersonalRecordsTable, exercisesTable, workoutsTable, routinesTable } from "@workspace/db";
 import {
   CreateWorkoutBody,
   UpdateWorkoutBody,
@@ -21,6 +21,7 @@ import {
   isWorkoutSetEditable,
   WORKOUT_SET_EDIT_WINDOW_MS,
 } from "../lib/workout-set-corrections";
+import { calculateWorkoutCompletion } from "../lib/workout-completion";
 
 const router: IRouter = Router();
 
@@ -58,7 +59,7 @@ async function enrichWorkoutSetGroups(groups: WorkoutSet[][], userId: string): P
     return {
       ...set,
       exerciseName: set.exerciseName || exercise?.name || null,
-      modality: set.modality ?? exercise?.modality ?? "strength",
+      modality: exercise?.modality ?? set.modality ?? "strength",
     };
   }));
 }
@@ -195,22 +196,66 @@ router.post("/workouts", async (req, res): Promise<void> => {
     res.status(404).json({ error: "Gym profile not found" });
     return;
   }
-  const [sets] = await enrichWorkoutSetGroups([rawSets], userId);
-  const totalVolume = calcVolume(sets);
-
-  const [workout] = await db.insert(workoutsTable).values({
-    userId,
-    routineId: parsed.data.routineId ?? null,
-    gymProfileId: gymProfile?.id ?? null,
-    gymProfileName: gymProfile?.name ?? null,
-    date: (parsed.data.date ?? new Date().toISOString()).split("T")[0],
-    durationMinutes: parsed.data.durationMinutes ?? null,
-    notes: parsed.data.notes ?? null,
-    setup: setup ?? null,
-    setupSegments: setupSegments.length ? setupSegments : null,
-    sets: sets as unknown[],
-    totalVolume,
-  }).returning();
+  const workoutDate = (parsed.data.date ?? new Date().toISOString()).split("T")[0];
+  const { workout, completion } = await db.transaction(async (tx) => {
+    // Serialize writes per account so two simultaneous completions cannot
+    // race each other when comparing milestones and first-time records.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${userId})::bigint)`);
+    const historyRows = await tx.select({
+      date: workoutsTable.date,
+      sets: workoutsTable.sets,
+    }).from(workoutsTable).where(eq(workoutsTable.userId, userId));
+    const historySets = await enrichWorkoutSetGroups(
+      historyRows.map((row) => (row.sets as WorkoutSet[]) || []),
+      userId,
+    );
+    const priorWorkouts = historyRows.map((row, index) => ({ date: row.date, sets: historySets[index] }));
+    const [sets] = await enrichWorkoutSetGroups([rawSets], userId);
+    const currentExerciseIds = [...new Set(sets
+      .filter((set) => set.completed && set.weight != null && set.weight > 0 && (set.reps ?? 0) > 0)
+      .map((set) => set.exerciseId))];
+    const savedBests = currentExerciseIds.length
+      ? await tx.select({
+          exerciseId: exercisePersonalRecordsTable.exerciseId,
+          maxSetWeight: exercisePersonalRecordsTable.maxSetWeight,
+          maxWorkoutVolume: exercisePersonalRecordsTable.maxWorkoutVolume,
+        }).from(exercisePersonalRecordsTable).where(and(
+          eq(exercisePersonalRecordsTable.userId, userId),
+          inArray(exercisePersonalRecordsTable.exerciseId, currentExerciseIds),
+        ))
+      : [];
+    const completion = calculateWorkoutCompletion(workoutDate, priorWorkouts, sets, savedBests);
+    const totalVolume = calcVolume(completion.sets);
+    const [workout] = await tx.insert(workoutsTable).values({
+      userId,
+      routineId: parsed.data.routineId ?? null,
+      gymProfileId: gymProfile?.id ?? null,
+      gymProfileName: gymProfile?.name ?? null,
+      date: workoutDate,
+      durationMinutes: parsed.data.durationMinutes ?? null,
+      notes: parsed.data.notes ?? null,
+      setup: setup ?? null,
+      setupSegments: setupSegments.length ? setupSegments : null,
+      sets: completion.sets as unknown[],
+      totalVolume,
+    }).returning();
+    if (completion.bests.length) {
+      await tx.insert(exercisePersonalRecordsTable).values(completion.bests.map((best) => ({
+        userId,
+        exerciseId: best.exerciseId,
+        maxSetWeight: best.maxSetWeight,
+        maxWorkoutVolume: best.maxWorkoutVolume,
+      }))).onConflictDoUpdate({
+        target: [exercisePersonalRecordsTable.userId, exercisePersonalRecordsTable.exerciseId],
+        set: {
+          maxSetWeight: sql`greatest(${exercisePersonalRecordsTable.maxSetWeight}, excluded.max_set_weight)`,
+          maxWorkoutVolume: sql`greatest(${exercisePersonalRecordsTable.maxWorkoutVolume}, excluded.max_workout_volume)`,
+          updatedAt: new Date(),
+        },
+      });
+    }
+    return { workout, completion };
+  });
 
   const routineName = workout.routineId ? (await db.select({ name: routinesTable.name }).from(routinesTable).where(and(
     eq(routinesTable.id, workout.routineId),
@@ -229,6 +274,8 @@ router.post("/workouts", async (req, res): Promise<void> => {
     setupSegments: (workout.setupSegments as WorkoutSetupSegment[] | null) ?? undefined,
     sets: (workout.sets as WorkoutSet[]) || [],
     totalVolume: workout.totalVolume ?? 0,
+    celebration: completion.celebration,
+    personalRecords: completion.personalRecords,
     createdAt: workout.createdAt.toISOString(),
   }));
 });

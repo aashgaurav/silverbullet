@@ -209,7 +209,16 @@ export default function WorkoutDetailScreen() {
                 {set.setupSegmentId && <Text style={[styles.mutedSmall, { color: colors.primary }]}>{workout.setupSegments?.find((segment) => segment.id === set.setupSegmentId)?.setup.type === "amrap"
                   ? `AMRAP ${workout.setupSegments?.find((segment) => segment.id === set.setupSegmentId)?.setup.amrapMode === "rounds" ? "Rounds" : "Reps"}`
                   : workout.setupSegments?.find((segment) => segment.id === set.setupSegmentId)?.setup.type.replace("-", " ")}</Text>}
-                <Text style={[styles.setValue, { color: colors.foreground }]}>{set.setNumber}</Text>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+                  <Text style={[styles.setValue, { color: colors.foreground }]}>{set.setNumber}</Text>
+                  {!!set.prTypes?.length && <Feather
+                    name="star"
+                    size={13}
+                    color={colors.primary}
+                    accessibilityLabel={set.prTypes.map((type) => type === "top_set_weight" ? "Top set record" : "Exercise volume record").join(" and ")}
+                    testID={`workout-set-pr-${exerciseId}-${set.setNumber}`}
+                  />}
+                </View>
               </View>
               {canEdit ? (
                 <TextInput

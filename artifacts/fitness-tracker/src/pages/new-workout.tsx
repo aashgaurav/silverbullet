@@ -1,14 +1,14 @@
 import { useState, useEffect, useRef } from "react";
 import { calculatePlateLoad } from "@workspace/body-composition";
 import { matchesExerciseSearch, useCreateWorkout, useListExercises, useGetProfile, useGetRoutine, useListGymProfiles, getGetRoutineQueryKey, getListExercisesQueryKey, getListWorkoutsQueryKey, getGetDashboardSummaryQueryKey, getGetRecentActivityQueryKey } from "@workspace/api-client-react";
-import type { Exercise, GymProfile } from "@workspace/api-client-react";
+import type { Exercise, GymProfile, Workout } from "@workspace/api-client-react";
 import type { WorkoutSetup, WorkoutSetupSegment, WorkoutSetInput } from "@workspace/api-client-react";
 import { assembleWorkoutSetupSegments } from "@workspace/api-zod";
 import { useLocation, useSearch } from "wouter";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Calculator, Dumbbell, Plus, Save, Trash2, X, Check, ChevronLeft, Clock, Search, Timer, GripVertical, Bell, Minus, MapPin } from "lucide-react";
+import { Calculator, Dumbbell, Plus, Save, Trash2, X, Check, ChevronLeft, Clock, Search, Timer, GripVertical, Bell, Minus, MapPin, Star, Trophy } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ExerciseCreator } from "@/components/exercise-creator";
@@ -503,6 +503,7 @@ export default function NewWorkout() {
 
   const queryClient = useQueryClient();
   const createWorkout = useCreateWorkout();
+  const [completedWorkout, setCompletedWorkout] = useState<Workout | null>(null);
 
   const { data: exercises } = useListExercises();
   const { data: profile } = useGetProfile();
@@ -1156,11 +1157,13 @@ export default function NewWorkout() {
         },
       },
       {
-        onSuccess: () => {
+        onSuccess: (workout) => {
+          restDeadline.current = null;
+          setRestOpen(false);
           queryClient.invalidateQueries({ queryKey: getListWorkoutsQueryKey() });
           queryClient.invalidateQueries({ queryKey: getGetDashboardSummaryQueryKey() });
           queryClient.invalidateQueries({ queryKey: getGetRecentActivityQueryKey() });
-          setLocation("/workouts");
+          setCompletedWorkout(workout);
         },
       }
     );
@@ -1561,6 +1564,49 @@ export default function NewWorkout() {
               <Plus className="mr-1 h-4 w-4" /> 15s
             </Button>
           </div>
+        </DialogContent>
+      </Dialog>
+      <Dialog open={completedWorkout !== null} onOpenChange={(open) => {
+        if (!open && completedWorkout) {
+          setCompletedWorkout(null);
+          setLocation("/workouts");
+        }
+      }}>
+        <DialogContent className="max-h-[85vh] max-w-lg overflow-y-auto" data-testid="dialog-workout-complete">
+          <DialogHeader className="items-center text-center">
+            <div className="mb-2 rounded-full bg-primary/10 p-3 text-primary"><Trophy className="h-6 w-6" /></div>
+            <DialogTitle className="font-black uppercase tracking-tight">Workout complete</DialogTitle>
+            <DialogDescription data-testid="text-workout-celebration">
+              {completedWorkout?.celebration?.message ?? "Workout complete. Great work showing up!"}
+            </DialogDescription>
+          </DialogHeader>
+          {!!completedWorkout?.personalRecords?.length && <section className="rounded-xl border border-primary/20 bg-primary/5 p-4" aria-label="New personal records">
+            <h3 className="flex items-center gap-2 text-sm font-black"><Star className="h-4 w-4 fill-current text-primary" /> New personal records</h3>
+            <ul className="mt-3 space-y-3">
+              {completedWorkout.personalRecords.map((record) => <li key={record.exerciseId} className="text-sm" data-testid={`workout-pr-${record.exerciseId}`}>
+                <p className="font-bold">{record.exerciseName}</p>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  {record.records.map((type) => type === "top_set_weight"
+                    ? `Top set · ${record.maxSetWeight.toLocaleString()} kg`
+                    : `Exercise volume · ${record.workoutVolume.toLocaleString()} kg`).join(" · ")}
+                </p>
+              </li>)}
+            </ul>
+          </section>}
+          {!!completedWorkout?.sets.some((set) => set.prTypes?.length) && <section className="rounded-xl border border-border bg-secondary/30 p-4" aria-label="Personal record sets">
+            <h3 className="text-sm font-black">Starred sets in this workout</h3>
+            <ul className="mt-2 space-y-2">
+              {completedWorkout.sets.filter((set) => set.prTypes?.length).map((set, index) => <li key={`${set.exerciseId}-${set.setNumber}-${index}`} className="flex items-start gap-2 text-xs" data-testid={`completion-pr-set-${set.exerciseId}-${set.setNumber}`}>
+                <Star className="mt-0.5 h-3.5 w-3.5 shrink-0 fill-current text-primary" aria-hidden="true" />
+                <span><strong>{set.exerciseName || `Exercise ${set.exerciseId}`} · Set {set.setNumber}</strong>{" — "}
+                  {set.prTypes?.map((type) => type === "top_set_weight" ? "Top set record" : "Exercise volume record").join(" · ")}
+                </span>
+              </li>)}
+            </ul>
+          </section>}
+          <Button className="w-full" onClick={() => setLocation("/workouts")} data-testid="button-continue-workout-history">
+            Continue to workout history
+          </Button>
         </DialogContent>
       </Dialog>
     </div>

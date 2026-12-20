@@ -11,7 +11,7 @@ import {
   useUpdateWorkout,
 } from "@workspace/api-client-react";
 import type { WorkoutSet, WorkoutSetInput } from "@workspace/api-client-react";
-import { ArrowLeft, CalendarDays, Clock3, Dumbbell, LockKeyhole, MapPin, Minus, Plus, Save } from "lucide-react";
+import { ArrowLeft, CalendarDays, Clock3, Dumbbell, LockKeyhole, MapPin, Minus, Plus, Save, Star } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -252,6 +252,9 @@ export default function WorkoutDetail() {
                       ? `AMRAP ${workout.setupSegments?.find((segment) => segment.id === set.setupSegmentId)?.setup.amrapMode === "rounds" ? "Rounds" : "Reps"}`
                       : workout.setupSegments?.find((segment) => segment.id === set.setupSegmentId)?.setup.type.replace("-", " ")}</span>}
                     {String(set.setNumber).padStart(2, "0")}{!set.completed && <span className="ml-1 text-[9px] font-sans font-semibold">SKIP</span>}
+                    {!!set.prTypes?.length && <span className="ml-2 inline-flex items-center gap-1 font-sans text-[9px] font-black uppercase text-primary" data-testid={`workout-set-pr-${groupIndex}-${setIndex}`} title={set.prTypes.map((type) => type === "top_set_weight" ? "Top set record" : "Exercise volume record").join(" and ")}>
+                      <Star className="h-3 w-3 fill-current" aria-hidden="true" /> PR
+                    </span>}
                   </span>
                   {editable ? <Input type="number" min="0" step="1" inputMode="numeric" disabled={updateWorkout.isPending} aria-label={`${group.label} set ${set.setNumber} reps`} value={set.reps ?? ""} onChange={(event) => updateSet(index, event.target.value)} className="h-9 w-full bg-background px-2 text-sm font-bold tabular-nums" data-testid={`input-reps-${groupIndex}-${setIndex}`}/> : <span className="text-sm font-bold tabular-nums">{set.reps ?? "—"}</span>}
                   <span className="text-sm font-semibold tabular-nums">{set.weight == null ? "—" : `${set.weight} kg`}</span>

@@ -464,6 +464,14 @@ export const WorkoutSetModality = {
   timed: 'timed',
 } as const;
 
+export type WorkoutSetPrTypesItem = typeof WorkoutSetPrTypesItem[keyof typeof WorkoutSetPrTypesItem];
+
+
+export const WorkoutSetPrTypesItem = {
+  top_set_weight: 'top_set_weight',
+  exercise_volume: 'exercise_volume',
+} as const;
+
 export interface WorkoutSet {
   exerciseId: number;
   /** @nullable */
@@ -482,6 +490,46 @@ export interface WorkoutSet {
   /** @nullable */
   distanceKm?: number | null;
   setupSegmentId?: string;
+  prTypes?: WorkoutSetPrTypesItem[];
+}
+
+export type WorkoutCelebrationType = typeof WorkoutCelebrationType[keyof typeof WorkoutCelebrationType];
+
+
+export const WorkoutCelebrationType = {
+  return: 'return',
+  weekly: 'weekly',
+  lifetime: 'lifetime',
+  volume: 'volume',
+  general: 'general',
+} as const;
+
+export interface WorkoutVolumeEquivalent {
+  reference: string;
+  count: number;
+  weightKg: number;
+}
+
+export interface WorkoutCelebration {
+  type: WorkoutCelebrationType;
+  message: string;
+  volumeEquivalent?: WorkoutVolumeEquivalent | null;
+}
+
+export type WorkoutPersonalRecordRecordsItem = typeof WorkoutPersonalRecordRecordsItem[keyof typeof WorkoutPersonalRecordRecordsItem];
+
+
+export const WorkoutPersonalRecordRecordsItem = {
+  top_set_weight: 'top_set_weight',
+  exercise_volume: 'exercise_volume',
+} as const;
+
+export interface WorkoutPersonalRecord {
+  exerciseId: number;
+  exerciseName: string;
+  records: WorkoutPersonalRecordRecordsItem[];
+  maxSetWeight: number;
+  workoutVolume: number;
 }
 
 export interface Workout {
@@ -503,6 +551,8 @@ export interface Workout {
   setupSegments?: WorkoutSetupSegment[];
   sets: WorkoutSet[];
   totalVolume: number;
+  celebration?: WorkoutCelebration;
+  personalRecords?: WorkoutPersonalRecord[];
   createdAt: string;
 }
 

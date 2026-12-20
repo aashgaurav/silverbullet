@@ -7,7 +7,7 @@ import {
   useGetProfile,
 } from "@workspace/api-client-react";
 import { calculatePlateLoad } from "@workspace/body-composition";
-import type { GymProfile } from "@workspace/api-client-react";
+import type { GymProfile, Workout } from "@workspace/api-client-react";
 import type { WorkoutSetup, WorkoutSetupSegment, WorkoutSetInput } from "@workspace/api-client-react";
 import { assembleWorkoutSetupSegments } from "@workspace/api-zod";
 import { Feather, MaterialCommunityIcons } from "@expo/vector-icons";
@@ -19,6 +19,7 @@ import {
   ActivityIndicator,
   Alert,
   FlatList,
+  Modal,
   AccessibilityInfo,
   findNodeHandle,
   PanResponder,
@@ -389,6 +390,7 @@ export default function WorkoutNewScreen() {
   const { data: routines } = useListRoutines();
   const { data: gymProfiles } = useListGymProfiles();
   const createWorkout = useCreateWorkout();
+  const [completedWorkout, setCompletedWorkout] = useState<Workout | null>(null);
   const selectedRoutine = (routines as any[] | undefined)?.find((routine) => String(routine.id) === routineId);
 
   const defaultSets = (profile as any)?.defaultSets ?? 3;
@@ -1171,7 +1173,7 @@ export default function WorkoutNewScreen() {
 
     setSaving(true);
     try {
-      await createWorkout.mutateAsync({
+      const savedWorkout = await createWorkout.mutateAsync({
         data: {
           date: new Date().toISOString().slice(0, 10),
           routineId: routineId ? Number(routineId) : undefined,
@@ -1186,8 +1188,10 @@ export default function WorkoutNewScreen() {
       queryClient.invalidateQueries({ queryKey: ["/api/workouts"] });
       queryClient.invalidateQueries({ queryKey: ["/api/dashboard/summary"] });
       queryClient.invalidateQueries({ queryKey: ["/api/dashboard/recent-activity"] });
+      restDeadline.current = null;
+      setRestOpen(false);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      router.back();
+      setCompletedWorkout(savedWorkout);
     } catch {
       Alert.alert("Error", "Could not save workout. Please try again.");
     } finally {
@@ -1733,6 +1737,61 @@ export default function WorkoutNewScreen() {
           </View>
         </View>
       )}
+      <Modal
+        visible={completedWorkout !== null}
+        transparent
+        animationType="slide"
+        onRequestClose={() => router.back()}
+      >
+        <View style={[styles.completionOverlay, { backgroundColor: "rgba(0,0,0,0.55)" }]}>
+          <View style={[styles.completionCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <View style={[styles.completionIcon, { backgroundColor: colors.primary + "20" }]}>
+              <Feather name="award" size={28} color={colors.primary} />
+            </View>
+            <Text style={[styles.completionTitle, { color: colors.foreground }]}>Workout complete</Text>
+            <Text style={[styles.completionMessage, { color: colors.mutedForeground }]} testID="text-workout-celebration">
+              {completedWorkout?.celebration?.message ?? "Workout complete. Great work showing up!"}
+            </Text>
+            {!!completedWorkout?.personalRecords?.length && (
+              <View style={[styles.completionRecords, { backgroundColor: colors.muted, borderColor: colors.border }]}>
+                <Text style={[styles.completionRecordsTitle, { color: colors.primary }]}>★ New personal records</Text>
+                {completedWorkout.personalRecords.map((record) => (
+                  <View key={record.exerciseId} testID={`workout-pr-${record.exerciseId}`} style={{ marginTop: 8 }}>
+                    <Text style={[styles.completionRecordName, { color: colors.foreground }]}>{record.exerciseName}</Text>
+                    <Text style={[styles.completionRecordDetail, { color: colors.mutedForeground }]}>
+                      {record.records.map((type) => type === "top_set_weight"
+                        ? `Top set · ${record.maxSetWeight.toLocaleString()} kg`
+                        : `Exercise volume · ${record.workoutVolume.toLocaleString()} kg`).join(" · ")}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            )}
+            {!!completedWorkout?.sets.some((set) => set.prTypes?.length) && (
+              <View style={[styles.completionRecords, { backgroundColor: colors.muted, borderColor: colors.border }]}>
+                <Text style={[styles.completionRecordsTitle, { color: colors.foreground }]}>Starred sets in this workout</Text>
+                {completedWorkout.sets.filter((set) => set.prTypes?.length).map((set, index) => (
+                  <View key={`${set.exerciseId}-${set.setNumber}-${index}`} testID={`completion-pr-set-${set.exerciseId}-${set.setNumber}`} style={{ flexDirection: "row", alignItems: "flex-start", gap: 7, marginTop: 8 }}>
+                    <Feather name="star" size={14} color={colors.primary} />
+                    <Text style={[styles.completionRecordDetail, { color: colors.foreground, flex: 1 }]}>
+                      {set.exerciseName || `Exercise ${set.exerciseId}`} · Set {set.setNumber}{" — "}
+                      {set.prTypes?.map((type) => type === "top_set_weight" ? "Top set record" : "Exercise volume record").join(" · ")}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            )}
+            <Pressable
+              style={[styles.completionButton, { backgroundColor: colors.primary }]}
+              onPress={() => router.back()}
+              testID="button-continue-workout-history"
+              accessibilityRole="button"
+            >
+              <Text style={styles.completionButtonText}>Continue to workout history</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
       <CustomExerciseModal
         visible={customExerciseOpen}
         initialName={search.trim()}
@@ -1745,6 +1804,17 @@ export default function WorkoutNewScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
+  completionOverlay: { flex: 1, justifyContent: "center", padding: 20 },
+  completionCard: { width: "100%", maxWidth: 460, alignSelf: "center", borderWidth: 1, borderRadius: 22, padding: 22, gap: 12 },
+  completionIcon: { width: 56, height: 56, borderRadius: 28, alignItems: "center", justifyContent: "center", alignSelf: "center" },
+  completionTitle: { fontSize: 22, fontFamily: "Inter_700Bold", textAlign: "center" },
+  completionMessage: { fontSize: 15, lineHeight: 22, fontFamily: "Inter_400Regular", textAlign: "center" },
+  completionRecords: { borderWidth: 1, borderRadius: 14, padding: 14 },
+  completionRecordsTitle: { fontSize: 14, fontFamily: "Inter_700Bold" },
+  completionRecordName: { fontSize: 13, fontFamily: "Inter_600SemiBold" },
+  completionRecordDetail: { fontSize: 12, fontFamily: "Inter_400Regular", marginTop: 2 },
+  completionButton: { minHeight: 48, borderRadius: 24, alignItems: "center", justifyContent: "center", paddingHorizontal: 14, marginTop: 4 },
+  completionButtonText: { color: "#fff", fontSize: 14, fontFamily: "Inter_700Bold", textAlign: "center" },
   setupCard: { borderWidth: 1, borderRadius: 12, padding: 12, gap: 10 },
   setupHeading: { fontSize: 10, fontFamily: "Inter_600SemiBold", letterSpacing: 1 },
   setupChoices: { flexDirection: "row", flexWrap: "wrap", gap: 7 },
