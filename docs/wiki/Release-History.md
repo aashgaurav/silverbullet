@@ -1,12 +1,12 @@
 # Main-branch history
 
-This page records the project’s main-branch history from the repository’s creation through `S-20261220`.
+This page records the project’s main-branch history from the repository’s creation through `S-20261220-2`.
 
 ## Scope and evidence
 
 - GitHub reports the repository was created on 2026-05-29. Its initial commit and first source upload are listed below.
-- The fetched `main` branch contains 69 commits through `9ef88c5`.
-- This Replit workspace’s `origin/main` reflog records ten subsequent updates made by push, grouped below with their commit ranges. The GitHub events feed currently exposes only four of those push events, so the reflog supplies the push boundaries and the commit graph supplies the complete changes in each range.
+- The fetched `main` branch contains 90 commits through `6360e52`.
+- This Replit workspace’s `origin/main` reflog records eleven subsequent updates made by push, grouped below with their commit ranges. The GitHub events feed exposes only a subset of those push events, so the reflog supplies the push boundaries and the commit graph supplies the complete changes in each range.
 - The first recorded local remote update is a fetch at `85ae1ad`; the timestamp of the initial push is not preserved. The list therefore documents all commits reachable from the audited `main` head, but cannot prove push events performed from other clones that are absent from these records.
 - Push timestamps below are UTC. Commit author dates may be earlier than the push when older work was pushed later.
 
@@ -132,9 +132,36 @@ Main advanced from `5ea8eea` to `9ef88c5` and received `S-20261220`. This batch 
 - [cadbe71](https://github.com/aashgaurav/silverbullet/commit/cadbe71) — [DOCS] S-20261220 final
 - [9ef88c5](https://github.com/aashgaurav/silverbullet/commit/9ef88c5) — Release S-20261220: T53, T65, T66, T72 mobile readability, project task 72 Replace Set Reorder Arrows
 
+## Recorded push 11 — 2026-12-20 17:47 UTC
+
+Main advanced from `9ef88c5` to `6360e52` and received `S-20261220-2`. This batch added timed static-hold logging and timer flows, workout milestone and personal-record feedback, clearer exercise-picker labels, and an updated archived dependency snapshot.
+
+- [153f2fd](https://github.com/aashgaurav/silverbullet/commit/153f2fd) — [DOCS] Mark S-20261220 released
+- [3691259](https://github.com/aashgaurav/silverbullet/commit/3691259) — [DOCS] Backfill main push history
+- [2fa3567](https://github.com/aashgaurav/silverbullet/commit/2fa3567) — [DOCS] Refine Wiki history audit
+- [f30ced3](https://github.com/aashgaurav/silverbullet/commit/f30ced3) — [DOCS] Match live Wiki history links
+- [fb90727](https://github.com/aashgaurav/silverbullet/commit/fb90727) — Patch archived npm dependency snapshot
+- [ea494a0](https://github.com/aashgaurav/silverbullet/commit/ea494a0) — Celebrate workout milestones and personal records
+- [1f73cc3](https://github.com/aashgaurav/silverbullet/commit/1f73cc3) — Expand static hold categories and preserve historical set modalities
+- [38a41af](https://github.com/aashgaurav/silverbullet/commit/38a41af) — Audit static holds and format exercise picker labels
+- [836066e](https://github.com/aashgaurav/silverbullet/commit/836066e) — Repair existing shared static-hold records
+- [c75dddc](https://github.com/aashgaurav/silverbullet/commit/c75dddc) — [T85] Classify Deep Squat Hold and repair shared records
+- [7d7f40f](https://github.com/aashgaurav/silverbullet/commit/7d7f40f) — [DOCS] S-20261220-2 draft
+- [c4b6ab0](https://github.com/aashgaurav/silverbullet/commit/c4b6ab0) — [DOCS] Record pending alert verification in S-20261220-2
+- [0f650d2](https://github.com/aashgaurav/silverbullet/commit/0f650d2) — [DOCS] Record S-20261220-2 user test results
+- [d44d881](https://github.com/aashgaurav/silverbullet/commit/d44d881) — [DOCS] Record Task 71 verification
+- [d24a51c](https://github.com/aashgaurav/silverbullet/commit/d24a51c) — [DOCS] Record archived dependency audit result
+- [ee50521](https://github.com/aashgaurav/silverbullet/commit/ee50521) — [T73] Upgrade archived minimatch to 11.0.19
+- [d31fc46](https://github.com/aashgaurav/silverbullet/commit/d31fc46) — [DOCS] Verify archived dependency snapshot
+- [fb4fbca](https://github.com/aashgaurav/silverbullet/commit/fb4fbca) — [DOCS] Mark S-20261220-2 awaiting sign-off
+- [8c75d68](https://github.com/aashgaurav/silverbullet/commit/8c75d68) — [DOCS] S-20261220-2 final
+- [a53e576](https://github.com/aashgaurav/silverbullet/commit/a53e576) — [DOCS] S-20261220-2 release status
+- [6360e52](https://github.com/aashgaurav/silverbullet/commit/6360e52) — Release S-20261220-2: T64, T71, T73, T81, T85
+
 ## Related pages
 
 - [Home](Home)
+- [S-20261220-2 changelog](https://github.com/aashgaurav/silverbullet/blob/main/docs/CHANGELOG.md#s-20261220-2---released-2026-12-20-tag-s-20261220-2)
 - [S-20261220 changelog](https://github.com/aashgaurav/silverbullet/blob/main/docs/CHANGELOG.md#s-20261220---released-2026-12-20-tag-s-20261220)
 
-Last updated: S-20261220
+Last updated: S-20261220-2
