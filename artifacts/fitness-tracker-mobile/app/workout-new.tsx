@@ -234,7 +234,7 @@ function SetRow({
   colors: ReturnType<typeof useColors>;
 }) {
   return (
-    <View style={[styles.setRow, set.done && { opacity: 0.5 }]}>
+    <View style={styles.setRow}>
       <Text style={[styles.setNum, { color: colors.mutedForeground }]}>
         {setIndex + 1}
       </Text>
@@ -1804,8 +1804,9 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     paddingHorizontal: 8,
     paddingVertical: 6,
-    fontSize: 14,
-    fontFamily: "Inter_400Regular",
+    fontSize: 16,
+    fontFamily: "Inter_600SemiBold",
+    fontVariant: ["tabular-nums"],
     textAlign: "center",
   },
   doneBtn: {
