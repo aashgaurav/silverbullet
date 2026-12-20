@@ -130,7 +130,7 @@ Main advanced from `5ea8eea` to `9ef88c5` and received `S-20261220`. This batch 
 - [877659a](https://github.com/aashgaurav/silverbullet/commit/877659a) — [T72] Replace Set Reorder Arrows
 - [0518b7a](https://github.com/aashgaurav/silverbullet/commit/0518b7a) — [DOCS] S-20261220 draft update
 - [cadbe71](https://github.com/aashgaurav/silverbullet/commit/cadbe71) — [DOCS] S-20261220 final
-- [9ef88c5](https://github.com/aashgaurav/silverbullet/commit/9ef88c5) — Release S-20261220
+- [9ef88c5](https://github.com/aashgaurav/silverbullet/commit/9ef88c5) — Release S-20261220: T53, T65, T66, T72 mobile readability, project task 72 Replace Set Reorder Arrows
 
 ## Related pages
 
