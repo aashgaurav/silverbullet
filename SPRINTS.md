@@ -1,10 +1,10 @@
 # Sprints
 
-## S-20261220 - In progress
+## S-20261220 - Released
 
 - Tasks: T53, T65, T66, T72 (mobile readability fix), project task #72 (Replace Set Reorder Arrows)
-- Started: 2026-12-20
-- Notes: The new drag-handle task is included in the current sprint. Task titles distinguish its project-task #72 from the earlier mobile-readability T72 entry.
+- Started: 2026-12-20   Signed off: 2026-12-20   Tag: S-20261220
+- Notes: User signed off and the sprint was merged to main. The GitHub Wiki repository was unavailable, so the released guide is in docs/wiki. Task titles distinguish its project-task #72 from the earlier mobile-readability T72 entry.
 
 ## S-20261219 - Released
 - Tasks: T48, T49, T50, T52
