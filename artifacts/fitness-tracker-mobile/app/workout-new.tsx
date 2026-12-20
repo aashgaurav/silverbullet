@@ -21,6 +21,7 @@ import {
   FlatList,
   AccessibilityInfo,
   findNodeHandle,
+  PanResponder,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -202,6 +203,7 @@ function useTimer() {
 
 function SetRow({
   setIndex,
+  setCount,
   set,
   modality,
   distanceUnit,
@@ -209,15 +211,13 @@ function SetRow({
   onRemove,
   onToggleDone,
   onDoneButtonRef,
-  onMoveUp,
-  onMoveDown,
-  canMoveUp,
-  canMoveDown,
+  onMoveTo,
   repsOnly = false,
   locked = false,
   colors,
 }: {
   setIndex: number;
+  setCount: number;
   set: WorkoutSet;
   modality: ExerciseModality;
   distanceUnit: "km" | "mi";
@@ -225,16 +225,38 @@ function SetRow({
   onRemove: () => void;
   onToggleDone: () => void;
   onDoneButtonRef: (node: any) => void;
-  onMoveUp: () => void;
-  onMoveDown: () => void;
-  canMoveUp: boolean;
-  canMoveDown: boolean;
+  onMoveTo: (targetIndex: number) => void;
   repsOnly?: boolean;
   locked?: boolean;
   colors: ReturnType<typeof useColors>;
 }) {
+  const measuredRowHeight = useRef(56);
+  const moveTo = (targetIndex: number) => {
+    if (targetIndex < 0 || targetIndex >= setCount || targetIndex === setIndex) return;
+    onMoveTo(targetIndex);
+    AccessibilityInfo.announceForAccessibility(`Set ${setIndex + 1} moved to position ${targetIndex + 1} of ${setCount}.`);
+  };
+  const reorderPanResponder = useMemo(
+    () => PanResponder.create({
+      onStartShouldSetPanResponder: () => false,
+      onMoveShouldSetPanResponder: (_, gesture) =>
+        Math.abs(gesture.dy) > 6 && Math.abs(gesture.dy) > Math.abs(gesture.dx),
+      onPanResponderRelease: (_, gesture) => {
+        const rowSteps = Math.round(gesture.dy / measuredRowHeight.current);
+        if (rowSteps !== 0) moveTo(setIndex + rowSteps);
+      },
+    }),
+    [onMoveTo, setCount, setIndex],
+  );
+
   return (
-    <View style={styles.setRow}>
+    <View
+      style={styles.setRow}
+      onLayout={(event) => {
+        const nextHeight = event.nativeEvent.layout.height;
+        if (nextHeight > 0) measuredRowHeight.current = nextHeight;
+      }}
+    >
       <Text style={[styles.setNum, { color: colors.mutedForeground }]}>
         {setIndex + 1}
       </Text>
@@ -324,13 +346,23 @@ function SetRow({
         />
       </Pressable>
       <View style={styles.setActions}>
-        <View style={styles.reorderActions}>
-        <Pressable style={styles.setActionButton} hitSlop={8} testID={`move-set-${setIndex + 1}-up`} onPress={onMoveUp} disabled={!canMoveUp} accessibilityLabel={`Move set ${setIndex + 1} up`}>
-          <Feather name="arrow-up" size={13} color={canMoveUp ? colors.mutedForeground : colors.border} />
-        </Pressable>
-        <Pressable style={styles.setActionButton} hitSlop={8} testID={`move-set-${setIndex + 1}-down`} onPress={onMoveDown} disabled={!canMoveDown} accessibilityLabel={`Move set ${setIndex + 1} down`}>
-          <Feather name="arrow-down" size={13} color={canMoveDown ? colors.mutedForeground : colors.border} />
-        </Pressable>
+        <View
+          {...reorderPanResponder.panHandlers}
+          style={styles.dragHandle}
+          testID={`drag-handle-${setIndex + 1}`}
+          accessibilityRole="button"
+          accessibilityLabel={`Reorder set ${setIndex + 1}, position ${setIndex + 1} of ${setCount}`}
+          accessibilityHint="Drag up or down to change this set’s position."
+          accessibilityActions={[
+            { name: "increment", label: "Move set up" },
+            { name: "decrement", label: "Move set down" },
+          ]}
+          onAccessibilityAction={(event) => {
+            if (event.nativeEvent.actionName === "increment") moveTo(setIndex - 1);
+            if (event.nativeEvent.actionName === "decrement") moveTo(setIndex + 1);
+          }}
+        >
+          <MaterialCommunityIcons name="drag" size={18} color={colors.mutedForeground} />
         </View>
         <View style={[styles.removeAction, { borderLeftColor: colors.border }]}>
         <Pressable style={styles.setActionButton} hitSlop={8} testID={`remove-set-${setIndex + 1}`} onPress={onRemove} disabled={locked} accessibilityLabel={`Remove set ${setIndex + 1}`}>
@@ -904,13 +936,13 @@ export default function WorkoutNewScreen() {
     if (!wasDone && setupType === "strength") startRestTimer();
   };
 
-  const moveSet = (blockIdx: number, setIdx: number, direction: -1 | 1) => {
+  const moveSet = (blockIdx: number, from: number, to: number) => {
     setBlocks((prev) => {
       const updated = [...prev];
       const sets = [...updated[blockIdx].sets];
-      const destination = setIdx + direction;
-      if (destination < 0 || destination >= sets.length) return prev;
-      [sets[setIdx], sets[destination]] = [sets[destination], sets[setIdx]];
+      if (from < 0 || from >= sets.length || to < 0 || to >= sets.length || from === to) return prev;
+      const [movedSet] = sets.splice(from, 1);
+      sets.splice(to, 0, movedSet);
       updated[blockIdx] = { ...updated[blockIdx], sets };
       return updated;
     });
@@ -1517,7 +1549,7 @@ export default function WorkoutNewScreen() {
               >
                     {setupType !== "strength" ? "" : isWeightedModality(block.modality) ? "reps" : block.modality === "cardio" ? distanceUnit : ""}
               </Text>
-              <View style={{ width: 60 }} />
+              <View style={{ width: 65 }} />
             </View>
 
             {block.sets.map((set, setIdx) => (
@@ -1535,10 +1567,8 @@ export default function WorkoutNewScreen() {
                   if (node) doneButtonRefs.current.set(key, node);
                   else doneButtonRefs.current.delete(key);
                 }}
-                onMoveUp={() => moveSet(blockIdx, setIdx, -1)}
-                onMoveDown={() => moveSet(blockIdx, setIdx, 1)}
-                canMoveUp={setIdx > 0}
-                canMoveDown={setIdx < block.sets.length - 1}
+                setCount={block.sets.length}
+                onMoveTo={(targetIndex) => moveSet(blockIdx, setIdx, targetIndex)}
                 repsOnly={setupType !== "strength"}
                 locked={isAmrapRounds && amrapExercisesConfirmed}
                 colors={colors}
@@ -1789,9 +1819,9 @@ const styles = StyleSheet.create({
     gap: 8,
     paddingVertical: 4,
   },
-  setActions: { flexDirection: "row", alignItems: "center", gap: 8 },
-  reorderActions: { flexDirection: "row", alignItems: "center", gap: 6 },
-  removeAction: { borderLeftWidth: 1, paddingLeft: 8, marginLeft: 2 },
+  setActions: { flexDirection: "row", alignItems: "center", gap: 6 },
+  dragHandle: { width: 24, height: 32, alignItems: "center", justifyContent: "center" },
+  removeAction: { borderLeftWidth: 1, paddingLeft: 6 },
   setActionButton: { width: 28, height: 32, alignItems: "center", justifyContent: "center" },
   setNum: {
     width: 24,

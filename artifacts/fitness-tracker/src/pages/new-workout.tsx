@@ -8,7 +8,7 @@ import { useLocation, useSearch } from "wouter";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Calculator, Dumbbell, Plus, Save, Trash2, X, Check, ChevronLeft, Clock, Search, Timer, ArrowDown, ArrowUp, Bell, Minus, MapPin } from "lucide-react";
+import { Calculator, Dumbbell, Plus, Save, Trash2, X, Check, ChevronLeft, Clock, Search, Timer, GripVertical, Bell, Minus, MapPin } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ExerciseCreator } from "@/components/exercise-creator";
@@ -174,7 +174,7 @@ function SetTable({
   gymProfile?: GymProfile;
   onUpdate: (gi: number, sets: SetRow[]) => void;
   onToggleSet: (gi: number, si: number) => void;
-  onMoveSet: (gi: number, si: number, direction: -1 | 1) => void;
+  onMoveSet: (gi: number, from: number, to: number) => void;
   onRemoveGroup: (gi: number) => void;
   onDoneButtonRef: (gi: number, si: number, node: HTMLButtonElement | null) => void;
   setupType: WorkoutSetup["type"];
@@ -182,6 +182,32 @@ function SetTable({
   locked?: boolean;
   repsOnly?: boolean;
 }) {
+  const [draggingSetIndex, setDraggingSetIndex] = useState<number | null>(null);
+  const activeDragIndex = useRef<number | null>(null);
+  const dragStartIndex = useRef<number | null>(null);
+  const setHandleRefs = useRef(new Map<number, HTMLButtonElement>());
+  const [reorderAnnouncement, setReorderAnnouncement] = useState("");
+
+  const finishDrag = () => {
+    const start = dragStartIndex.current;
+    const current = activeDragIndex.current;
+    if (start !== null && current !== null && start !== current) {
+      setReorderAnnouncement(`Set ${start + 1} moved to position ${current + 1}.`);
+      requestAnimationFrame(() => setHandleRefs.current.get(current)?.focus());
+    }
+    activeDragIndex.current = null;
+    dragStartIndex.current = null;
+    setDraggingSetIndex(null);
+  };
+
+  const moveSetWithKeyboard = (setIndex: number, direction: -1 | 1) => {
+    const target = setIndex + direction;
+    if (target < 0 || target >= group.sets.length) return;
+    onMoveSet(groupIndex, setIndex, target);
+    setReorderAnnouncement(`Set ${setIndex + 1} moved to position ${target + 1}.`);
+    requestAnimationFrame(() => setHandleRefs.current.get(target)?.focus());
+  };
+
   const updateSet = (si: number, field: keyof SetRow, value: SetRow[typeof field]) => {
     const next = group.sets.map((s, i) => i === si ? { ...s, [field]: value } : s);
     onUpdate(groupIndex, next);
@@ -249,7 +275,7 @@ function SetTable({
 
       <CardContent className="p-0">
         {/* Column header */}
-        <div className={`grid ${repsOnly || isDurationOnlyModality(group.modality) ? "grid-cols-[32px_1fr_48px_112px]" : "grid-cols-[32px_1fr_1fr_48px_112px]"} gap-2 px-4 py-2 text-[10px] font-black uppercase tracking-widest text-muted-foreground border-b border-border/30`}>
+        <div className={`grid ${repsOnly || isDurationOnlyModality(group.modality) ? "grid-cols-[32px_minmax(0,1fr)_48px_56px]" : "grid-cols-[32px_minmax(0,1fr)_minmax(0,1fr)_48px_56px]"} gap-2 px-4 py-2 text-[10px] font-black uppercase tracking-widest text-muted-foreground border-b border-border/30`}>
           <span className="text-center">#</span>
           <span className="text-center">{repsOnly ? "reps" : isWeightedModality(group.modality) ? "kg" : "min"}</span>
           {!repsOnly && !isDurationOnlyModality(group.modality) && <span className="text-center">{isWeightedModality(group.modality) ? "reps" : "km"}</span>}
@@ -261,7 +287,9 @@ function SetTable({
           {group.sets.map((set, si) => (
             <div
               key={si}
-              className={`grid ${repsOnly || isDurationOnlyModality(group.modality) ? "grid-cols-[32px_1fr_48px_112px]" : "grid-cols-[32px_1fr_1fr_48px_112px]"} gap-2 items-center px-4 py-2.5 transition-colors ${set.completed ? "bg-primary/5" : ""}`}
+              data-set-row={groupIndex}
+              data-set-index={si}
+              className={`grid ${repsOnly || isDurationOnlyModality(group.modality) ? "grid-cols-[32px_minmax(0,1fr)_48px_56px]" : "grid-cols-[32px_minmax(0,1fr)_minmax(0,1fr)_48px_56px]"} gap-2 items-center px-4 py-2.5 transition-colors ${set.completed ? "bg-primary/5" : ""} ${draggingSetIndex === si ? "bg-primary/10" : ""}`}
             >
               <span className={`text-center text-xs font-black ${set.completed ? "text-primary" : "text-muted-foreground"}`}>
                 {si + 1}
@@ -274,7 +302,7 @@ function SetTable({
                 onChange={e => updateSet(si, "reps", e.target.value === "" ? "" : parseInt(e.target.value))}
                 placeholder="reps"
                 disabled={locked || set.completed}
-                className="h-8 text-center font-bold text-sm bg-secondary/50 border-0 focus-visible:ring-1 disabled:opacity-50"
+                className="h-8 min-w-0 px-1 text-center font-bold text-sm bg-secondary/50 border-0 focus-visible:ring-1 disabled:opacity-50"
               /> : isWeightedModality(group.modality) ? <>
               <Input
                 data-testid={`input-workout-weight-${group.exerciseId}-${si}`}
@@ -285,7 +313,7 @@ function SetTable({
                 onChange={e => updateSet(si, "weight", e.target.value === "" ? "" : parseFloat(e.target.value))}
                 placeholder="0"
                 disabled={set.completed}
-                className="h-8 text-center font-bold text-sm bg-secondary/50 border-0 focus-visible:ring-1 disabled:opacity-50"
+                className="h-8 min-w-0 px-1 text-center font-bold text-sm bg-secondary/50 border-0 focus-visible:ring-1 disabled:opacity-50"
               />
               <Input
                 data-testid={`input-workout-reps-${group.exerciseId}-${si}`}
@@ -295,7 +323,7 @@ function SetTable({
                 onChange={e => updateSet(si, "reps", e.target.value === "" ? "" : parseInt(e.target.value))}
                 placeholder="0"
                 disabled={set.completed}
-                className="h-8 text-center font-bold text-sm bg-secondary/50 border-0 focus-visible:ring-1 disabled:opacity-50"
+                className="h-8 min-w-0 px-1 text-center font-bold text-sm bg-secondary/50 border-0 focus-visible:ring-1 disabled:opacity-50"
               />
               </> : <>
                 <Input data-testid={`input-workout-duration-${group.exerciseId}-${si}`} aria-label={`${group.exerciseName} duration minutes`} type="number" min="1" value={set.durationSeconds === "" ? "" : Math.round(set.durationSeconds / 60)} onChange={e => updateSet(si, "durationSeconds", e.target.value === "" ? "" : Number(e.target.value) * 60)} placeholder="min" disabled={set.completed} className="h-8 text-center font-bold text-sm bg-secondary/50 border-0 focus-visible:ring-1 disabled:opacity-50" />
@@ -310,20 +338,60 @@ function SetTable({
               >
                 {set.completed ? <Check className="h-3.5 w-3.5" /> : <span className="text-[10px] font-black">GO</span>}
               </Button>
-              <div className="flex items-center justify-end gap-1.5">
-                <Button variant="ghost" size="icon" aria-label={`Move set ${si + 1} up`} disabled={si === 0} className="h-7 w-7" onClick={() => onMoveSet(groupIndex, si, -1)}>
-                  <ArrowUp className="h-3 w-3" />
+              <div className="flex items-center justify-end gap-1">
+                <Button
+                  ref={(node) => {
+                    if (node) setHandleRefs.current.set(si, node);
+                    else setHandleRefs.current.delete(si);
+                  }}
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label={`Reorder set ${si + 1}. Use the up and down arrow keys to move it.`}
+                  aria-describedby={`set-reorder-instructions-${groupIndex}`}
+                  aria-keyshortcuts="ArrowUp ArrowDown"
+                  data-testid={`drag-handle-${groupIndex}-${si + 1}`}
+                  className="h-7 w-6 shrink-0 cursor-grab touch-none text-muted-foreground active:cursor-grabbing"
+                  onKeyDown={(event) => {
+                    if (event.key === "ArrowUp") {
+                      event.preventDefault();
+                      moveSetWithKeyboard(si, -1);
+                    } else if (event.key === "ArrowDown") {
+                      event.preventDefault();
+                      moveSetWithKeyboard(si, 1);
+                    }
+                  }}
+                  onPointerDown={(event) => {
+                    event.currentTarget.setPointerCapture(event.pointerId);
+                    activeDragIndex.current = si;
+                    dragStartIndex.current = si;
+                    setDraggingSetIndex(si);
+                  }}
+                  onPointerMove={(event) => {
+                    const from = activeDragIndex.current;
+                    if (from === null) return;
+                    const target = document
+                      .elementFromPoint(event.clientX, event.clientY)
+                      ?.closest<HTMLElement>("[data-set-row]");
+                    if (!target || Number(target.dataset.setRow) !== groupIndex) return;
+                    const to = Number(target.dataset.setIndex);
+                    if (!Number.isInteger(to) || to < 0 || to >= group.sets.length || to === from) return;
+                    onMoveSet(groupIndex, from, to);
+                    activeDragIndex.current = to;
+                    setDraggingSetIndex(to);
+                  }}
+                  onPointerUp={finishDrag}
+                  onPointerCancel={finishDrag}
+                  onLostPointerCapture={finishDrag}
+                >
+                  <GripVertical className="h-4 w-4" aria-hidden="true" />
                 </Button>
-                <Button variant="ghost" size="icon" aria-label={`Move set ${si + 1} down`} disabled={si === group.sets.length - 1} className="h-7 w-7" onClick={() => onMoveSet(groupIndex, si, 1)}>
-                  <ArrowDown className="h-3 w-3" />
-                </Button>
-                <span aria-hidden="true" className="mx-1 h-5 border-l border-border/70" />
                 <Button
                   variant="ghost"
                   size="icon"
                   aria-label={`Remove set ${si + 1}`}
                   disabled={locked}
-                  className="ml-1 h-7 w-7 text-destructive/40 hover:text-destructive hover:bg-destructive/10"
+                  className="h-7 w-7 text-destructive/40 hover:text-destructive hover:bg-destructive/10"
                   onClick={() => removeSet(si)}
                 >
                   <Trash2 className="h-3 w-3" />
@@ -332,6 +400,11 @@ function SetTable({
             </div>
           ))}
         </div>
+
+        <p id={`set-reorder-instructions-${groupIndex}`} className="sr-only">
+          Drag the handle to reorder this set. Focus the handle and use the up or down arrow key to move it.
+        </p>
+        <div className="sr-only" role="status" aria-live="polite">{reorderAnnouncement}</div>
 
         {isBarbellEquipment(group.equipment, group.primaryEquipment) && <BarbellPlateSetup group={group} gymProfile={gymProfile} />}
 
@@ -753,12 +826,15 @@ export default function NewWorkout() {
     setRestOpen(false);
   };
 
-  const moveSet = (gi: number, si: number, direction: -1 | 1) => {
-    const sets = [...groups[gi].sets];
-    const target = si + direction;
-    if (target < 0 || target >= sets.length) return;
-    [sets[si], sets[target]] = [sets[target], sets[si]];
-    updateGroupSets(gi, sets);
+  const moveSet = (gi: number, from: number, to: number) => {
+    setGroups((current) => {
+      const group = current[gi];
+      if (!group || from < 0 || from >= group.sets.length || to < 0 || to >= group.sets.length || from === to) return current;
+      const sets = [...group.sets];
+      const [movedSet] = sets.splice(from, 1);
+      sets.splice(to, 0, movedSet);
+      return current.map((item, index) => index === gi ? { ...item, sets } : item);
+    });
   };
 
   const formatElapsed = (secs: number) => {
