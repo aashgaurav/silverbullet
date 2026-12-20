@@ -7,6 +7,6 @@
 - [Workout logging](Workout-Logging.md) — workout formats, timed static holds, setup changes, and completed-set corrections.
 - [Main-branch history](Release-History.md) — project history and the changes included in each recorded push to `main`.
 
-Last updated: S-20261220-2 (draft)
+Last updated: S-20261220-2
 
-See the [sprint changelog](../CHANGELOG.md#s-20261220-2---final-review-signed-off-2026-12-20).
+See the [sprint changelog](../CHANGELOG.md#s-20261220-2---released-2026-12-20-tag-s-20261220-2).

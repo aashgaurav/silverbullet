@@ -42,7 +42,7 @@ Use the grip handle at the end of a set row to drag that set to a new position. 
 
 ## Related records
 
-- [Sprint S-20261220-2 changelog](../CHANGELOG.md#s-20261220-2---final-review-signed-off-2026-12-20)
+- [Sprint S-20261220-2 changelog](../CHANGELOG.md#s-20261220-2---released-2026-12-20-tag-s-20261220-2)
 - [Decision records](../DECISIONS.md)
 
 Last updated: S-20261220-2
