@@ -1,8 +1,8 @@
 # Changelog
 
-## S-20261220 - Draft, awaiting testing and sign-off
+## S-20261220 - Released 2026-12-20 (tag S-20261220)
 
-**Summary:** This sprint groups workout setup formats, completed-set corrections, mixed setup preservation, mobile set readability, and set reordering controls. The changes are on `CERT` and are not released to `main`.
+**Summary:** This sprint added workout setup formats, completed-set corrections, mixed setup preservation, and clearer mobile set values. It also replaced set reorder arrows with accessible drag handles to give weight and rep values more room on narrow screens.
 
 ### Added
 
@@ -29,4 +29,7 @@
 - `pnpm run typecheck` passed.
 - Web and mobile app typechecks passed after the drag-handle changes.
 - The focused workout setup validation and legacy compatibility test passed.
-- Manual drag, keyboard, touch, narrow-screen, and accessibility testing for the new handles is pending, as is sprint sign-off. The signed-in workout screens could not be verified in the unauthenticated preview.
+- The user confirmed T53, T65, and T66 worked correctly and signed off the sprint on 2026-12-20.
+- The user verified the narrow workout-row layout. The supplied screenshot shows 127.5 kg, 225.25 kg, and 10 reps fully visible beside the new handles.
+- Keyboard and assistive-technology actions are implemented; they were not independently tested with a connected screen reader.
+- The signed-in workout screens could not be verified in the unauthenticated preview.

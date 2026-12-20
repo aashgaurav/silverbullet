@@ -1,11 +1,11 @@
-# SilverBullet Wiki draft
+# SilverBullet user guide
 
-> Draft for sprint S-20261220. These pages are stored in the repository because the GitHub Wiki repository is not available. They are awaiting user testing and sign-off; they are not the released product guide.
+> The GitHub Wiki repository is unavailable, so this repository directory contains the released fallback documentation.
 
-## Draft pages
+## Guides
 
 - [Workout logging](Workout-Logging.md) — workout formats, setup changes, and completed-set corrections.
 
 Last updated: S-20261220
 
-See the [sprint changelog](../CHANGELOG.md#s-20261220---draft-awaiting-testing-and-sign-off).
+See the [sprint changelog](../CHANGELOG.md#s-20261220---released-2026-12-20-tag-s-20261220).

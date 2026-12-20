@@ -7,7 +7,7 @@
 - **Decision:** Store these formats at the workout level and leave existing exercise records unchanged.
 - **Reasoning:** The task description states that these formats should describe how a workout is performed rather than changing an exercise's modality.
 - **Consequences:** Workout setup configuration and results must be retained in history and exports, while legacy exercises remain readable.
-- **Status:** Draft, awaiting sign-off.
+- **Status:** Accepted.
 
 ## D-002 - Preserve each workout setup as a separate segment (S-20261220, T66)
 
@@ -16,7 +16,7 @@
 - **Decision:** Keep prior completed work in its own setup segment and apply the new format to newly logged work.
 - **Reasoning:** The task description requires each completed entry to remain in the format in which the user logged it.
 - **Consequences:** Mixed workouts need segment-to-set associations in save, history, and export flows; legacy single-setup workouts remain compatible.
-- **Status:** Draft, awaiting sign-off.
+- **Status:** Accepted.
 
 ## D-003 - Enforce the completed-workout correction window on the server (S-20261220, T65)
 
@@ -25,7 +25,7 @@
 - **Decision:** Enforce the limit using the server-recorded completion timestamp and keep older workout details read-only.
 - **Reasoning:** The task description requires the server to prevent clients from bypassing the limit.
 - **Consequences:** The correction window cannot be extended by changing the workout date; read access remains available after it closes.
-- **Status:** Draft, awaiting sign-off.
+- **Status:** Accepted.
 
 ## D-004 - Keep completed mobile set values at full contrast (S-20261220, T72)
 
@@ -34,7 +34,7 @@
 - **Decision:** Remove row-wide opacity and show numeric values with larger semibold tabular numerals.
 - **Reasoning:** The user asked for the weight and rep numbers to be readable in the mobile view.
 - **Consequences:** Completion remains indicated by the row's existing done control, while the logged values remain easier to read.
-- **Status:** Draft, awaiting sign-off.
+- **Status:** Accepted.
 
 ## D-005 - Use drag handles to reorder workout sets (S-20261220, project task #72)
 
@@ -43,4 +43,4 @@
 - **Decision:** Replace the per-set arrows with a drag handle on web and mobile, while retaining keyboard and assistive-technology movement controls.
 - **Reasoning:** The task asks to make narrow rows wide enough for complete values such as 127.5 kg and to support accessible reordering.
 - **Consequences:** Set rows gain input width; mouse, touch, keyboard, and assistive-technology interactions must continue to preserve set values and completion state.
-- **Status:** Draft, awaiting testing and sign-off.
+- **Status:** Accepted.

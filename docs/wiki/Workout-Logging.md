@@ -1,7 +1,5 @@
 # Workout logging
 
-> Draft for sprint S-20261220. Awaiting user testing and sign-off.
-
 ## Workout formats
 
 Workout setup formats describe how a workout is performed. They are separate from an exercise's modality.
@@ -32,7 +30,7 @@ Use the grip handle at the end of a set row to drag that set to a new position. 
 
 ## Related records
 
-- [Sprint S-20261220 changelog](../CHANGELOG.md#s-20261220---draft-awaiting-testing-and-sign-off)
+- [Sprint S-20261220 changelog](../CHANGELOG.md#s-20261220---released-2026-12-20-tag-s-20261220)
 - [Decision records](../DECISIONS.md)
 
 Last updated: S-20261220
