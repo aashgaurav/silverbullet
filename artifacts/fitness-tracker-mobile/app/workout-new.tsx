@@ -8,7 +8,8 @@ import {
 } from "@workspace/api-client-react";
 import { calculatePlateLoad } from "@workspace/body-composition";
 import type { GymProfile } from "@workspace/api-client-react";
-import type { WorkoutSetup } from "@workspace/api-client-react";
+import type { WorkoutSetup, WorkoutSetupSegment, WorkoutSetInput } from "@workspace/api-client-react";
+import { assembleWorkoutSetupSegments } from "@workspace/api-zod";
 import { Feather, MaterialCommunityIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { setAudioModeAsync, useAudioPlayer } from "expo-audio";
@@ -364,6 +365,9 @@ export default function WorkoutNewScreen() {
   const distanceUnit = (profile as any)?.unitSystem === "imperial" ? "mi" : "km";
 
   const [blocks, setBlocks] = useState<ExerciseBlock[]>([]);
+  const [archivedSegments, setArchivedSegments] = useState<Array<WorkoutSetupSegment & { sets: WorkoutSetInput[]; blocks: ExerciseBlock[] }>>([]);
+  const [activeSegmentId, setActiveSegmentId] = useState("segment-1");
+  const nextSegmentId = useRef(2);
   const [setupType, setSetupType] = useState<WorkoutSetup["type"]>("strength");
   const [amrapMode, setAmrapMode] = useState<"reps" | "rounds">("reps");
   const [intervalMinutes, setIntervalMinutes] = useState("1");
@@ -724,22 +728,17 @@ export default function WorkoutNewScreen() {
   };
 
   const selectSetup = (nextType: WorkoutSetup["type"]) => {
-    if (nextType === "amrap" && amrapMode === "reps" && blocks.length > 1) {
-      Alert.alert(
-        "Use one exercise?",
-        "AMRAP Reps uses one exercise. Keep the first exercise and remove the others from this workout?",
-        [
-          { text: "Cancel", style: "cancel" },
-          { text: "Keep first", onPress: () => applySetupType(nextType) },
-        ],
-      );
-      return;
-    }
     applySetupType(nextType);
   };
 
-  const applySetupType = (nextType: WorkoutSetup["type"]) => {
+  const switchSetup = (nextType: WorkoutSetup["type"], nextAmrapMode = amrapMode) => {
+    if (nextType === setupType && nextAmrapMode === amrapMode) return;
+    const previous = buildCurrentSegment();
+    if (previous.blocks.length > 0 || previous.sets.length > 0 || (previous.setup.results?.length ?? 0) > 0) {
+      setArchivedSegments((current) => [...current, previous]);
+    }
     setSetupType(nextType);
+    setAmrapMode(nextAmrapMode);
     setSetupResults([]);
     setActiveInterval(null);
     intervalDeadline.current = null;
@@ -753,26 +752,11 @@ export default function WorkoutNewScreen() {
     setForTimeRunning(false);
     forTimeCountdownDeadline.current = null;
     forTimeStart.current = null;
-    if (nextType === "strength") return;
-    setBlocks((current) => {
-      const first = current[0];
-      if (!first) return [];
-      const ladderRungs = buildLadderRungs(ladderDirection, ladderStartReps, ladderIncrement, ladderStopAt);
-      if (nextType === "emom") {
-        return current.map((block) => ({
-          ...block,
-          sets: Array.from({ length: 5 }, (_, index) => block.sets[index] ?? ({ weight: "", reps: String(defaultReps), duration: "", distance: "", done: false })),
-        }));
-      }
-      if (nextType === "amrap" && amrapMode === "reps") {
-        return [{ ...first, sets: Array.from({ length: 5 }, () => ({ weight: "", reps: "", duration: "", distance: "", done: false })) }];
-      }
-      if (nextType === "ladders") {
-        return current.map((block) => ({ ...block, sets: ladderRungs.map((reps) => ({ weight: "", reps: String(reps), duration: "", distance: "", done: false })) }));
-      }
-      return current.map((block) => ({ ...block, sets: [{ weight: "", reps: String(defaultReps), duration: "", distance: "", done: false }] }));
-    });
+    setBlocks([]);
+    setActiveSegmentId(`segment-${nextSegmentId.current++}`);
   };
+
+  const applySetupType = (nextType: WorkoutSetup["type"]) => switchSetup(nextType);
 
   const updateEmomIntervalCount = (blockIdx: number, count: number) => {
     const clampedCount = Math.max(1, Math.min(100, count));
@@ -983,20 +967,89 @@ export default function WorkoutNewScreen() {
     if (setupType === "amrap" && amrapMode === "rounds") setAmrapExercisesConfirmed(false);
   };
 
+  const serializeSegmentSet = (
+    block: ExerciseBlock,
+    set: WorkoutSet,
+    setNumber: number,
+    repsOverride?: number,
+  ): WorkoutSetInput => ({
+    exerciseId: block.exerciseId,
+    exerciseName: block.exerciseName,
+    setNumber,
+    modality: block.modality,
+    completed: true,
+    setupSegmentId: activeSegmentId,
+    ...(repsOverride != null ? { reps: repsOverride } : set.reps.trim() ? { reps: parseInt(set.reps, 10) || 0 } : {}),
+    ...(set.weight.trim() ? { weight: parseFloat(set.weight) } : {}),
+    ...(set.duration.trim() ? { durationSeconds: Math.round(parseFloat(set.duration) * 60) } : {}),
+    ...(set.distance.trim() ? { distanceKm: parseFloat(set.distance) * (distanceUnit === "mi" ? 1.609344 : 1) } : {}),
+  });
+
+  const buildCurrentSegment = (): WorkoutSetupSegment & { sets: WorkoutSetInput[]; blocks: ExerciseBlock[] } => {
+    const setup: WorkoutSetup = { type: setupType };
+    let sets: WorkoutSetInput[] = blocks.flatMap((block) => block.sets.flatMap((set, index) => set.done
+      ? [serializeSegmentSet(block, set, index + 1)]
+      : []));
+    const completedIntervals = blocks.flatMap((block) => block.sets.flatMap((set, index) => set.done
+      ? [{ kind: setupType === "emom" ? "interval" as const : "round" as const, index: index + 1, exerciseId: block.exerciseId, reps: parseInt(set.reps, 10) || 0, completed: true }]
+      : []));
+
+    if (setupType === "emom") {
+      setup.intervalSeconds = 60;
+      setup.exercises = blocks.map(({ exerciseId, exerciseName, sets: rows }) => ({ exerciseId, exerciseName, intervalCount: rows.length }));
+      setup.results = completedIntervals;
+    } else if (setupType === "amrap" && amrapMode === "reps") {
+      setup.amrapMode = amrapMode;
+      setup.intervalSeconds = Math.max(1, Number(intervalMinutes) || 1) * 60;
+      setup.exercises = blocks.slice(0, 1).map(({ exerciseId, exerciseName, sets: rows }) => ({ exerciseId, exerciseName, intervalCount: rows.length }));
+      setup.results = completedIntervals;
+    } else if (setupType === "amrap" && amrapMode === "rounds") {
+      setup.amrapMode = amrapMode;
+      setup.timeCapSeconds = Math.max(1, Number(timeCapMinutes) || 1) * 60;
+      setup.restBetweenRounds = restBetweenRounds;
+      setup.restSeconds = defaultRestSeconds;
+      setup.exercises = blocks.map(({ exerciseId, exerciseName, sets: rows }) => ({ exerciseId, exerciseName, repsTarget: parseInt(rows[0]?.reps ?? "0", 10) || defaultReps }));
+      setup.results = setupResults;
+      sets = setupResults.filter((result) => result.kind === "round" && result.completed && result.exerciseId != null).flatMap((result) => {
+        const block = blocks.find((item) => item.exerciseId === result.exerciseId);
+        return block ? [serializeSegmentSet(block, block.sets[0], result.index, result.reps ?? 0)] : [];
+      });
+    } else if (setupType === "ladders") {
+      setup.ladderDirection = ladderDirection;
+      setup.ladderStartReps = Number(ladderStartReps);
+      setup.ladderIncrement = Number(ladderIncrement);
+      setup.ladderStopAt = Number(ladderStopAt);
+      setup.exercises = blocks.map(({ exerciseId, exerciseName }) => ({ exerciseId, exerciseName }));
+      setup.results = blocks.flatMap((block) => block.sets.flatMap((set, index) => set.done
+        ? [{ kind: "rung" as const, index: index + 1, exerciseId: block.exerciseId, reps: parseInt(set.reps, 10) || 0, completed: true }]
+        : []));
+    } else if (setupType === "for-time") {
+      if (timeCapMinutes) setup.timeCapSeconds = Math.max(1, Number(timeCapMinutes)) * 60;
+      setup.restSeconds = defaultRestSeconds;
+      setup.exercises = blocks.map(({ exerciseId, exerciseName, sets: rows }) => ({ exerciseId, exerciseName, repsTarget: parseInt(rows[0]?.reps ?? "0", 10) || defaultReps }));
+      setup.results = setupResults;
+      sets = setupResults.filter((result) => result.kind === "attempt" && result.exerciseId != null).flatMap((result) => {
+        const block = blocks.find((item) => item.exerciseId === result.exerciseId);
+        return block ? [serializeSegmentSet(block, block.sets[0], result.index, result.reps ?? (parseInt(block.sets[0]?.reps ?? "0", 10) || 0))] : [];
+      });
+    }
+    return { id: activeSegmentId, setup, sets, blocks };
+  };
+
   const handleFinish = async () => {
-    if (setupType !== "strength" && blocks.length === 0) {
+    if (setupType !== "strength" && blocks.length === 0 && archivedSegments.length === 0) {
       Alert.alert("Add an exercise", "Choose at least one exercise before finishing this workout.");
       return;
     }
-    if (setupType === "amrap" && amrapMode === "rounds" && (!Number(timeCapMinutes) || Number(timeCapMinutes) <= 0)) {
+    if (blocks.length > 0 && setupType === "amrap" && amrapMode === "rounds" && (!Number(timeCapMinutes) || Number(timeCapMinutes) <= 0)) {
       Alert.alert("Add a round time cap", "AMRAP Rounds needs a per-round time cap.");
       return;
     }
-    if (setupType === "amrap" && amrapMode === "rounds" && !amrapExercisesConfirmed) {
+    if (blocks.length > 0 && setupType === "amrap" && amrapMode === "rounds" && !amrapExercisesConfirmed) {
       Alert.alert("Confirm exercises", "Confirm the exercise list before saving this AMRAP workout.");
       return;
     }
-    if (setupType === "ladders") {
+    if (blocks.length > 0 && setupType === "ladders") {
       const start = Number(ladderStartReps);
       const step = Number(ladderIncrement);
       const stop = Number(ladderStopAt);
@@ -1013,33 +1066,9 @@ export default function WorkoutNewScreen() {
         return;
       }
     }
-    const regularDoneSets = blocks.flatMap((block) =>
-      block.sets
-        .filter((s) => s.done)
-        .map((s, index) => ({
-          exerciseId: block.exerciseId,
-          exerciseName: block.exerciseName,
-          setNumber: index + 1,
-          modality: block.modality,
-          completed: true,
-          ...(isWeightedModality(block.modality)
-            ? {
-                reps: parseInt(s.reps, 10) || 0,
-                ...(s.weight.trim() ? { weight: parseFloat(s.weight) } : {}),
-              }
-            : {
-                ...(s.duration.trim()
-                  ? { durationSeconds: Math.round(parseFloat(s.duration) * 60) }
-                  : {}),
-                ...(block.modality === "cardio" && s.distance.trim()
-                  ? {
-                      distanceKm: parseFloat(s.distance) *
-                        (distanceUnit === "mi" ? 1.609344 : 1),
-                    }
-                  : {}),
-              }),
-        }))
-    );
+    const regularDoneSets = blocks.flatMap((block) => block.sets.flatMap((set, index) =>
+      set.done ? [serializeSegmentSet(block, set, index + 1)] : [],
+    ));
     let doneSets = regularDoneSets;
     const intervalKind = setupType === "emom" ? "interval" : "round";
     const completedIntervals = blocks.flatMap((block) => block.sets.flatMap((set, index) => set.done
@@ -1048,19 +1077,19 @@ export default function WorkoutNewScreen() {
     let workoutSetup: WorkoutSetup = { type: setupType };
     if (setupType === "emom") {
       doneSets = blocks.flatMap((block) => block.sets.flatMap((set, index) => set.done
-        ? [{ exerciseId: block.exerciseId, exerciseName: block.exerciseName, setNumber: index + 1, modality: block.modality, completed: true, reps: parseInt(set.reps, 10) || 0 }]
+        ? [serializeSegmentSet(block, set, index + 1)]
         : []));
       workoutSetup = { type: setupType, intervalSeconds: 60, exercises: blocks.map(({ exerciseId, exerciseName, sets }) => ({ exerciseId, exerciseName, intervalCount: sets.length })), results: completedIntervals };
     } else if (setupType === "amrap" && amrapMode === "reps") {
       doneSets = blocks.flatMap((block) => block.sets.flatMap((set, index) => set.done
-        ? [{ exerciseId: block.exerciseId, exerciseName: block.exerciseName, setNumber: index + 1, modality: block.modality, completed: true, reps: parseInt(set.reps, 10) || 0 }]
+        ? [serializeSegmentSet(block, set, index + 1)]
         : []));
       workoutSetup = { type: setupType, amrapMode, intervalSeconds: Math.max(1, Number(intervalMinutes) || 1) * 60, exercises: blocks.slice(0, 1).map(({ exerciseId, exerciseName, sets }) => ({ exerciseId, exerciseName, intervalCount: sets.length })), results: completedIntervals };
     } else if (setupType === "amrap" && amrapMode === "rounds") {
       const scores = setupResults.filter((result) => result.kind === "round" && result.completed && result.exerciseId != null);
       doneSets = scores.map((result) => {
         const block = blocks.find((item) => item.exerciseId === result.exerciseId)!;
-        return { exerciseId: block.exerciseId, exerciseName: block.exerciseName, setNumber: result.index, modality: block.modality, completed: true, reps: result.reps ?? 0 };
+        return serializeSegmentSet(block, block.sets[0], result.index, result.reps ?? 0);
       });
       workoutSetup = {
         type: setupType, amrapMode, timeCapSeconds: Math.max(1, Number(timeCapMinutes) || 1) * 60,
@@ -1070,7 +1099,7 @@ export default function WorkoutNewScreen() {
       };
     } else if (setupType === "ladders") {
       doneSets = blocks.flatMap((block) => block.sets.flatMap((set, index) => set.done
-        ? [{ exerciseId: block.exerciseId, exerciseName: block.exerciseName, setNumber: index + 1, modality: block.modality, completed: true, reps: parseInt(set.reps, 10) || 0 }]
+        ? [serializeSegmentSet(block, set, index + 1)]
         : []));
       workoutSetup = {
         type: setupType, ladderDirection, ladderStartReps: Number(ladderStartReps), ladderIncrement: Number(ladderIncrement), ladderStopAt: Number(ladderStopAt),
@@ -1083,7 +1112,7 @@ export default function WorkoutNewScreen() {
       const exerciseScores = setupResults.filter((result) => result.kind === "attempt" && result.exerciseId != null);
       doneSets = exerciseScores.map((result) => {
         const block = blocks.find((item) => item.exerciseId === result.exerciseId)!;
-        return { exerciseId: block.exerciseId, exerciseName: block.exerciseName, setNumber: result.index, modality: block.modality, completed: true, reps: result.reps ?? (parseInt(block.sets[0]?.reps ?? "0", 10) || 0) };
+        return serializeSegmentSet(block, block.sets[0], result.index, result.reps ?? (parseInt(block.sets[0]?.reps ?? "0", 10) || 0));
       });
       workoutSetup = {
         type: setupType, ...(timeCapMinutes ? { timeCapSeconds: Math.max(1, Number(timeCapMinutes)) * 60 } : {}),
@@ -1093,13 +1122,20 @@ export default function WorkoutNewScreen() {
       };
     }
 
-    if (doneSets.length === 0) {
-      Alert.alert(
-        "No sets completed",
-        "Mark at least one set as done before finishing."
-      );
+    const currentSegment = {
+      id: activeSegmentId,
+      setup: workoutSetup,
+      sets: doneSets.map((set) => ({ ...set, setupSegmentId: activeSegmentId })),
+      blocks,
+    };
+    const compiledWorkout = assembleWorkoutSetupSegments([...archivedSegments, currentSegment], workoutSetup);
+    const allDoneSets = compiledWorkout.sets;
+    const setupSegments = compiledWorkout.setupSegments;
+    if (allDoneSets.length === 0) {
+      Alert.alert("No sets completed", "Mark at least one set as done before finishing.");
       return;
     }
+    const finalWorkoutSetup = compiledWorkout.setup ?? workoutSetup;
 
     setSaving(true);
     try {
@@ -1110,8 +1146,9 @@ export default function WorkoutNewScreen() {
           gymProfileId: gymProfileId ?? undefined,
           durationMinutes: Math.max(1, Math.round(seconds / 60)),
           notes: !routineId && programName ? `Program: ${programName}` : undefined,
-          setup: workoutSetup,
-          sets: doneSets,
+          setup: finalWorkoutSetup,
+          setupSegments,
+          sets: allDoneSets,
         },
       });
       queryClient.invalidateQueries({ queryKey: ["/api/workouts"] });
@@ -1135,18 +1172,7 @@ export default function WorkoutNewScreen() {
   }, [allExercises, search]);
 
   const applyAmrapMode = (mode: "reps" | "rounds") => {
-    setAmrapMode(mode);
-    setSetupResults([]);
-    setAmrapExercisesConfirmed(false);
-    setAmrapRoundActive(false);
-    setAmrapRoundRemaining(0);
-    setAmrapRoundExpired(false);
-    amrapRoundDeadline.current = null;
-    setBlocks((current) => {
-      if (!current.length) return [];
-      if (mode === "reps") return [{ ...current[0], sets: Array.from({ length: 5 }, () => ({ weight: "", reps: "", duration: "", distance: "", done: false })) }];
-      return current.map((block) => ({ ...block, sets: [{ weight: "", reps: String(defaultReps), duration: "", distance: "", done: false }] }));
-    });
+    switchSetup("amrap", mode);
   };
   const isAmrapRounds = setupType === "amrap" && amrapMode === "rounds";
   const totalWorkoutIntervals = setupType === "emom"
@@ -1258,20 +1284,7 @@ export default function WorkoutNewScreen() {
                 testID={`amrap-mode-${mode}`}
                 accessibilityRole="button"
                 accessibilityState={{ selected }}
-                onPress={() => {
-                  if (mode === "reps" && blocks.length > 1) {
-                    Alert.alert(
-                      "Use one exercise?",
-                      "AMRAP Reps uses one exercise. Keep the first exercise and remove the others?",
-                      [
-                        { text: "Cancel", style: "cancel" },
-                        { text: "Keep first", onPress: () => applyAmrapMode(mode) },
-                      ],
-                    );
-                    return;
-                  }
-                  applyAmrapMode(mode);
-                }}
+                onPress={() => applyAmrapMode(mode)}
                 style={[styles.setupChoice, { backgroundColor: selected ? colors.primary : colors.muted, borderColor: selected ? colors.primary : colors.border }]}
               >
                 <Text style={[styles.setupChoiceText, { color: selected ? "#fff" : colors.foreground }]}>{mode === "reps" ? "Reps" : "Rounds"}</Text>
@@ -1326,7 +1339,7 @@ export default function WorkoutNewScreen() {
               style={[styles.setupInput, styles.setupInputSmall, { backgroundColor: colors.input, borderColor: colors.border, color: colors.foreground }]}
             />)}
           </View>}
-          {setupType === "ladders" && blocks.length > 0 && <Text style={[styles.setupHint, { color: colors.mutedForeground }]}>Changing the ladder updates the rung rows below.</Text>}
+          {setupType === "ladders" && blocks.length > 0 && <Text style={[styles.setupHint, { color: colors.mutedForeground }]}>Changing the ladder changes only this segment’s new rung rows.</Text>}
           {(setupType === "for-time" || (setupType === "amrap" && amrapMode === "rounds")) && <TextInput
             testID="input-mobile-workout-time-cap"
             accessibilityLabel={setupType === "for-time" ? "Time cap in minutes, optional" : "Per-round time cap in minutes"}
@@ -1385,6 +1398,21 @@ export default function WorkoutNewScreen() {
               : <Pressable testID="start-mobile-for-time" onPress={startForTimeAttempt} disabled={blocks.length === 0 || forTimeCountdown !== null} style={[styles.setupAction, { backgroundColor: colors.primary, opacity: blocks.length === 0 || forTimeCountdown !== null ? 0.55 : 1 }]}><Text style={styles.setupActionText}>Start · 3 second countdown</Text></Pressable>}
           </View>}
         </View>
+        {archivedSegments.map((segment) => (
+          <View key={segment.id} testID={`mobile-workout-segment-${segment.id}`} style={[styles.exerciseBlock, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <Text style={[styles.blockName, { color: colors.primary }]}>{segment.setup.type === "amrap" ? `AMRAP ${segment.setup.amrapMode === "rounds" ? "Rounds" : "Reps"}` : segment.setup.type.toUpperCase()} · PREVIOUS SEGMENT</Text>
+            {segment.blocks.map((block, blockIndex) => (
+              <Text key={`${block.exerciseId}-${blockIndex}`} style={[styles.setupHint, { color: colors.mutedForeground, marginTop: 8 }]}>
+                {block.exerciseName} · {block.sets.filter((set) => set.done).map((set) => [
+                  ...(set.weight.trim() ? [`${set.weight} kg`] : []),
+                  ...(set.reps.trim() ? [`${set.reps} reps`] : []),
+                  ...(set.duration.trim() ? [`${set.duration} min`] : []),
+                  ...(set.distance.trim() ? [`${set.distance} ${distanceUnit}`] : []),
+                ].join(" · ") || "Completed").join(" / ") || "No completed entries"}
+              </Text>
+            ))}
+          </View>
+        ))}
         {blocks.length === 0 && (
           <View style={styles.emptyState}>
             <MaterialCommunityIcons

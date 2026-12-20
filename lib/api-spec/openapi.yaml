@@ -1532,6 +1532,10 @@ components:
           oneOf:
             - $ref: "#/components/schemas/WorkoutSetup"
             - type: "null"
+        setupSegments:
+          type: array
+          items:
+            $ref: "#/components/schemas/WorkoutSetupSegment"
         sets:
           type: array
           items:
@@ -1566,6 +1570,8 @@ components:
           type: ["integer", "null"]
         distanceKm:
           type: ["number", "null"]
+        setupSegmentId:
+          type: string
       required: [exerciseId, setNumber, completed]
 
     WorkoutInput:
@@ -1583,6 +1589,10 @@ components:
           type: string
         setup:
           $ref: "#/components/schemas/WorkoutSetup"
+        setupSegments:
+          type: array
+          items:
+            $ref: "#/components/schemas/WorkoutSetupSegment"
         sets:
           type: array
           items:
@@ -1613,6 +1623,8 @@ components:
           type: integer
         distanceKm:
           type: number
+        setupSegmentId:
+          type: string
       required: [exerciseId, setNumber, completed]
 
     WorkoutSetup:
@@ -1662,6 +1674,16 @@ components:
           items:
             $ref: "#/components/schemas/WorkoutSetupResult"
       required: [type]
+
+    WorkoutSetupSegment:
+      type: object
+      properties:
+        id:
+          type: string
+          minLength: 1
+        setup:
+          $ref: "#/components/schemas/WorkoutSetup"
+      required: [id, setup]
 
     WorkoutSetupExercise:
       type: object

@@ -150,11 +150,17 @@ function WorkoutCard({
           ].filter(Boolean).join(" · ")}
         </Text>
       )}
-      {workoutSetupSummary(workout.setup) && (
-        <Text testID={`text-workout-setup-${workout.id}`} style={[styles.modalitySummary, { color: colors.primary }]}>
-          {workoutSetupSummary(workout.setup)}
-        </Text>
-      )}
+      {(workout.setupSegments?.length ?? 0) > 1
+        ? workout.setupSegments.map((segment: any) => (
+          <Text key={segment.id} testID={`text-workout-setup-${workout.id}-${segment.id}`} style={[styles.modalitySummary, { color: colors.primary }]}>
+            {workoutSetupSummary(segment.setup)}
+          </Text>
+        ))
+        : workoutSetupSummary(workout.setup) && (
+          <Text testID={`text-workout-setup-${workout.id}`} style={[styles.modalitySummary, { color: colors.primary }]}>
+            {workoutSetupSummary(workout.setup)}
+          </Text>
+        )}
 
       {exercises.length > 0 && (
         <View style={styles.exerciseChips}>

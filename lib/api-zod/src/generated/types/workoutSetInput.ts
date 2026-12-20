@@ -18,4 +18,5 @@ export interface WorkoutSetInput {
   modality?: WorkoutSetInputModality;
   durationSeconds?: number;
   distanceKm?: number;
+  setupSegmentId?: string;
 }

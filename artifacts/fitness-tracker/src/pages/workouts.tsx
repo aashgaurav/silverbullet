@@ -325,7 +325,9 @@ export default function Workouts() {
                           {workout.durationMinutes} min
                         </span>
                       )}
-                      {workoutSetupSummary(workout.setup) && <span data-testid={`text-workout-setup-${workout.id}`}>{workoutSetupSummary(workout.setup)}</span>}
+                      {(workout.setupSegments?.length ?? 0) > 1
+                        ? workout.setupSegments?.map((segment) => <span key={segment.id} data-testid={`text-workout-setup-${workout.id}-${segment.id}`}>{workoutSetupSummary(segment.setup)}</span>)
+                        : workoutSetupSummary(workout.setup) && <span data-testid={`text-workout-setup-${workout.id}`}>{workoutSetupSummary(workout.setup)}</span>}
                       <span className="flex items-center gap-1">
                         <Dumbbell className="h-3.5 w-3.5" />
                         {Math.round(workout.totalVolume)} kg vol

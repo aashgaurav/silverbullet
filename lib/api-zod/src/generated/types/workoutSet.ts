@@ -24,4 +24,5 @@ export interface WorkoutSet {
   durationSeconds?: number | null;
   /** @nullable */
   distanceKm?: number | null;
+  setupSegmentId?: string;
 }

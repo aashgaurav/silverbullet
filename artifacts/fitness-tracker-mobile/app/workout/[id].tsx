@@ -145,6 +145,20 @@ export default function WorkoutDetailScreen() {
         {workout.durationMinutes ? ` · ${workout.durationMinutes} min` : ""}
       </Text>
       {workout.gymProfileName && <Text style={[styles.subtitle, { color: colors.mutedForeground }]}>{workout.gymProfileName}</Text>}
+      {(workout.setupSegments?.length ?? 0) > 0 && <View testID="mobile-workout-setup-segments" style={[styles.windowNotice, { backgroundColor: colors.card, borderColor: colors.border }]}>
+        <Text style={[styles.exerciseTitle, { color: colors.foreground }]}>Workout setup segments</Text>
+        {workout.setupSegments?.map((segment) => (
+          <View key={segment.id} style={{ borderTopWidth: 1, borderTopColor: colors.border, marginTop: 10, paddingTop: 10 }}>
+            <Text style={[styles.noticeText, { color: colors.primary }]}>{segment.setup.type === "amrap" ? `AMRAP ${segment.setup.amrapMode === "rounds" ? "Rounds" : "Reps"}` : segment.setup.type.replace("-", " ").toUpperCase()}</Text>
+            {!!segment.setup.exercises?.length && <Text style={[styles.mutedSmall, { color: colors.mutedForeground }]}>{segment.setup.exercises.map((exercise) => exercise.exerciseName).join(", ")}</Text>}
+            <Text style={[styles.mutedSmall, { color: colors.mutedForeground }]}>
+              {segment.setup.results?.length
+                ? segment.setup.results.map((result) => `${result.kind} ${result.index}${result.reps == null ? "" : ` · ${result.reps} reps`}${result.elapsedSeconds == null ? "" : ` · ${result.elapsedSeconds}s`}${result.completed === false ? " · incomplete" : ""}`).join(" / ")
+                : "No scored results"}
+            </Text>
+          </View>
+        ))}
+      </View>}
 
       <View style={[styles.windowNotice, { backgroundColor: colors.card, borderColor: colors.border }]}>
         <Text style={[styles.noticeText, { color: colors.mutedForeground }]}>
@@ -191,7 +205,12 @@ export default function WorkoutDetailScreen() {
           </View>
           {exerciseSets.slice().sort((a, b) => a.setNumber - b.setNumber).map((set) => (
             <View key={`${set.exerciseId}-${set.setNumber}`} style={styles.setRow}>
-              <Text style={[styles.setValue, { color: colors.foreground }]}>{set.setNumber}</Text>
+              <View style={{ flex: 1 }}>
+                {set.setupSegmentId && <Text style={[styles.mutedSmall, { color: colors.primary }]}>{workout.setupSegments?.find((segment) => segment.id === set.setupSegmentId)?.setup.type === "amrap"
+                  ? `AMRAP ${workout.setupSegments?.find((segment) => segment.id === set.setupSegmentId)?.setup.amrapMode === "rounds" ? "Rounds" : "Reps"}`
+                  : workout.setupSegments?.find((segment) => segment.id === set.setupSegmentId)?.setup.type.replace("-", " ")}</Text>}
+                <Text style={[styles.setValue, { color: colors.foreground }]}>{set.setNumber}</Text>
+              </View>
               {canEdit ? (
                 <TextInput
                   accessibilityLabel={`Reps for set ${set.setNumber}`}

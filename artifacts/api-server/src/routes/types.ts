@@ -36,6 +36,7 @@ export interface WorkoutSet {
   modality?: ExerciseModality;
   durationSeconds?: number | null;
   distanceKm?: number | null;
+  setupSegmentId?: string;
 }
 
 export type WorkoutSetupType = "strength" | "emom" | "amrap" | "ladders" | "for-time";
@@ -66,4 +67,9 @@ export interface WorkoutSetup {
   restBetweenRounds?: boolean;
   exercises?: WorkoutSetupExercise[];
   results?: WorkoutSetupResult[];
+}
+
+export interface WorkoutSetupSegment {
+  id: string;
+  setup: WorkoutSetup;
 }

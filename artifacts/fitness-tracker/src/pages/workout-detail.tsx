@@ -202,6 +202,19 @@ export default function WorkoutDetail() {
         </div>
       </section>
 
+      {(workout.setupSegments?.length ?? 0) > 0 && <section className="space-y-3 rounded-2xl border border-border bg-card px-5 py-4" data-testid="workout-setup-segments">
+        <p className="text-[10px] font-black uppercase tracking-[.15em] text-muted-foreground">Workout setup segments</p>
+        {workout.setupSegments?.map((segment) => (
+          <div key={segment.id} className="border-t border-border/60 pt-3 first:border-0 first:pt-0">
+            <p className="text-sm font-bold capitalize">{segment.setup.type === "amrap" ? `AMRAP ${segment.setup.amrapMode === "rounds" ? "Rounds" : "Reps"}` : segment.setup.type.replace("-", " ")}</p>
+            {segment.setup.exercises?.length ? <p className="mt-1 text-xs text-muted-foreground">{segment.setup.exercises.map((exercise) => exercise.exerciseName).join(", ")}</p> : null}
+            {segment.setup.results?.length ? <p className="mt-1 text-xs text-muted-foreground">
+              {segment.setup.results.map((result) => `${result.kind} ${result.index}${result.reps == null ? "" : ` · ${result.reps} reps`}${result.elapsedSeconds == null ? "" : ` · ${formatDuration(result.elapsedSeconds)}`}${result.completed === false ? " · incomplete" : ""}`).join(" / ")}
+            </p> : <p className="mt-1 text-xs text-muted-foreground">No scored results</p>}
+          </div>
+        ))}
+      </section>}
+
       {workout.notes && !workout.notes.startsWith("Program: ") && (
         <section className="rounded-2xl border border-border bg-card px-5 py-4">
           <p className="text-[10px] font-black uppercase tracking-[.15em] text-muted-foreground">Session note</p>
@@ -234,7 +247,12 @@ export default function WorkoutDetail() {
               </div>
               {group.sets.map(({ set, index }, setIndex) => (
                 <div key={`${set.exerciseId}-${set.setNumber}-${index}`} className={`grid grid-cols-[minmax(3.5rem,0.7fr)_minmax(5rem,1fr)_minmax(5rem,1fr)_minmax(4rem,.8fr)] items-center gap-2 border-t border-border/50 px-5 py-3 sm:grid-cols-[1fr_1fr_1fr_1fr] sm:px-6 ${set.completed ? "" : "opacity-65"}`} data-testid={`row-workout-set-${groupIndex}-${setIndex}`}>
-                  <span className="font-mono text-xs font-bold text-muted-foreground">{String(set.setNumber).padStart(2, "0")}{!set.completed && <span className="ml-1 text-[9px] font-sans font-semibold">SKIP</span>}</span>
+                  <span className="font-mono text-xs font-bold text-muted-foreground">
+                    {set.setupSegmentId && <span className="block font-sans text-[8px] uppercase tracking-wide text-primary">{workout.setupSegments?.find((segment) => segment.id === set.setupSegmentId)?.setup.type === "amrap"
+                      ? `AMRAP ${workout.setupSegments?.find((segment) => segment.id === set.setupSegmentId)?.setup.amrapMode === "rounds" ? "Rounds" : "Reps"}`
+                      : workout.setupSegments?.find((segment) => segment.id === set.setupSegmentId)?.setup.type.replace("-", " ")}</span>}
+                    {String(set.setNumber).padStart(2, "0")}{!set.completed && <span className="ml-1 text-[9px] font-sans font-semibold">SKIP</span>}
+                  </span>
                   {editable ? <Input type="number" min="0" step="1" inputMode="numeric" disabled={updateWorkout.isPending} aria-label={`${group.label} set ${set.setNumber} reps`} value={set.reps ?? ""} onChange={(event) => updateSet(index, event.target.value)} className="h-9 w-full bg-background px-2 text-sm font-bold tabular-nums" data-testid={`input-reps-${groupIndex}-${setIndex}`}/> : <span className="text-sm font-bold tabular-nums">{set.reps ?? "—"}</span>}
                   <span className="text-sm font-semibold tabular-nums">{set.weight == null ? "—" : `${set.weight} kg`}</span>
                   <span className="text-right text-sm font-semibold tabular-nums">{set.rpe == null ? "—" : set.rpe}</span>

@@ -123,5 +123,6 @@ export * from './workoutSetupExercise';
 export * from './workoutSetupLadderDirection';
 export * from './workoutSetupResult';
 export * from './workoutSetupResultKind';
+export * from './workoutSetupSegment';
 export * from './workoutSetupType';
 export * from './workoutUpdate';

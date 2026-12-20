@@ -440,6 +440,12 @@ export interface WorkoutSetup {
   results?: WorkoutSetupResult[];
 }
 
+export interface WorkoutSetupSegment {
+  /** @minLength 1 */
+  id: string;
+  setup: WorkoutSetup;
+}
+
 export type WorkoutSetModality = typeof WorkoutSetModality[keyof typeof WorkoutSetModality];
 
 
@@ -475,6 +481,7 @@ export interface WorkoutSet {
   durationSeconds?: number | null;
   /** @nullable */
   distanceKm?: number | null;
+  setupSegmentId?: string;
 }
 
 export interface Workout {
@@ -493,6 +500,7 @@ export interface Workout {
   /** @nullable */
   notes?: string | null;
   setup?: WorkoutSetup | null;
+  setupSegments?: WorkoutSetupSegment[];
   sets: WorkoutSet[];
   totalVolume: number;
   createdAt: string;
@@ -527,6 +535,7 @@ export interface WorkoutSetInput {
   modality?: WorkoutSetInputModality;
   durationSeconds?: number;
   distanceKm?: number;
+  setupSegmentId?: string;
 }
 
 export interface WorkoutInput {
@@ -536,6 +545,7 @@ export interface WorkoutInput {
   durationMinutes?: number;
   notes?: string;
   setup?: WorkoutSetup;
+  setupSegments?: WorkoutSetupSegment[];
   sets?: WorkoutSetInput[];
 }
 

@@ -2,10 +2,12 @@ import assert from "node:assert/strict";
 import {
   CreateExerciseBody,
   CreateWorkoutBody,
+  GetWorkoutResponse,
   ListWorkoutsResponse,
   UpdateExerciseBody,
   UpdateWorkoutBody,
 } from "@workspace/api-zod";
+import { assembleWorkoutSetupSegments } from "@workspace/api-zod";
 import { validateWorkoutSetup } from "../lib/workout-setup";
 
 const base = { date: "2026-12-19", sets: [] };
@@ -107,6 +109,52 @@ assert.equal(UpdateWorkoutBody.safeParse({ setup: forTime }).success, true, "For
 assert.equal(validateWorkoutSetup(forTime), null);
 assert.notEqual(validateWorkoutSetup({ ...forTime, exercises: [] }), null);
 
+const strengthSegment = { id: "segment-1", setup: { type: "strength" as const } };
+const emomSegment = { id: "segment-2", setup: emom };
+const mixedWorkout = {
+  ...base,
+  setup: emomSegment.setup,
+  setupSegments: [strengthSegment, emomSegment],
+  sets: [
+    { exerciseId: 7, exerciseName: "Air Squat", setNumber: 1, reps: 10, weight: 40, completed: true, modality: "strength" as const, setupSegmentId: "segment-1" },
+    { exerciseId: 7, exerciseName: "Air Squat", setNumber: 2, reps: 12, completed: true, modality: "strength" as const, setupSegmentId: "segment-2" },
+  ],
+};
+const compiledStrengthToEmom = assembleWorkoutSetupSegments([
+  { ...strengthSegment, sets: [{ exerciseId: 7, setNumber: 1, reps: 10, weight: 50, completed: true, modality: "strength" as const, setupSegmentId: strengthSegment.id }] },
+  { ...emomSegment, sets: [{ exerciseId: 7, setNumber: 1, reps: 12, completed: true, modality: "strength" as const, setupSegmentId: emomSegment.id }] },
+]);
+assert.deepEqual(compiledStrengthToEmom.sets.map((set) => [set.setupSegmentId, set.setNumber, set.weight, set.reps]), [
+  ["segment-1", 1, 50, 10],
+  ["segment-2", 2, undefined, 12],
+], "switching Strength to EMOM preserves original set values and assigns both segments");
+const amrapSingleExerciseSegment = {
+  id: "segment-3",
+  setup: { ...amrapReps, exercises: [{ ...exercise, intervalCount: 5 }] },
+  sets: [{ exerciseId: 7, setNumber: 1, reps: 18, completed: true, modality: "strength" as const, setupSegmentId: "segment-3" }],
+};
+const formatToFormat = assembleWorkoutSetupSegments([
+  ...compiledStrengthToEmom.setupSegments.map((segment, index) => ({
+    ...segment,
+    sets: [compiledStrengthToEmom.sets[index]],
+  })),
+  amrapSingleExerciseSegment,
+]);
+assert.deepEqual(formatToFormat.setupSegments.map((segment) => segment.id), ["segment-1", "segment-2", "segment-3"]);
+assert.equal(formatToFormat.setupSegments[2].setup.exercises?.length, 1, "AMRAP Reps is isolated to its new one-exercise segment");
+assert.equal(formatToFormat.sets.length, 3, "format switching retains all earlier completed sets");
+assert.equal(formatToFormat.sets[2].setNumber, 3, "new segment entries continue set numbering for repeated exercises");
+const durationEntry = { exerciseId: 7, setNumber: 1, reps: 8, durationSeconds: 90, distanceKm: 1.25, completed: true, modality: "cardio" as const, setupSegmentId: "cardio-segment" };
+const durationRoundTrip = assembleWorkoutSetupSegments([{ id: "cardio-segment", setup: emom, sets: [durationEntry] }]);
+assert.equal(durationRoundTrip.sets[0].modality, "cardio");
+assert.equal(durationRoundTrip.sets[0].durationSeconds, 90);
+assert.equal(durationRoundTrip.sets[0].distanceKm, 1.25, "segment serialization keeps timed and distance values");
+assert.equal(CreateWorkoutBody.safeParse(mixedWorkout).success, true, "mixed segment requests accept setup-bound set entries");
+assert.equal(validateWorkoutSetup(strengthSegment.setup), null, "strength segments remain valid");
+const singleSetup = assembleWorkoutSetupSegments([{ ...emomSegment, sets: mixedWorkout.sets.slice(1) }], emomSegment.setup);
+assert.equal(singleSetup.setup?.type, "emom");
+assert.deepEqual(singleSetup.setupSegments.map((segment) => segment.id), ["segment-2"], "single-setup clients retain the legacy setup summary");
+
 const legacyHistory = ListWorkoutsResponse.parse([{
   id: 1, routineId: null, routineName: null, gymProfileId: null, gymProfileName: null,
   date: "2026-12-19", durationMinutes: null, notes: null, sets: [], totalVolume: 0, createdAt: "2026-12-19T00:00:00.000Z",
@@ -116,5 +164,20 @@ const setupHistory = ListWorkoutsResponse.parse([{
   ...legacyHistory[0], setup: emom,
 }]);
 assert.equal(setupHistory[0].setup?.results?.[0].reps, 12, "setup scores survive response validation");
+const mixedHistory = ListWorkoutsResponse.parse([{
+  ...legacyHistory[0],
+  setup: emomSegment.setup,
+  setupSegments: [strengthSegment, emomSegment],
+  sets: mixedWorkout.sets,
+}]);
+assert.deepEqual(mixedHistory[0].setupSegments?.map((segment) => segment.id), ["segment-1", "segment-2"]);
+assert.deepEqual(mixedHistory[0].sets.map((set) => set.setupSegmentId), ["segment-1", "segment-2"]);
+assert.equal(mixedHistory[0].setupSegments?.[1].setup.results?.[0].reps, 12, "segment results survive response validation");
+const createdWorkoutResponse = GetWorkoutResponse.parse({
+  id: 22, routineId: null, routineName: null, gymProfileId: null, gymProfileName: null,
+  ...mixedWorkout, totalVolume: 200, createdAt: "2026-12-19T00:00:00.000Z",
+});
+assert.deepEqual(createdWorkoutResponse.setupSegments?.map((segment) => segment.id), ["segment-1", "segment-2"]);
+assert.equal(createdWorkoutResponse.sets[1].setupSegmentId, "segment-2", "create/read response keeps setup-to-set association");
 
 console.log("Workout setup validation and legacy compatibility passed.");

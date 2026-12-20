@@ -58,6 +58,7 @@
     "zod-validation-error": "^4.0.2"
   },
   "dependencies": {
+    "@workspace/api-zod": "workspace:*",
     "expo-asset": "~58.0.21",
     "expo-audio": "~58.0.12",
     "expo-auth-session": "~58.0.20",

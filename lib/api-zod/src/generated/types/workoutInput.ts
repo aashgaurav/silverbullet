@@ -7,6 +7,7 @@
  */
 import type { WorkoutSetInput } from './workoutSetInput';
 import type { WorkoutSetup } from './workoutSetup';
+import type { WorkoutSetupSegment } from './workoutSetupSegment';
 
 export interface WorkoutInput {
   routineId?: number;
@@ -15,5 +16,6 @@ export interface WorkoutInput {
   durationMinutes?: number;
   notes?: string;
   setup?: WorkoutSetup;
+  setupSegments?: WorkoutSetupSegment[];
   sets?: WorkoutSetInput[];
 }

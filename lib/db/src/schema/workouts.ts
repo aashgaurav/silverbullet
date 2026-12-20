@@ -14,6 +14,7 @@ export const workoutsTable = pgTable("workouts", {
   durationMinutes: integer("duration_minutes"),
   notes: text("notes"),
   setup: jsonb("setup"),
+  setupSegments: jsonb("setup_segments"),
   sets: jsonb("sets").notNull().default([]),
   totalVolume: real("total_volume").notNull().default(0),
   createdAt: timestamp("created_at").notNull().defaultNow(),

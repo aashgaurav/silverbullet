@@ -13,7 +13,7 @@ import {
   UpdateWorkoutResponse,
   GetWeeklyWorkoutStatsResponse,
 } from "@workspace/api-zod";
-import type { ExerciseModality, WorkoutSet, WorkoutSetup } from "./types";
+import type { ExerciseModality, WorkoutSet, WorkoutSetup, WorkoutSetupSegment } from "./types";
 import { getOwnedWorkoutGym } from "../lib/workout-gym";
 import { validateWorkoutSetup } from "../lib/workout-setup";
 import {
@@ -134,6 +134,7 @@ router.get("/workouts", async (req, res): Promise<void> => {
     durationMinutes: w.durationMinutes ?? null,
     notes: w.notes ?? null,
     setup: (w.setup as WorkoutSetup | null) ?? null,
+    setupSegments: (w.setupSegments as WorkoutSetupSegment[] | null) ?? undefined,
     sets: normalizedSets[index],
     totalVolume: w.totalVolume ?? 0,
     createdAt: w.createdAt.toISOString(),
@@ -155,9 +156,24 @@ router.post("/workouts", async (req, res): Promise<void> => {
     res.status(400).json({ error: setupError });
     return;
   }
+  const setupSegments = (parsed.data.setupSegments as WorkoutSetupSegment[] | undefined) ?? [];
+  const segmentIds = new Set(setupSegments.map((segment) => segment.id));
+  if (segmentIds.size !== setupSegments.length || rawSets.some((set) => set.setupSegmentId != null && !segmentIds.has(set.setupSegmentId))
+    || (setupSegments.length > 0 && rawSets.some((set) => !set.setupSegmentId))) {
+    res.status(400).json({ error: "Workout sets must reference unique setup segments" });
+    return;
+  }
+  for (const segment of setupSegments) {
+    const segmentError = validateWorkoutSetup(segment.setup);
+    if (segmentError) {
+      res.status(400).json({ error: segmentError });
+      return;
+    }
+  }
   if (!await ownsExerciseIds([
     ...rawSets.map((set) => set.exerciseId),
     ...(setup?.exercises ?? []).map((exercise) => exercise.exerciseId),
+    ...setupSegments.flatMap((segment) => segment.setup.exercises?.map((exercise) => exercise.exerciseId) ?? []),
   ], userId)) {
     res.status(400).json({ error: "Workout contains an unavailable exercise" });
     return;
@@ -191,6 +207,7 @@ router.post("/workouts", async (req, res): Promise<void> => {
     durationMinutes: parsed.data.durationMinutes ?? null,
     notes: parsed.data.notes ?? null,
     setup: setup ?? null,
+    setupSegments: setupSegments.length ? setupSegments : null,
     sets: sets as unknown[],
     totalVolume,
   }).returning();
@@ -209,6 +226,7 @@ router.post("/workouts", async (req, res): Promise<void> => {
     durationMinutes: workout.durationMinutes ?? null,
     notes: workout.notes ?? null,
     setup: (workout.setup as WorkoutSetup | null) ?? null,
+    setupSegments: (workout.setupSegments as WorkoutSetupSegment[] | null) ?? undefined,
     sets: (workout.sets as WorkoutSet[]) || [],
     totalVolume: workout.totalVolume ?? 0,
     createdAt: workout.createdAt.toISOString(),
@@ -247,6 +265,7 @@ router.get("/workouts/:id", async (req, res): Promise<void> => {
     durationMinutes: workout.durationMinutes ?? null,
     notes: workout.notes ?? null,
     setup: (workout.setup as WorkoutSetup | null) ?? null,
+    setupSegments: (workout.setupSegments as WorkoutSetupSegment[] | null) ?? undefined,
     sets,
     totalVolume: workout.totalVolume ?? 0,
     createdAt: workout.createdAt.toISOString(),
@@ -367,6 +386,7 @@ router.patch("/workouts/:id", async (req, res): Promise<void> => {
     durationMinutes: workout.durationMinutes ?? null,
     notes: workout.notes ?? null,
     setup: (workout.setup as WorkoutSetup | null) ?? null,
+    setupSegments: (workout.setupSegments as WorkoutSetupSegment[] | null) ?? undefined,
     sets,
     totalVolume: workout.totalVolume ?? 0,
     createdAt: workout.createdAt.toISOString(),

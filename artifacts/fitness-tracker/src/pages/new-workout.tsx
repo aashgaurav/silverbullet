@@ -2,7 +2,8 @@ import { useState, useEffect, useRef } from "react";
 import { calculatePlateLoad } from "@workspace/body-composition";
 import { matchesExerciseSearch, useCreateWorkout, useListExercises, useGetProfile, useGetRoutine, useListGymProfiles, getGetRoutineQueryKey, getListExercisesQueryKey, getListWorkoutsQueryKey, getGetDashboardSummaryQueryKey, getGetRecentActivityQueryKey } from "@workspace/api-client-react";
 import type { Exercise, GymProfile } from "@workspace/api-client-react";
-import type { WorkoutSetup } from "@workspace/api-client-react";
+import type { WorkoutSetup, WorkoutSetupSegment, WorkoutSetInput } from "@workspace/api-client-react";
+import { assembleWorkoutSetupSegments } from "@workspace/api-zod";
 import { useLocation, useSearch } from "wouter";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -448,6 +449,9 @@ export default function NewWorkout() {
   const gymDefaultInitialized = useRef(false);
   const [duration, setDuration] = useState("");
   const [groups, setGroups] = useState<ExerciseGroup[]>([]);
+  const [archivedSegments, setArchivedSegments] = useState<Array<WorkoutSetupSegment & { sets: WorkoutSetInput[]; groups: ExerciseGroup[] }>>([]);
+  const [activeSegmentId, setActiveSegmentId] = useState("segment-1");
+  const nextSegmentId = useRef(2);
   const [setupType, setSetupType] = useState<WorkoutSetup["type"]>("strength");
   const [amrapMode, setAmrapMode] = useState<"reps" | "rounds">("reps");
   const [intervalMinutes, setIntervalMinutes] = useState("1");
@@ -932,20 +936,114 @@ export default function NewWorkout() {
   const nextAmrapRound = amrapRoundAttemptCount + 1;
   const isAmrapRounds = setupType === "amrap" && amrapMode === "rounds";
 
+  const serializeSegmentSet = (
+    group: ExerciseGroup,
+    set: SetRow,
+    setNumber: number,
+    repsOverride?: number,
+  ): WorkoutSetInput => ({
+    exerciseId: group.exerciseId,
+    exerciseName: group.exerciseName,
+    setNumber,
+    completed: true,
+    modality: group.modality,
+    setupSegmentId: activeSegmentId,
+    ...(repsOverride != null ? { reps: repsOverride } : set.reps === "" ? {} : { reps: Number(set.reps) || 0 }),
+    ...(set.weight === "" ? {} : { weight: Number(set.weight) }),
+    ...(set.durationSeconds === "" ? {} : { durationSeconds: Number(set.durationSeconds) }),
+    ...(set.distanceKm === "" ? {} : { distanceKm: Number(set.distanceKm) }),
+  });
+
+  const buildCurrentSegment = (): WorkoutSetupSegment & { sets: WorkoutSetInput[]; groups: ExerciseGroup[] } => {
+    const workoutSetup: WorkoutSetup = { type: setupType };
+    let sets: WorkoutSetInput[] = groups.flatMap((group) => group.sets.flatMap((set, index) => set.completed
+      ? [serializeSegmentSet(group, set, index + 1)]
+      : []));
+    const completedIntervals = groups.flatMap((group) => group.sets.flatMap((set, index) => set.completed
+      ? [{ kind: setupType === "emom" ? "interval" as const : "round" as const, index: index + 1, exerciseId: group.exerciseId, reps: Number(set.reps) || 0, completed: true }]
+      : []));
+
+    if (setupType === "emom") {
+      workoutSetup.intervalSeconds = 60;
+      workoutSetup.exercises = groups.map(({ exerciseId, exerciseName, sets: rows }) => ({ exerciseId, exerciseName, intervalCount: rows.length }));
+      workoutSetup.results = completedIntervals;
+    } else if (setupType === "amrap" && amrapMode === "reps") {
+      workoutSetup.amrapMode = amrapMode;
+      workoutSetup.intervalSeconds = Math.max(1, Number(intervalMinutes) || 1) * 60;
+      workoutSetup.exercises = groups.slice(0, 1).map(({ exerciseId, exerciseName, sets: rows }) => ({ exerciseId, exerciseName, intervalCount: rows.length }));
+      workoutSetup.results = completedIntervals;
+    } else if (setupType === "amrap" && amrapMode === "rounds") {
+      workoutSetup.amrapMode = amrapMode;
+      workoutSetup.timeCapSeconds = Math.max(1, Number(timeCapMinutes) || 1) * 60;
+      workoutSetup.restBetweenRounds = restBetweenRounds;
+      workoutSetup.restSeconds = defaultRestSeconds;
+      workoutSetup.exercises = groups.map(({ exerciseId, exerciseName, sets: rows }) => ({ exerciseId, exerciseName, repsTarget: Number(rows[0]?.reps) || defaultReps }));
+      workoutSetup.results = setupResults;
+      sets = setupResults.filter((result) => result.kind === "round" && result.completed && result.exerciseId != null).flatMap((result) => {
+        const group = groups.find((item) => item.exerciseId === result.exerciseId);
+        return group ? [serializeSegmentSet(group, group.sets[0], result.index, result.reps ?? 0)] : [];
+      });
+    } else if (setupType === "ladders") {
+      workoutSetup.ladderDirection = ladderDirection;
+      workoutSetup.ladderStartReps = Number(ladderStartReps);
+      workoutSetup.ladderIncrement = Number(ladderIncrement);
+      workoutSetup.ladderStopAt = Number(ladderStopAt);
+      workoutSetup.exercises = groups.map(({ exerciseId, exerciseName }) => ({ exerciseId, exerciseName }));
+      workoutSetup.results = groups.flatMap((group) => group.sets.flatMap((set, index) => set.completed
+        ? [{ kind: "rung" as const, index: index + 1, exerciseId: group.exerciseId, reps: Number(set.reps) || 0, completed: true }]
+        : []));
+    } else if (setupType === "for-time") {
+      workoutSetup.timeCapSeconds = timeCapMinutes ? Math.max(1, Number(timeCapMinutes)) * 60 : undefined;
+      workoutSetup.restSeconds = defaultRestSeconds;
+      workoutSetup.exercises = groups.map(({ exerciseId, exerciseName, sets: rows }) => ({ exerciseId, exerciseName, repsTarget: Number(rows[0]?.reps) || defaultReps }));
+      workoutSetup.results = setupResults;
+      sets = setupResults.filter((result) => result.kind === "attempt" && result.exerciseId != null).flatMap((result) => {
+        const group = groups.find((item) => item.exerciseId === result.exerciseId);
+        return group ? [serializeSegmentSet(group, group.sets[0], result.index, result.reps ?? (Number(group.sets[0]?.reps) || 0))] : [];
+      });
+    }
+    return { id: activeSegmentId, setup: workoutSetup, sets, groups };
+  };
+
+  const switchSetup = (nextType: WorkoutSetup["type"], nextAmrapMode = amrapMode) => {
+    if (nextType === setupType && nextAmrapMode === amrapMode) return;
+    const previous = buildCurrentSegment();
+    if (previous.groups.length > 0 || previous.sets.length > 0 || (previous.setup.results?.length ?? 0) > 0) {
+      setArchivedSegments((current) => [...current, previous]);
+    }
+    setSetupType(nextType);
+    setAmrapMode(nextAmrapMode);
+    setGroups([]);
+    setSetupResults([]);
+    setActiveInterval(null);
+    intervalDeadline.current = null;
+    intervalDingsPlayed.current = new Set();
+    setAmrapExercisesConfirmed(false);
+    setAmrapRoundActive(false);
+    setAmrapRoundRemaining(0);
+    setAmrapRoundExpired(false);
+    amrapRoundDeadline.current = null;
+    setForTimeCountdown(null);
+    setForTimeRunning(false);
+    forTimeCountdownDeadline.current = null;
+    forTimeStart.current = null;
+    setActiveSegmentId(`segment-${nextSegmentId.current++}`);
+  };
+
   const handleSave = () => {
-    if (setupType !== "strength" && groups.length === 0) {
+    if (setupType !== "strength" && groups.length === 0 && archivedSegments.length === 0) {
       window.alert("Add an exercise before finishing this workout.");
       return;
     }
-    if (setupType === "amrap" && amrapMode === "rounds" && (!Number(timeCapMinutes) || Number(timeCapMinutes) <= 0)) {
+    if (groups.length > 0 && setupType === "amrap" && amrapMode === "rounds" && (!Number(timeCapMinutes) || Number(timeCapMinutes) <= 0)) {
       window.alert("Enter a per-round time cap for AMRAP Rounds.");
       return;
     }
-    if (setupType === "amrap" && amrapMode === "rounds" && !amrapExercisesConfirmed) {
+    if (groups.length > 0 && setupType === "amrap" && amrapMode === "rounds" && !amrapExercisesConfirmed) {
       window.alert("Confirm the exercise list before saving this AMRAP workout.");
       return;
     }
-    if (setupType === "ladders") {
+    if (groups.length > 0 && setupType === "ladders") {
       const start = Number(ladderStartReps);
       const step = Number(ladderIncrement);
       const stop = Number(ladderStopAt);
@@ -962,106 +1060,11 @@ export default function NewWorkout() {
         return;
       }
     }
-    const flatSets: {
-      exerciseId: number;
-      exerciseName: string;
-      setNumber: number;
-      completed: boolean;
-      modality: Exercise["modality"];
-      reps?: number;
-      weight?: number;
-      durationSeconds?: number;
-      distanceKm?: number;
-    }[] = [];
-    for (const g of groups) {
-      const exerciseSets = g.sets.filter(s => s.completed);
-      exerciseSets.forEach((s, i) => {
-        flatSets.push({
-          exerciseId: g.exerciseId,
-          exerciseName: g.exerciseName,
-          setNumber: i + 1,
-          completed: true,
-          modality: g.modality,
-          ...(isWeightedModality(g.modality) ? {
-            reps: Number(s.reps) || 0,
-            ...(s.weight === "" ? {} : { weight: Number(s.weight) }),
-          } : {
-            ...(s.durationSeconds === "" ? {} : { durationSeconds: Number(s.durationSeconds) }),
-            ...(g.modality === "cardio" && s.distanceKm !== "" ? { distanceKm: Number(s.distanceKm) } : {}),
-          }),
-        });
-      });
-    }
-
-    const completedAtIntervals = groups.flatMap((group) => group.sets.flatMap((set, index) => set.completed
-      ? [{ kind: setupType === "emom" ? "interval" as const : "round" as const, index: index + 1, exerciseId: group.exerciseId, reps: Number(set.reps) || 0, completed: true }]
-      : []));
-    let workoutSetup: WorkoutSetup = { type: setupType };
-    if (setupType === "emom") {
-      flatSets.splice(0, flatSets.length, ...groups.flatMap((group) => group.sets.flatMap((set, index) => set.completed
-        ? [{ exerciseId: group.exerciseId, exerciseName: group.exerciseName, setNumber: index + 1, completed: true, modality: group.modality, reps: Number(set.reps) || 0 }]
-        : [])));
-      workoutSetup = {
-        type: setupType,
-        intervalSeconds: 60,
-        exercises: groups.map(({ exerciseId, exerciseName, sets }) => ({ exerciseId, exerciseName, intervalCount: sets.length })),
-        results: completedAtIntervals,
-      };
-    } else if (setupType === "amrap" && amrapMode === "reps") {
-      flatSets.splice(0, flatSets.length, ...groups.flatMap((group) => group.sets.flatMap((set, index) => set.completed
-        ? [{ exerciseId: group.exerciseId, exerciseName: group.exerciseName, setNumber: index + 1, completed: true, modality: group.modality, reps: Number(set.reps) || 0 }]
-        : [])));
-      workoutSetup = {
-        type: setupType,
-        amrapMode,
-        intervalSeconds: Math.max(1, Number(intervalMinutes) || 1) * 60,
-        exercises: groups.slice(0, 1).map(({ exerciseId, exerciseName, sets }) => ({ exerciseId, exerciseName, intervalCount: sets.length })),
-        results: completedAtIntervals,
-      };
-    } else if (setupType === "amrap" && amrapMode === "rounds") {
-      const roundResults = setupResults.filter((result) => result.kind === "round" && result.completed && result.exerciseId != null);
-      const roundSets = roundResults.map((result) => {
-        const group = groups.find((item) => item.exerciseId === result.exerciseId)!;
-        return {
-          exerciseId: group.exerciseId, exerciseName: group.exerciseName, setNumber: result.index,
-          completed: true, modality: group.modality, reps: result.reps ?? 0,
-        };
-      });
-      flatSets.splice(0, flatSets.length, ...roundSets);
-      workoutSetup = {
-        type: setupType, amrapMode,
-        timeCapSeconds: Math.max(1, Number(timeCapMinutes) || 1) * 60,
-        restBetweenRounds,
-        restSeconds: defaultRestSeconds,
-        exercises: groups.map(({ exerciseId, exerciseName, sets }) => ({ exerciseId, exerciseName, repsTarget: Number(sets[0]?.reps) || defaultReps })),
-        results: setupResults,
-      };
-    } else if (setupType === "ladders") {
-      const rungResults = groups.flatMap((group) => group.sets.flatMap((set, index) => set.completed
-        ? [{ kind: "rung" as const, index: index + 1, exerciseId: group.exerciseId, reps: Number(set.reps) || 0, completed: true }]
-        : []));
-      flatSets.splice(0, flatSets.length, ...groups.flatMap((group) => group.sets.flatMap((set, index) => set.completed
-        ? [{ exerciseId: group.exerciseId, exerciseName: group.exerciseName, setNumber: index + 1, completed: true, modality: group.modality, reps: Number(set.reps) || 0 }]
-        : [])));
-      workoutSetup = {
-        type: setupType, ladderDirection, ladderStartReps: Number(ladderStartReps), ladderIncrement: Number(ladderIncrement), ladderStopAt: Number(ladderStopAt),
-        exercises: groups.map(({ exerciseId, exerciseName }) => ({ exerciseId, exerciseName })),
-        results: rungResults,
-      };
-    } else if (setupType === "for-time") {
-      const attemptResults = setupResults.filter((result) => result.kind === "attempt");
-      flatSets.splice(0, flatSets.length, ...attemptResults.filter((result) => result.exerciseId != null).map((result) => {
-        const group = groups.find((item) => item.exerciseId === result.exerciseId)!;
-        return { exerciseId: group.exerciseId, exerciseName: group.exerciseName, setNumber: result.index, completed: true, modality: group.modality, reps: result.reps ?? (Number(group.sets[0]?.reps) || 0) };
-      }));
-      workoutSetup = {
-        type: setupType,
-        ...(timeCapMinutes ? { timeCapSeconds: Math.max(1, Number(timeCapMinutes)) * 60 } : {}),
-        restSeconds: defaultRestSeconds,
-        exercises: groups.map(({ exerciseId, exerciseName, sets }) => ({ exerciseId, exerciseName, repsTarget: Number(sets[0]?.reps) || defaultReps })),
-        results: setupResults,
-      };
-    }
+    const currentSegment = buildCurrentSegment();
+    const compiledWorkout = assembleWorkoutSetupSegments([...archivedSegments, currentSegment], currentSegment.setup);
+    const setupSegments = compiledWorkout.setupSegments;
+    const flatSets = compiledWorkout.sets;
+    const workoutSetup = compiledWorkout.setup ?? currentSegment.setup;
 
     createWorkout.mutate(
       {
@@ -1072,6 +1075,7 @@ export default function NewWorkout() {
           date,
           durationMinutes: parseInt(duration) || Math.round(elapsedSec / 60) || undefined,
           setup: workoutSetup,
+          setupSegments,
           sets: flatSets,
         },
       },
@@ -1266,47 +1270,7 @@ export default function NewWorkout() {
         <CardContent className="space-y-4 p-4">
           <div className="space-y-1.5">
             <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Workout Setup</label>
-            <Select value={setupType} onValueChange={(value) => {
-              const nextType = value as WorkoutSetup["type"];
-      if (nextType === "amrap" && amrapMode === "reps" && groups.length > 1
-                && !window.confirm("This setup uses one exercise. Keep the first exercise and remove the others from this workout?")) return;
-              setSetupType(nextType);
-              setSetupResults([]);
-              setActiveInterval(null);
-              intervalDeadline.current = null;
-      intervalDingsPlayed.current = new Set();
-      setAmrapExercisesConfirmed(false);
-      setAmrapRoundActive(false);
-      setAmrapRoundRemaining(0);
-      setAmrapRoundExpired(false);
-      amrapRoundDeadline.current = null;
-              setForTimeCountdown(null);
-              setForTimeRunning(false);
-              forTimeCountdownDeadline.current = null;
-              forTimeStart.current = null;
-              if (nextType === "strength") return;
-              setGroups((current) => {
-                const firstGroup = current[0];
-                if (!firstGroup) return [];
-                const ladderRungs = buildLadderRungs(ladderDirection, ladderStartReps, ladderIncrement, ladderStopAt);
-               if (nextType === "emom") {
-                 return current.map((group) => ({
-                   ...group,
-                   sets: Array.from({ length: 5 }, (_, index) => group.sets[index] ?? ({ weight: "", reps: defaultReps, durationSeconds: "", distanceKm: "", completed: false })),
-                 }));
-               }
-               if (nextType === "amrap" && amrapMode === "reps") {
-                  return [{ ...firstGroup, sets: Array.from({ length: 5 }, () => ({ weight: "", reps: "", durationSeconds: "", distanceKm: "", completed: false })) }];
-                }
-                if (nextType === "ladders") {
-                  return current.map((group) => ({ ...group, sets: ladderRungs.map((reps) => ({ weight: "", reps, durationSeconds: "", distanceKm: "", completed: false })) }));
-                }
-                return current.map((group) => ({
-                  ...group,
-                  sets: [{ weight: "", reps: defaultReps, durationSeconds: "", distanceKm: "", completed: false }],
-                }));
-              });
-            }}>
+            <Select value={setupType} onValueChange={(value) => switchSetup(value as WorkoutSetup["type"])}>
               <SelectTrigger data-testid="select-workout-setup"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="strength">Strength</SelectItem>
@@ -1319,22 +1283,7 @@ export default function NewWorkout() {
           </div>
           {setupType === "amrap" && <div className="space-y-1.5">
             <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">AMRAP Style</label>
-            <Select value={amrapMode} onValueChange={(value) => {
-              if (value === "reps" && groups.length > 1
-                && !window.confirm("AMRAP Reps uses one exercise. Keep the first exercise and remove the others?")) return;
-              setAmrapMode(value as "reps" | "rounds");
-              setSetupResults([]);
-              setAmrapExercisesConfirmed(false);
-              setAmrapRoundActive(false);
-              setAmrapRoundRemaining(0);
-              setAmrapRoundExpired(false);
-              amrapRoundDeadline.current = null;
-              setGroups((current) => {
-                if (!current.length) return [];
-                if (value === "reps") return [{ ...current[0], sets: Array.from({ length: 5 }, () => ({ weight: "", reps: "", durationSeconds: "", distanceKm: "", completed: false })) }];
-                return current.map((group) => ({ ...group, sets: [{ weight: "", reps: defaultReps, durationSeconds: "", distanceKm: "", completed: false }] }));
-              });
-            }}>
+            <Select value={amrapMode} onValueChange={(value) => switchSetup("amrap", value as "reps" | "rounds")}>
               <SelectTrigger data-testid="select-amrap-mode"><SelectValue /></SelectTrigger>
               <SelectContent><SelectItem value="reps">Reps</SelectItem><SelectItem value="rounds">Rounds</SelectItem></SelectContent>
             </Select>
@@ -1407,7 +1356,7 @@ export default function NewWorkout() {
       </Card>
 
       {/* Exercise blocks */}
-      {groups.length === 0 ? (
+      {groups.length === 0 && archivedSegments.length === 0 ? (
         <div data-testid="empty-workout-exercises" className="text-center py-14 bg-card rounded-2xl border border-dashed border-border">
           <Dumbbell className="h-10 w-10 mx-auto text-muted-foreground mb-3 opacity-20" />
           <p className="font-bold text-muted-foreground">No exercises added yet.</p>
@@ -1415,6 +1364,33 @@ export default function NewWorkout() {
         </div>
       ) : (
         <div className="space-y-4">
+          {archivedSegments.map((segment) => (
+            <Card key={segment.id} className="border-border/50 bg-muted/30" data-testid={`workout-segment-${segment.id}`}>
+              <CardContent className="space-y-2 p-4">
+                <p className="text-xs font-black uppercase tracking-widest text-primary">{segment.setup.type === "amrap" ? `AMRAP ${segment.setup.amrapMode === "rounds" ? "Rounds" : "Reps"}` : modalityLabel(segment.setup.type)} · Previous segment</p>
+                {segment.groups.map((group, groupIndex) => (
+                  <p key={`${group.exerciseId}-${groupIndex}`} className="text-sm font-semibold">
+                    {group.exerciseName} · {group.sets.filter((set) => set.completed).length} completed
+                    {group.sets.filter((set) => set.completed).map((set, setIndex) => (
+                      <span key={setIndex} className="ml-2 text-xs font-normal text-muted-foreground">
+                        {[
+                          ...(set.weight === "" ? [] : [`${set.weight} kg`]),
+                          ...(set.reps === "" ? [] : [`${set.reps} reps`]),
+                          ...(set.durationSeconds === "" ? [] : [`${set.durationSeconds} sec`]),
+                          ...(set.distanceKm === "" ? [] : [`${set.distanceKm} km`]),
+                        ].join(" · ") || "Completed"}
+                      </span>
+                    ))}
+                  </p>
+                ))}
+              </CardContent>
+            </Card>
+          ))}
+          {groups.length === 0 && <div data-testid="empty-workout-exercises" className="text-center py-8 bg-card rounded-2xl border border-dashed border-border">
+            <Dumbbell className="h-8 w-8 mx-auto text-muted-foreground mb-2 opacity-20" />
+            <p className="font-bold text-muted-foreground">No exercises in this setup yet.</p>
+            <p className="text-xs text-muted-foreground mt-1">Earlier completed work remains in the previous segments above.</p>
+          </div>}
           {groups.map((group, gi) => (
             <SetTable
               key={`${group.exerciseId}-${gi}`}
@@ -1464,7 +1440,7 @@ export default function NewWorkout() {
       />
 
       {/* Bottom save */}
-      {groups.length > 0 && (
+      {(groups.length > 0 || archivedSegments.length > 0) && (
         <div className="flex justify-center pb-4">
           <Button
             onClick={handleSave}
