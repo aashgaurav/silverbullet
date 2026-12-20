@@ -1,8 +1,8 @@
 # Changelog
 
-## S-20261220-2 - Draft (awaiting sign-off)
+## S-20261220-2 - Final review (signed off 2026-12-20)
 
-**Summary:** This draft groups personal-record celebrations, timed static-hold logging, clearer exercise-picker labels, and an archived dependency snapshot update.
+**Summary:** This sprint added workout milestone and personal-record feedback, timed static-hold logging, clearer exercise-picker labels, and a clean archived dependency snapshot.
 
 ### Added
 
@@ -28,7 +28,7 @@
 - The user verified the Task #71 workout-completion celebration and personal-record display in a screenshot.
 - `npm audit --prefix .migration-backup --package-lock-only` reported zero vulnerabilities after updating archived minimatch to 11.0.19.
 - GitHub still reports four Dependabot alerts on the default branch because the fix is only on CERT; no alerts were dismissed.
-- This sprint has not been signed off or released.
+- The user signed off the sprint on 2026-12-20. Main and the Wiki remain unchanged pending final documentation review.
 
 ## S-20261220 - Released 2026-12-20 (tag S-20261220)
 
