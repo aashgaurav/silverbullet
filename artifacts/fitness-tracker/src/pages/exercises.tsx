@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useListExercises, useCreateExercise, useDeleteExercise, useUpdateExercise, getListExercisesQueryKey } from "@workspace/api-client-react";
-import type { Exercise as ApiExercise } from "@workspace/api-client-react";
+import type { Exercise as ApiExercise, ExerciseInput } from "@workspace/api-client-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -73,14 +73,19 @@ const MODALITY_OPTIONS = [
   { label: "Yoga", value: "yoga" },
   { label: "Stretching", value: "stretching" },
   { label: "HIIT", value: "hiit" },
-  { label: "AMRAP", value: "amrap" },
-  { label: "EMOM", value: "emom" },
-  { label: "Ladders", value: "ladders" },
-  { label: "For Time", value: "for-time" },
+];
+const MODALITY_FILTER_OPTIONS = [
+  ...MODALITY_OPTIONS,
+  { label: "AMRAP · legacy", value: "amrap" },
+  { label: "EMOM · legacy", value: "emom" },
+  { label: "Ladders · legacy", value: "ladders" },
+  { label: "For Time · legacy", value: "for-time" },
+  { label: "For Time · legacy", value: "timed" },
 ];
 const CATEGORY_OPTIONS = ["compound", "isolation", "cardio", "mobility", "timed/effort"];
 const modalityLabel = (value: string) =>
-  MODALITY_OPTIONS.find((item) => item.value === value)?.label ?? (value === "timed" ? "For Time" : value);
+  MODALITY_OPTIONS.find((item) => item.value === value)?.label
+  ?? ({ amrap: "AMRAP · legacy", emom: "EMOM · legacy", ladders: "Ladders · legacy", "for-time": "For Time · legacy", timed: "For Time · legacy" }[value] ?? value);
 const categoryLabel = (value: string) =>
   value === "timed" || value === "timed/effort" ? "Timed/Effort" : value;
 const equipmentDisplayLabel = (value: string) =>
@@ -358,7 +363,7 @@ export default function Exercises() {
     muscleGroup: "chest",
     category: "compound",
     equipment: "barbell",
-    modality: "strength" as ApiExercise["modality"],
+    modality: "strength" as ExerciseInput["modality"],
     secondaryMuscles: "",
     notes: "",
   });
@@ -573,7 +578,7 @@ export default function Exercises() {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All modalities</SelectItem>
-              {MODALITY_OPTIONS.map((item) => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}
+              {MODALITY_FILTER_OPTIONS.map((item) => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}
             </SelectContent>
           </Select>
         </div>

@@ -1321,7 +1321,7 @@ components:
           type: ["string", "null"]
         modality:
           type: string
-          enum: [strength, power, cardio, hypertrophy, yoga, stretching, hiit, amrap, emom, ladders, for-time, timed]
+          enum: [strength, power, cardio, hypertrophy, yoga, stretching, hiit]
         secondaryMuscles:
           type: array
           items:
@@ -1353,7 +1353,7 @@ components:
           type: ["string", "null"]
         modality:
           type: string
-          enum: [strength, power, cardio, hypertrophy, yoga, stretching, hiit, amrap, emom, ladders, for-time, timed]
+          enum: [strength, power, cardio, hypertrophy, yoga, stretching, hiit]
         secondaryMuscles:
           type: array
           items:
@@ -1528,6 +1528,14 @@ components:
           type: ["integer", "null"]
         notes:
           type: ["string", "null"]
+        setup:
+          oneOf:
+            - $ref: "#/components/schemas/WorkoutSetup"
+            - type: "null"
+        setupSegments:
+          type: array
+          items:
+            $ref: "#/components/schemas/WorkoutSetupSegment"
         sets:
           type: array
           items:
@@ -1562,6 +1570,8 @@ components:
           type: ["integer", "null"]
         distanceKm:
           type: ["number", "null"]
+        setupSegmentId:
+          type: string
       required: [exerciseId, setNumber, completed]
 
     WorkoutInput:
@@ -1577,6 +1587,12 @@ components:
           type: integer
         notes:
           type: string
+        setup:
+          $ref: "#/components/schemas/WorkoutSetup"
+        setupSegments:
+          type: array
+          items:
+            $ref: "#/components/schemas/WorkoutSetupSegment"
         sets:
           type: array
           items:
@@ -1607,7 +1623,110 @@ components:
           type: integer
         distanceKm:
           type: number
+        setupSegmentId:
+          type: string
       required: [exerciseId, setNumber, completed]
+
+    WorkoutSetup:
+      type: object
+      properties:
+        type:
+          type: string
+          enum: [strength, emom, amrap, ladders, for-time]
+        amrapMode:
+          type: string
+          enum: [reps, rounds]
+        intervalSeconds:
+          type: integer
+          minimum: 1
+          maximum: 86400
+        ladderDirection:
+          type: string
+          enum: [ascending, descending, both]
+        ladderStartReps:
+          type: integer
+          minimum: 1
+          maximum: 100
+        ladderIncrement:
+          type: integer
+          minimum: 1
+          maximum: 100
+        ladderStopAt:
+          type: integer
+          minimum: 1
+          maximum: 100
+        timeCapSeconds:
+          type: integer
+          minimum: 1
+          maximum: 86400
+        restSeconds:
+          type: integer
+          minimum: 0
+          maximum: 3600
+        restBetweenRounds:
+          type: boolean
+        exercises:
+          type: array
+          items:
+            $ref: "#/components/schemas/WorkoutSetupExercise"
+        results:
+          type: array
+          items:
+            $ref: "#/components/schemas/WorkoutSetupResult"
+      required: [type]
+
+    WorkoutSetupSegment:
+      type: object
+      properties:
+        id:
+          type: string
+          minLength: 1
+        setup:
+          $ref: "#/components/schemas/WorkoutSetup"
+      required: [id, setup]
+
+    WorkoutSetupExercise:
+      type: object
+      properties:
+        exerciseId:
+          type: integer
+          minimum: 1
+        exerciseName:
+          type: string
+          minLength: 1
+        intervalCount:
+          type: integer
+          minimum: 1
+          maximum: 100
+        repsTarget:
+          type: integer
+          minimum: 1
+          maximum: 10000
+      required: [exerciseId, exerciseName]
+
+    WorkoutSetupResult:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum: [interval, round, rung, attempt]
+        index:
+          type: integer
+          minimum: 1
+        exerciseId:
+          type: integer
+          minimum: 1
+        reps:
+          type: integer
+          minimum: 0
+          maximum: 10000
+        elapsedSeconds:
+          type: integer
+          minimum: 0
+          maximum: 86400
+        completed:
+          type: boolean
+      required: [kind, index]
 
     WorkoutUpdate:
       type: object
@@ -1620,6 +1739,10 @@ components:
           type: integer
         notes:
           type: string
+        setup:
+          oneOf:
+            - $ref: "#/components/schemas/WorkoutSetup"
+            - type: "null"
         sets:
           type: array
           items:

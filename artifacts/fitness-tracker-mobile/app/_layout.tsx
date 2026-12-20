@@ -55,6 +55,10 @@ function AppStack() {
           presentation: "modal",
         }}
       />
+      <Stack.Screen
+        name="workout/[id]"
+        options={{ headerShown: false }}
+      />
     </Stack>
   );
 }

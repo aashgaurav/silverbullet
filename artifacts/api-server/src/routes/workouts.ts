@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { and, eq, desc, inArray, isNull, or } from "drizzle-orm";
+import { and, eq, desc, gt, inArray, isNull, lte, or } from "drizzle-orm";
 import { db, exercisesTable, workoutsTable, routinesTable } from "@workspace/db";
 import {
   CreateWorkoutBody,
@@ -13,8 +13,14 @@ import {
   UpdateWorkoutResponse,
   GetWeeklyWorkoutStatsResponse,
 } from "@workspace/api-zod";
-import type { ExerciseModality, WorkoutSet } from "./types";
+import type { ExerciseModality, WorkoutSet, WorkoutSetup, WorkoutSetupSegment } from "./types";
 import { getOwnedWorkoutGym } from "../lib/workout-gym";
+import { validateWorkoutSetup } from "../lib/workout-setup";
+import {
+  correctWorkoutSets,
+  isWorkoutSetEditable,
+  WORKOUT_SET_EDIT_WINDOW_MS,
+} from "../lib/workout-set-corrections";
 
 const router: IRouter = Router();
 
@@ -127,6 +133,8 @@ router.get("/workouts", async (req, res): Promise<void> => {
     date: w.date,
     durationMinutes: w.durationMinutes ?? null,
     notes: w.notes ?? null,
+    setup: (w.setup as WorkoutSetup | null) ?? null,
+    setupSegments: (w.setupSegments as WorkoutSetupSegment[] | null) ?? undefined,
     sets: normalizedSets[index],
     totalVolume: w.totalVolume ?? 0,
     createdAt: w.createdAt.toISOString(),
@@ -142,7 +150,31 @@ router.post("/workouts", async (req, res): Promise<void> => {
 
   const rawSets = (parsed.data.sets as WorkoutSet[]) || [];
   const userId = req.appUser!.clerkUserId;
-  if (!await ownsExerciseIds(rawSets.map((set) => set.exerciseId), userId)) {
+  const setup = parsed.data.setup as WorkoutSetup | undefined;
+  const setupError = validateWorkoutSetup(setup);
+  if (setupError) {
+    res.status(400).json({ error: setupError });
+    return;
+  }
+  const setupSegments = (parsed.data.setupSegments as WorkoutSetupSegment[] | undefined) ?? [];
+  const segmentIds = new Set(setupSegments.map((segment) => segment.id));
+  if (segmentIds.size !== setupSegments.length || rawSets.some((set) => set.setupSegmentId != null && !segmentIds.has(set.setupSegmentId))
+    || (setupSegments.length > 0 && rawSets.some((set) => !set.setupSegmentId))) {
+    res.status(400).json({ error: "Workout sets must reference unique setup segments" });
+    return;
+  }
+  for (const segment of setupSegments) {
+    const segmentError = validateWorkoutSetup(segment.setup);
+    if (segmentError) {
+      res.status(400).json({ error: segmentError });
+      return;
+    }
+  }
+  if (!await ownsExerciseIds([
+    ...rawSets.map((set) => set.exerciseId),
+    ...(setup?.exercises ?? []).map((exercise) => exercise.exerciseId),
+    ...setupSegments.flatMap((segment) => segment.setup.exercises?.map((exercise) => exercise.exerciseId) ?? []),
+  ], userId)) {
     res.status(400).json({ error: "Workout contains an unavailable exercise" });
     return;
   }
@@ -174,6 +206,8 @@ router.post("/workouts", async (req, res): Promise<void> => {
     date: (parsed.data.date ?? new Date().toISOString()).split("T")[0],
     durationMinutes: parsed.data.durationMinutes ?? null,
     notes: parsed.data.notes ?? null,
+    setup: setup ?? null,
+    setupSegments: setupSegments.length ? setupSegments : null,
     sets: sets as unknown[],
     totalVolume,
   }).returning();
@@ -191,6 +225,8 @@ router.post("/workouts", async (req, res): Promise<void> => {
     gymProfileName: workout.gymProfileName ?? null,
     durationMinutes: workout.durationMinutes ?? null,
     notes: workout.notes ?? null,
+    setup: (workout.setup as WorkoutSetup | null) ?? null,
+    setupSegments: (workout.setupSegments as WorkoutSetupSegment[] | null) ?? undefined,
     sets: (workout.sets as WorkoutSet[]) || [],
     totalVolume: workout.totalVolume ?? 0,
     createdAt: workout.createdAt.toISOString(),
@@ -228,6 +264,8 @@ router.get("/workouts/:id", async (req, res): Promise<void> => {
     gymProfileName: workout.gymProfileName ?? null,
     durationMinutes: workout.durationMinutes ?? null,
     notes: workout.notes ?? null,
+    setup: (workout.setup as WorkoutSetup | null) ?? null,
+    setupSegments: (workout.setupSegments as WorkoutSetupSegment[] | null) ?? undefined,
     sets,
     totalVolume: workout.totalVolume ?? 0,
     createdAt: workout.createdAt.toISOString(),
@@ -265,23 +303,70 @@ router.patch("/workouts/:id", async (req, res): Promise<void> => {
   if (parsed.data.date !== undefined) updateData.date = parsed.data.date;
   if (parsed.data.durationMinutes !== undefined) updateData.durationMinutes = parsed.data.durationMinutes;
   if (parsed.data.notes !== undefined) updateData.notes = parsed.data.notes;
-  if (parsed.data.sets !== undefined) {
-    const userId = req.appUser!.clerkUserId;
-    if (!await ownsExerciseIds(parsed.data.sets.map((set) => set.exerciseId), userId)) {
-      res.status(400).json({ error: "Workout contains an unavailable exercise" });
+  if (parsed.data.setup !== undefined) {
+    const setup = parsed.data.setup as WorkoutSetup | null;
+    const setupError = validateWorkoutSetup(setup);
+    if (setupError) {
+      res.status(400).json({ error: setupError });
       return;
     }
-    const [sets] = await enrichWorkoutSetGroups([parsed.data.sets as WorkoutSet[]], userId);
+    if (setup && !await ownsExerciseIds(setup.exercises?.map((exercise) => exercise.exerciseId) ?? [], req.appUser!.clerkUserId)) {
+      res.status(400).json({ error: "Workout setup contains an unavailable exercise" });
+      return;
+    }
+    updateData.setup = setup;
+  }
+  if (parsed.data.sets !== undefined) {
+    const userId = req.appUser!.clerkUserId;
+    const [existingWorkout] = await db.select({
+      createdAt: workoutsTable.createdAt,
+      sets: workoutsTable.sets,
+    }).from(workoutsTable).where(and(
+      eq(workoutsTable.id, params.data.id),
+      eq(workoutsTable.userId, userId),
+    ));
+    if (!existingWorkout) {
+      res.status(404).json({ error: "Workout not found" });
+      return;
+    }
+    if (!isWorkoutSetEditable(existingWorkout.createdAt)) {
+      res.status(403).json({ error: "Workout sets can only be edited within 48 hours of completion" });
+      return;
+    }
+    const corrected = correctWorkoutSets(
+      (existingWorkout.sets as WorkoutSet[]) || [],
+      parsed.data.sets,
+    );
+    if (!corrected.sets) {
+      res.status(400).json({ error: corrected.error });
+      return;
+    }
+    const [sets] = await enrichWorkoutSetGroups([corrected.sets], userId);
     updateData.sets = sets;
     updateData.totalVolume = calcVolume(sets);
   }
 
   const userId = req.appUser!.clerkUserId;
-  const [workout] = await db.update(workoutsTable).set(updateData).where(and(
+  const updateConditions = [
     eq(workoutsTable.id, params.data.id),
     eq(workoutsTable.userId, userId),
+  ];
+  if (parsed.data.sets !== undefined) {
+    const now = new Date();
+    updateConditions.push(gt(
+      workoutsTable.createdAt,
+      new Date(now.getTime() - WORKOUT_SET_EDIT_WINDOW_MS),
+    ));
+    updateConditions.push(lte(workoutsTable.createdAt, now));
+  }
+  const [workout] = await db.update(workoutsTable).set(updateData).where(and(
+    ...updateConditions,
   )).returning();
   if (!workout) {
+    if (parsed.data.sets !== undefined) {
+      res.status(403).json({ error: "Workout sets can only be edited within 48 hours of completion" });
+      return;
+    }
     res.status(404).json({ error: "Workout not found" });
     return;
   }
@@ -300,6 +385,8 @@ router.patch("/workouts/:id", async (req, res): Promise<void> => {
     gymProfileName: workout.gymProfileName ?? null,
     durationMinutes: workout.durationMinutes ?? null,
     notes: workout.notes ?? null,
+    setup: (workout.setup as WorkoutSetup | null) ?? null,
+    setupSegments: (workout.setupSegments as WorkoutSetupSegment[] | null) ?? undefined,
     sets,
     totalVolume: workout.totalVolume ?? 0,
     createdAt: workout.createdAt.toISOString(),

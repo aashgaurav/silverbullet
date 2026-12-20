@@ -11,6 +11,7 @@ import { Layout } from "@/components/layout";
 import NotFound from "@/pages/not-found";
 import Dashboard from "@/pages/dashboard";
 import Workouts from "@/pages/workouts";
+import WorkoutDetail from "@/pages/workout-detail";
 import NewWorkout from "@/pages/new-workout";
 import Nutrition from "@/pages/nutrition";
 import Programs from "@/pages/programs";
@@ -170,6 +171,7 @@ function AppRoutes() {
       <Route path="/sign-up/*?" component={SignUpPage}/>
       <Route path="/workouts"><ProtectedRoute><Workouts/></ProtectedRoute></Route>
       <Route path="/workouts/new"><ProtectedRoute><NewWorkout/></ProtectedRoute></Route>
+       <Route path="/workouts/:id"><ProtectedRoute><WorkoutDetail/></ProtectedRoute></Route>
       <Route path="/nutrition"><ProtectedRoute><Nutrition/></ProtectedRoute></Route>
       <Route path="/programs"><ProtectedRoute><Programs/></ProtectedRoute></Route>
       <Route path="/body"><ProtectedRoute><Body/></ProtectedRoute></Route>

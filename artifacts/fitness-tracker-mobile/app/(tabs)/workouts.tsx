@@ -15,16 +15,50 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useColors } from "@/hooks/useColors";
 import type { ExerciseModality } from "@/components/CustomExerciseModal";
+import type { WorkoutSetup } from "@workspace/api-client-react";
 
 const isWeightedModality = (modality?: ExerciseModality) =>
   modality == null || modality === "strength" || modality === "power" || modality === "hypertrophy" || modality === "ladders";
 
+function workoutSetupSummary(setup?: WorkoutSetup | null) {
+  if (!setup) return null;
+  const results = setup.results ?? [];
+  if (setup.type === "strength") return "Strength setup";
+  if (setup.type === "emom") {
+    const intervalCount = setup.exercises?.length
+      ? setup.exercises.reduce((sum, exercise) => sum + (exercise.intervalCount ?? 5), 0)
+      : 5;
+    return `EMOM · ${results.filter((item) => item.kind === "interval" && item.completed).length}/${intervalCount} intervals`;
+  }
+  if (setup.type === "amrap" && setup.amrapMode === "reps") {
+    const rounds = results.filter((item) => item.kind === "round" && item.completed);
+    const intervalCount = setup.exercises?.[0]?.intervalCount ?? 5;
+    return `AMRAP Reps · ${rounds.length}/${intervalCount} · ${rounds.reduce((sum, item) => sum + (item.reps ?? 0), 0)} reps`;
+  }
+  if (setup.type === "amrap") {
+    const rounds = new Set(results.filter((item) => item.kind === "round" && item.completed).map((item) => item.index));
+    return `AMRAP Rounds · ${rounds.size} rounds · ${Math.round((setup.timeCapSeconds ?? 0) / 60)} min cap`;
+  }
+  if (setup.type === "ladders") {
+    const rungs = results.filter((item) => item.kind === "rung" && item.completed).length;
+    const dir = setup.ladderDirection ?? "ascending";
+    if (dir === "descending") return `Ladders (Descending) · ${rungs} rungs · ${setup.ladderStartReps ?? "?"} -${setup.ladderIncrement ?? "?"} to ${setup.ladderStopAt ?? "?"}`;
+    if (dir === "both") return `Ladders (Up & Down) · ${rungs} rungs · ${setup.ladderStartReps ?? "?"} ±${setup.ladderIncrement ?? "?"} peak ${setup.ladderStopAt ?? "?"}`;
+    return `Ladders · ${rungs} rungs · ${setup.ladderStartReps ?? "?"} +${setup.ladderIncrement ?? "?"} to ${setup.ladderStopAt ?? "?"}`;
+  }
+  const attempts = results.filter((item) => item.kind === "attempt" && item.exerciseId == null && item.elapsedSeconds != null);
+  const best = attempts.length ? Math.min(...attempts.map((item) => item.elapsedSeconds!)) : null;
+  return `For Time · ${attempts.length} attempts${best === null ? "" : ` · best ${Math.floor(best / 60)}:${String(best % 60).padStart(2, "0")}`}`;
+}
+
 function WorkoutCard({
   workout,
   colors,
+  onPress,
 }: {
   workout: any;
   colors: ReturnType<typeof useColors>;
+  onPress: () => void;
 }) {
   const date = new Date(workout.date ?? workout.createdAt);
   const label = date.toLocaleDateString("en-US", {
@@ -50,7 +84,11 @@ function WorkoutCard({
     ?? (typeof workout.notes === "string" && workout.notes.startsWith("Program: ") ? workout.notes.slice(9) : "Workout");
 
   return (
-    <View
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`View ${workoutTitle} workout details`}
+      testID={`button-open-workout-${workout.id}`}
       style={[
         styles.card,
         { backgroundColor: colors.card, borderColor: colors.border },
@@ -112,6 +150,17 @@ function WorkoutCard({
           ].filter(Boolean).join(" · ")}
         </Text>
       )}
+      {(workout.setupSegments?.length ?? 0) > 1
+        ? workout.setupSegments.map((segment: any) => (
+          <Text key={segment.id} testID={`text-workout-setup-${workout.id}-${segment.id}`} style={[styles.modalitySummary, { color: colors.primary }]}>
+            {workoutSetupSummary(segment.setup)}
+          </Text>
+        ))
+        : workoutSetupSummary(workout.setup) && (
+          <Text testID={`text-workout-setup-${workout.id}`} style={[styles.modalitySummary, { color: colors.primary }]}>
+            {workoutSetupSummary(workout.setup)}
+          </Text>
+        )}
 
       {exercises.length > 0 && (
         <View style={styles.exerciseChips}>
@@ -139,7 +188,7 @@ function WorkoutCard({
           )}
         </View>
       )}
-    </View>
+    </Pressable>
   );
 }
 
@@ -199,7 +248,11 @@ export default function WorkoutsScreen() {
           data={workouts as any[]}
           keyExtractor={(item) => String(item.id)}
           renderItem={({ item }) => (
-            <WorkoutCard workout={item} colors={colors} />
+            <WorkoutCard
+              workout={item}
+              colors={colors}
+              onPress={() => router.push(`/workout/${item.id}` as any)}
+            />
           )}
           contentContainerStyle={{
             padding: 16,

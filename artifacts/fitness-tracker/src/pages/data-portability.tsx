@@ -58,9 +58,10 @@ const equipmentLabel = (value: string) =>
 const MODALITY_OPTIONS = [
   ["strength", "Strength"], ["power", "Power"], ["cardio", "Cardio"],
   ["hypertrophy", "Hypertrophy"], ["yoga", "Yoga"], ["stretching", "Stretching"],
-  ["hiit", "HIIT"], ["amrap", "AMRAP"], ["emom", "EMOM"], ["ladders", "Ladders"],
-  ["for-time", "For Time"],
+  ["hiit", "HIIT"],
 ] as const;
+const newExerciseModality = (value: string): ExerciseInput["modality"] =>
+  (MODALITY_OPTIONS.some(([modality]) => modality === value) ? value : "strength") as ExerciseInput["modality"];
 
 const TIME_SERIES_CATEGORIES: ExportCategory[] = ["workouts", "nutrition", "body_metrics", "all"];
 
@@ -210,7 +211,7 @@ export default function DataPortability() {
         name: existing.newExercise.name,
         muscleGroup: existing.newExercise.muscleGroup,
         category: existing.newExercise.category,
-        modality: existing.newExercise.modality ?? match.inferredModality,
+        modality: newExerciseModality(existing.newExercise.modality ?? match.inferredModality),
         equipment: existing.newExercise.equipment ?? "",
         secondaryMuscles: (existing.newExercise.secondaryMuscles ?? []).join(", "),
         notes: existing.newExercise.notes ?? "",
@@ -221,7 +222,7 @@ export default function DataPortability() {
         name: match.sourceName,
         muscleGroup: "",
         category: "",
-        modality: match.inferredModality,
+        modality: newExerciseModality(match.inferredModality),
         equipment: "",
         secondaryMuscles: "",
         notes: "",

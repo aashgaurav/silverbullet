@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useListWorkouts, useDeleteWorkout, useListPrograms, useListRoutines, useGetProfile, useUpdateProfile } from "@workspace/api-client-react";
+import type { WorkoutSetup } from "@workspace/api-client-react";
 import { Link } from "wouter";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -14,6 +15,36 @@ type Routine = {
   dayOfWeek?: string | null;
   exercises: { exerciseId: number; exerciseName: string; sets: number; reps?: string | null }[];
 };
+
+function workoutSetupSummary(setup?: WorkoutSetup | null): string | null {
+  if (!setup || setup.type === "strength") return setup?.type === "strength" ? "Strength setup" : null;
+  const results = setup.results ?? [];
+  if (setup.type === "emom") {
+    const intervalCount = setup.exercises?.length
+      ? setup.exercises.reduce((sum, exercise) => sum + (exercise.intervalCount ?? 5), 0)
+      : 5;
+    return `EMOM · ${results.filter((result) => result.kind === "interval" && result.completed).length}/${intervalCount} intervals completed`;
+  }
+  if (setup.type === "amrap" && setup.amrapMode === "reps") {
+    const rounds = results.filter((result) => result.kind === "round" && result.completed);
+    const intervalCount = setup.exercises?.[0]?.intervalCount ?? 5;
+    return `AMRAP Reps · ${rounds.length}/${intervalCount} intervals · ${rounds.reduce((sum, result) => sum + (result.reps ?? 0), 0)} total reps`;
+  }
+  if (setup.type === "amrap") {
+    const rounds = new Set(results.filter((result) => result.kind === "round" && result.completed).map((result) => result.index));
+    return `AMRAP Rounds · ${rounds.size} rounds · ${Math.round((setup.timeCapSeconds ?? 0) / 60)} min cap`;
+  }
+  if (setup.type === "ladders") {
+    const rungs = results.filter((result) => result.kind === "rung" && result.completed);
+    const dir = setup.ladderDirection ?? "ascending";
+    if (dir === "descending") return `Ladders (Descending) · ${rungs.length} rungs · ${setup.ladderStartReps ?? "?"} -${setup.ladderIncrement ?? "?"} to ${setup.ladderStopAt ?? "?"}`;
+    if (dir === "both") return `Ladders (Up & Down) · ${rungs.length} rungs · ${setup.ladderStartReps ?? "?"} ±${setup.ladderIncrement ?? "?"} peak ${setup.ladderStopAt ?? "?"}`;
+    return `Ladders · ${rungs.length} rungs · ${setup.ladderStartReps ?? "?"} +${setup.ladderIncrement ?? "?"} to ${setup.ladderStopAt ?? "?"}`;
+  }
+  const attempts = results.filter((result) => result.kind === "attempt" && result.exerciseId == null && result.elapsedSeconds != null);
+  const best = attempts.length ? Math.min(...attempts.map((result) => result.elapsedSeconds!)) : null;
+  return `For Time · ${attempts.length} attempt${attempts.length === 1 ? "" : "s"}${best === null ? "" : ` · best ${Math.floor(best / 60)}:${String(best % 60).padStart(2, "0")}`}`;
+}
 
 function WorkoutSettingsModal({
   open,
@@ -273,9 +304,10 @@ export default function Workouts() {
               <CardContent className="p-0">
                 <div className="p-5 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 bg-card">
                   <div>
-                    <h3 className="text-base font-black uppercase tracking-tight">
+                    <Link href={`/workouts/${workout.id}`} className="inline-flex items-center gap-2 text-base font-black uppercase tracking-tight hover:text-primary transition-colors" data-testid={`link-workout-detail-${workout.id}`}>
                       {workout.routineName || (workout.notes?.startsWith("Program: ") ? workout.notes.slice(9) : "Custom Workout")}
-                    </h3>
+                      <ChevronRight className="h-4 w-4 shrink-0"/>
+                    </Link>
                     <div className="flex items-center flex-wrap gap-3 mt-1.5 text-xs text-muted-foreground font-medium">
                       <span className="flex items-center gap-1">
                         <Calendar className="h-3.5 w-3.5" />
@@ -293,6 +325,9 @@ export default function Workouts() {
                           {workout.durationMinutes} min
                         </span>
                       )}
+                      {(workout.setupSegments?.length ?? 0) > 1
+                        ? workout.setupSegments?.map((segment) => <span key={segment.id} data-testid={`text-workout-setup-${workout.id}-${segment.id}`}>{workoutSetupSummary(segment.setup)}</span>)
+                        : workoutSetupSummary(workout.setup) && <span data-testid={`text-workout-setup-${workout.id}`}>{workoutSetupSummary(workout.setup)}</span>}
                       <span className="flex items-center gap-1">
                         <Dumbbell className="h-3.5 w-3.5" />
                         {Math.round(workout.totalVolume)} kg vol

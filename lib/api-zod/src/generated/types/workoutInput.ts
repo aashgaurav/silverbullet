@@ -6,6 +6,8 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { WorkoutSetInput } from './workoutSetInput';
+import type { WorkoutSetup } from './workoutSetup';
+import type { WorkoutSetupSegment } from './workoutSetupSegment';
 
 export interface WorkoutInput {
   routineId?: number;
@@ -13,5 +15,7 @@ export interface WorkoutInput {
   date: string;
   durationMinutes?: number;
   notes?: string;
+  setup?: WorkoutSetup;
+  setupSegments?: WorkoutSetupSegment[];
   sets?: WorkoutSetInput[];
 }

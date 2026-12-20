@@ -235,8 +235,29 @@ async function runTests() {
       date: "2026-12-10",
       durationMinutes: 52,
       notes: "Solid session",
+      setup: {
+        type: "amrap",
+        amrapMode: "reps",
+        intervalSeconds: 60,
+        exercises: [{ exerciseId: exA.id, exerciseName: exA.name }],
+        results: [{ kind: "round", index: 1, exerciseId: exA.id, reps: 14, completed: true }],
+      },
+      setupSegments: [
+        { id: "segment-strength", setup: { type: "strength" } },
+        {
+          id: "segment-amrap",
+          setup: {
+            type: "amrap",
+            amrapMode: "reps",
+            intervalSeconds: 60,
+            exercises: [{ exerciseId: exA.id, exerciseName: exA.name, intervalCount: 5 }],
+            results: [{ kind: "round", index: 1, exerciseId: exA.id, reps: 14, completed: true }],
+          },
+        },
+      ],
       sets: [
-        { exerciseId: exA.id, exerciseName: exA.name, setNumber: 1, reps: 12, weight: 12.5, rpe: 8, completed: true, modality: "strength", durationSeconds: null, distanceKm: null },
+        { exerciseId: exA.id, exerciseName: exA.name, setNumber: 1, reps: 12, weight: 12.5, rpe: 8, completed: true, modality: "strength", durationSeconds: null, distanceKm: null, setupSegmentId: "segment-strength" },
+        { exerciseId: exA.id, exerciseName: exA.name, setNumber: 2, reps: 14, weight: null, rpe: null, completed: true, modality: "strength", setupSegmentId: "segment-amrap" },
       ],
       totalVolume: 150,
     }).returning();
@@ -307,12 +328,34 @@ async function runTests() {
     assert.equal(parsedListWorkoutsA.length, 1);
     assert.equal(parsedListWorkoutsA[0].sets[0].durationSeconds, null);
     assert.equal(parsedListWorkoutsA[0].sets[0].distanceKm, null);
+    assert.equal(parsedListWorkoutsA[0].setup?.results?.[0].reps, 14);
+    assert.deepEqual(parsedListWorkoutsA[0].setupSegments?.map((segment) => segment.id), ["segment-strength", "segment-amrap"]);
+    assert.equal(parsedListWorkoutsA[0].sets[1].setupSegmentId, "segment-amrap");
 
     const exportedWorkouts = parsedAllExportA.workouts ?? [];
     assert.equal(exportedWorkouts.length, 1);
     assert.equal(exportedWorkouts[0].routineName, "Upper A");
     assert.equal(exportedWorkouts[0].sets[0].durationSeconds, null);
     assert.equal(exportedWorkouts[0].sets[0].weight, 12.5);
+    assert.equal((exportedWorkouts[0].setup as any).amrapMode, "reps");
+    assert.equal((exportedWorkouts[0].setup as any).results[0].reps, 14);
+    assert.equal((exportedWorkouts[0].setupSegments as any[]).length, 2);
+    assert.equal((exportedWorkouts[0].sets[1] as any).setupSegmentId, "segment-amrap");
+
+    const workoutCsv = await buildFitnessExport({
+      userId: userA,
+      category: "workouts",
+      format: "csv",
+      startDate: "2026-01-01",
+      endDate: "2026-12-19",
+    });
+    if (workoutCsv.kind !== "csv") throw new Error("Expected a CSV workout export");
+    assert.match(workoutCsv.csv, /"amrap"/, "CSV export includes the workout setup and results");
+    assert.match(workoutCsv.csv, /segment-strength/, "CSV export retains setup segment boundaries");
+    const workoutCsvRows = parseCsv(workoutCsv.csv) as string[][];
+    const setupSegmentColumn = workoutCsvRows[0].indexOf("setup_segment_id");
+    assert.notEqual(setupSegmentColumn, -1, "CSV export includes a set-to-segment column");
+    assert.equal(workoutCsvRows[2][setupSegmentColumn], "segment-amrap", "CSV export associates each set with its setup segment");
 
     const exportedNutrition = allExportA.payload.nutrition as any[];
     assert.equal(exportedNutrition.length, 1);

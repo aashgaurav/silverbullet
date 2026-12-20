@@ -280,6 +280,10 @@ importers:
         version: 3.1.0
 
   artifacts/fitness-tracker:
+    dependencies:
+      '@workspace/api-zod':
+        specifier: workspace:*
+        version: link:../../lib/api-zod
     devDependencies:
       '@clerk/react':
         specifier: ^6.22.2
@@ -482,6 +486,9 @@ importers:
 
   artifacts/fitness-tracker-mobile:
     dependencies:
+      '@workspace/api-zod':
+        specifier: workspace:*
+        version: link:../../lib/api-zod
       expo-asset:
         specifier: ~58.0.21
         version: 58.0.21(expo@58.1.4)(react-native@0.88.2(@babel/core@7.29.20)(@types/react@19.3.4)(react@19.3.0))(react@19.3.0)(typescript@6.0.3)
