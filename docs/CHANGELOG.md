@@ -22,9 +22,11 @@
 
 - `pnpm run typecheck` passed.
 - `pnpm --filter @workspace/scripts run test:static-holds` passed.
+- The workout-completion test passed for personal records, workout milestones, and celebration calculations.
 - The development catalog dry run listed 108 shared records before the scoped update; a follow-up query confirmed the three reported exercises now use timed modality.
 - The user verified the timed-hold duration fields and timer flow in web and mobile screenshots, and confirmed the picker labels read correctly.
-- Task #71's personal-record/milestone feedback still needs user testing. Task #73's four Dependabot alerts remain on the default branch; no alerts were dismissed.
+- The user verified the Task #71 workout-completion celebration and personal-record display in a screenshot.
+- Task #73's four Dependabot alerts remain on the default branch; no alerts were dismissed.
 - This sprint has not been signed off or released.
 
 ## S-20261220 - Released 2026-12-20 (tag S-20261220)
