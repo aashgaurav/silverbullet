@@ -1,6 +1,7 @@
 import {
   getListRoutinesQueryKey,
   matchesExerciseSearch,
+  formatExercisePickerName,
   useCreateRoutine,
   useListExercises,
   useUpdateRoutine,
@@ -247,10 +248,12 @@ export function RoutineEditorModal({
               key={exercise.id}
               testID={`routine-add-exercise-${exercise.id}`}
               onPress={() => addExercise(exercise)}
+              accessibilityRole="button"
+              accessibilityLabel={`Add ${exercise.name}`}
               style={[styles.exerciseResult, { borderBottomColor: colors.border }]}
             >
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.exerciseName, { color: colors.foreground }]}>{exercise.name}</Text>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={[styles.exerciseName, { color: colors.foreground }]}>{formatExercisePickerName(exercise.name)}</Text>
                 <Text style={[styles.exerciseMeta, { color: colors.mutedForeground }]}>
                   {exercise.muscleGroup} · {modalityLabel(exercise.modality ?? "strength")}
                 </Text>
@@ -386,7 +389,7 @@ const styles = StyleSheet.create({
   searchBar: { minHeight: 42, flexDirection: "row", alignItems: "center", gap: 8, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12 },
   searchInput: { flex: 1, fontSize: 14, fontFamily: "Inter_400Regular" },
   exerciseResult: { minHeight: 49, flexDirection: "row", alignItems: "center", justifyContent: "space-between", borderBottomWidth: StyleSheet.hairlineWidth, paddingVertical: 8 },
-  exerciseName: { fontSize: 14, fontFamily: "Inter_600SemiBold", textTransform: "capitalize" },
+  exerciseName: { flexShrink: 1, fontSize: 14, fontFamily: "Inter_600SemiBold", textTransform: "capitalize" },
   exerciseMeta: { fontSize: 12, fontFamily: "Inter_400Regular", textTransform: "capitalize", marginTop: 2 },
   createExerciseButton: { minHeight: 42, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 7, borderWidth: 1, borderStyle: "dashed", borderRadius: 10, marginBottom: 4 },
   createExerciseText: { fontSize: 13, fontFamily: "Inter_600SemiBold" },

@@ -1,5 +1,6 @@
 import {
   matchesExerciseSearch,
+  formatExercisePickerName,
   correctTimedHoldDuration,
   formatTimedHoldDuration,
   getTimedHoldCountdownCue,
@@ -1788,11 +1789,13 @@ export default function WorkoutNewScreen() {
                   { borderBottomColor: colors.border },
                 ]}
                 onPress={() => addExercise(item)}
+                accessibilityRole="button"
+                accessibilityLabel={`Add ${item.name}`}
               >
                 <Text
                   style={[styles.searchItemName, { color: colors.foreground }]}
                 >
-                  {item.name}
+                  {formatExercisePickerName(item.name)}
                 </Text>
                 <Text
                   style={[
@@ -2126,7 +2129,7 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     borderBottomWidth: 1,
   },
-  searchItemName: { fontSize: 15, fontFamily: "Inter_500Medium" },
+  searchItemName: { flexShrink: 1, fontSize: 15, fontFamily: "Inter_500Medium" },
   searchItemMeta: {
     fontSize: 12,
     fontFamily: "Inter_400Regular",

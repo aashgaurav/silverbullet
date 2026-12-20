@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { calculatePlateLoad } from "@workspace/body-composition";
-import { correctTimedHoldDuration, formatTimedHoldDuration, getTimedHoldCountdownCue, getTimedHoldElapsedSeconds, getTimedHoldStopCue, matchesExerciseSearch, useCreateWorkout, useListExercises, useGetProfile, useGetRoutine, useListGymProfiles, getGetRoutineQueryKey, getListExercisesQueryKey, getListWorkoutsQueryKey, getGetDashboardSummaryQueryKey, getGetRecentActivityQueryKey } from "@workspace/api-client-react";
+import { correctTimedHoldDuration, formatExercisePickerName, formatTimedHoldDuration, getTimedHoldCountdownCue, getTimedHoldElapsedSeconds, getTimedHoldStopCue, matchesExerciseSearch, useCreateWorkout, useListExercises, useGetProfile, useGetRoutine, useListGymProfiles, getGetRoutineQueryKey, getListExercisesQueryKey, getListWorkoutsQueryKey, getGetDashboardSummaryQueryKey, getGetRecentActivityQueryKey } from "@workspace/api-client-react";
 import type { Exercise, GymProfile, Workout } from "@workspace/api-client-react";
 import type { WorkoutSetup, WorkoutSetupSegment, WorkoutSetInput } from "@workspace/api-client-react";
 import { assembleWorkoutSetupSegments } from "@workspace/api-zod";
@@ -504,11 +504,12 @@ function ExercisePicker({
                 <button
                   data-testid={`button-select-workout-exercise-${ex.id}`}
                   key={ex.id}
-                  className="w-full text-left px-4 py-2.5 flex items-center justify-between hover:bg-primary/5 transition-colors text-sm group border-b border-border/30 last:border-0"
+                  aria-label={`Add ${ex.name}`}
+                  className="w-full text-left px-4 py-2.5 flex flex-col items-start gap-1 hover:bg-primary/5 transition-colors text-sm group border-b border-border/30 last:border-0 sm:flex-row sm:items-center sm:justify-between"
                   onMouseDown={e => { e.preventDefault(); handleAdd(ex); }}
                 >
-                  <span className="font-bold truncate">{ex.name}</span>
-                  <span className="text-[10px] text-muted-foreground font-medium ml-2 shrink-0 group-hover:text-primary">
+                  <span className="min-w-0 break-words font-bold sm:truncate" title={ex.name}>{formatExercisePickerName(ex.name)}</span>
+                  <span className="max-w-full text-[10px] text-muted-foreground font-medium sm:ml-2 sm:shrink-0 group-hover:text-primary">
                     {modalityLabel(ex.modality ?? "strength")} · {ex.muscleGroup}
                   </span>
                 </button>

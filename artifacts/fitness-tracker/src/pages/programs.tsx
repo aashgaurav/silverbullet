@@ -1,6 +1,7 @@
 import { useState } from "react";
 import {
   matchesExerciseSearch,
+  formatExercisePickerName,
   useListPrograms,
   useCreateProgram,
   useDeleteProgram,
@@ -401,9 +402,9 @@ export default function Programs() {
                       matchesExerciseSearch(exercise, exerciseSearch)
                       && !routineForm.exercises.some(item => item.exerciseId === exercise.id)
                     ).slice(0, 8).map(exercise => (
-                      <button data-testid={`button-add-routine-exercise-${exercise.id}`} key={exercise.id} type="button" className="flex w-full items-center justify-between border-b border-border/40 px-3 py-2 text-left text-sm last:border-0 hover:bg-secondary/60" onClick={() => addRoutineExercise(exercise)}>
-                        <span className="font-semibold">{exercise.name}</span>
-                        <span className="text-xs uppercase text-muted-foreground">{modalityLabel(exercise.modality)} · {exercise.muscleGroup}</span>
+                      <button data-testid={`button-add-routine-exercise-${exercise.id}`} key={exercise.id} type="button" aria-label={`Add ${exercise.name}`} className="flex w-full flex-col items-start gap-1 border-b border-border/40 px-3 py-2 text-left text-sm last:border-0 hover:bg-secondary/60 sm:flex-row sm:items-center sm:justify-between" onClick={() => addRoutineExercise(exercise)}>
+                        <span className="min-w-0 break-words font-semibold sm:truncate" title={exercise.name}>{formatExercisePickerName(exercise.name)}</span>
+                        <span className="max-w-full text-xs uppercase text-muted-foreground">{modalityLabel(exercise.modality)} · {exercise.muscleGroup}</span>
                       </button>
                     ))}
                     {!((exercises ?? []).some(exercise => matchesExerciseSearch(exercise, exerciseSearch) && !routineForm.exercises.some(item => item.exerciseId === exercise.id))) && (
