@@ -1321,7 +1321,7 @@ components:
           type: ["string", "null"]
         modality:
           type: string
-          enum: [strength, power, cardio, hypertrophy, yoga, stretching, hiit]
+          enum: [strength, power, cardio, hypertrophy, yoga, stretching, hiit, amrap, emom, ladders, for-time, timed]
         secondaryMuscles:
           type: array
           items:
@@ -1353,7 +1353,7 @@ components:
           type: ["string", "null"]
         modality:
           type: string
-          enum: [strength, power, cardio, hypertrophy, yoga, stretching, hiit]
+          enum: [strength, power, cardio, hypertrophy, yoga, stretching, hiit, amrap, emom, ladders, for-time, timed]
         secondaryMuscles:
           type: array
           items:

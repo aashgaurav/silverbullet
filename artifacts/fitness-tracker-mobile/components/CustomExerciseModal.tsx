@@ -39,6 +39,7 @@ const MODALITIES: { value: ExerciseInput["modality"]; label: string }[] = [
   { value: "yoga", label: "Yoga" },
   { value: "stretching", label: "Stretching" },
   { value: "hiit", label: "HIIT" },
+  { value: "timed", label: "Timed Hold" },
 ];
 const CATEGORY_OPTIONS = ["compound", "isolation", "cardio", "mobility", "timed/effort"];
 const defaultCategoryForModality = (value: string) => {
@@ -52,7 +53,6 @@ const LEGACY_MODALITY_LABELS: Record<string, string> = {
   emom: "EMOM · legacy",
   ladders: "Ladders · legacy",
   "for-time": "For Time · legacy",
-  timed: "For Time · legacy",
 };
 export const modalityLabel = (value: ExerciseModality) =>
   MODALITIES.find((item) => item.value === value)?.label ?? LEGACY_MODALITY_LABELS[value] ?? value;

@@ -1,5 +1,10 @@
 import {
   matchesExerciseSearch,
+  correctTimedHoldDuration,
+  formatTimedHoldDuration,
+  getTimedHoldCountdownCue,
+  getTimedHoldElapsedSeconds,
+  getTimedHoldStopCue,
   useListExercises,
   useCreateWorkout,
   useListRoutines,
@@ -211,9 +216,11 @@ function SetRow({
   onUpdate,
   onRemove,
   onToggleDone,
+  onStartTimedSet,
   onDoneButtonRef,
   onMoveTo,
   repsOnly = false,
+  timedHold = false,
   locked = false,
   colors,
 }: {
@@ -225,9 +232,11 @@ function SetRow({
   onUpdate: (f: "weight" | "reps" | "duration" | "distance", v: string) => void;
   onRemove: () => void;
   onToggleDone: () => void;
+  onStartTimedSet: () => void;
   onDoneButtonRef: (node: any) => void;
   onMoveTo: (targetIndex: number) => void;
   repsOnly?: boolean;
+  timedHold?: boolean;
   locked?: boolean;
   colors: ReturnType<typeof useColors>;
 }) {
@@ -272,6 +281,30 @@ function SetRow({
           editable={!locked}
           accessibilityLabel={`Interval ${setIndex + 1} reps`}
         />
+      ) : timedHold ? (
+        <>
+          <TextInput
+            style={[styles.setInput, { backgroundColor: colors.muted, color: colors.foreground }]}
+            placeholder="kg"
+            placeholderTextColor={colors.mutedForeground}
+            value={set.weight}
+            onChangeText={(value) => onUpdate("weight", value)}
+            keyboardType="decimal-pad"
+            accessibilityLabel="Added weight in kilograms"
+            editable={!locked}
+          />
+          <TextInput
+            style={[styles.setInput, { backgroundColor: colors.muted, color: colors.foreground }]}
+            placeholder="sec"
+            placeholderTextColor={colors.mutedForeground}
+            value={set.duration}
+            onChangeText={(value) => onUpdate("duration", value)}
+            keyboardType="numeric"
+            accessibilityLabel="Hold duration in seconds"
+            editable={!locked}
+            testID={`input-timed-duration-${setIndex + 1}`}
+          />
+        </>
       ) : isWeightedModality(modality) ? (
         <>
           <TextInput
@@ -338,10 +371,11 @@ function SetRow({
           styles.doneBtn,
           { backgroundColor: set.done ? colors.primary : colors.muted },
         ]}
-        onPress={onToggleDone}
+        onPress={timedHold && !set.done ? onStartTimedSet : onToggleDone}
+        accessibilityLabel={timedHold && !set.done ? `Start timed set ${setIndex + 1}` : `Complete set ${setIndex + 1}`}
       >
         <Feather
-          name="check"
+          name={timedHold && !set.done ? "play" : "check"}
           size={14}
           color={set.done ? "#fff" : colors.mutedForeground}
         />
@@ -434,6 +468,15 @@ export default function WorkoutNewScreen() {
   const [restOpen, setRestOpen] = useState(false);
   const [restRemaining, setRestRemaining] = useState(0);
   const restDeadline = useRef<number | null>(null);
+  const [holdTimerOpen, setHoldTimerOpen] = useState(false);
+  const [holdTimerPhase, setHoldTimerPhase] = useState<"countdown" | "running" | "stopped">("countdown");
+  const [holdCountdown, setHoldCountdown] = useState(3);
+  const [holdElapsed, setHoldElapsed] = useState(0);
+  const [holdDurationInput, setHoldDurationInput] = useState("");
+  const [activeHoldSet, setActiveHoldSet] = useState<{ blockIdx: number; setIdx: number } | null>(null);
+  const holdCountdownDeadline = useRef<number | null>(null);
+  const holdStartedAt = useRef<number | null>(null);
+  const holdCountdownDingsPlayed = useRef(new Set<number>());
   const countdownDingsPlayed = useRef(new Set<number>());
   const intervalDingsPlayed = useRef(new Set<number>());
   const amrapRoundDingsPlayed = useRef(new Set<number>());
@@ -464,7 +507,7 @@ export default function WorkoutNewScreen() {
           (e: any) => e.id === re.exerciseId
         );
         const modality: ExerciseModality = ex?.modality ?? "strength";
-        const sets = isWeightedModality(modality) ? (re.sets ?? defaultSets) : Math.max(1, re.sets ?? 1);
+        const sets = isWeightedModality(modality) || modality === "timed" ? (re.sets ?? defaultSets) : Math.max(1, re.sets ?? 1);
         const reps = re.reps ?? defaultReps;
         const distance = re.distanceKm == null
           ? ""
@@ -478,7 +521,7 @@ export default function WorkoutNewScreen() {
           sets: Array.from({ length: sets }, () => ({
             weight: "",
             reps: String(reps),
-            duration: re.durationSeconds ? String(re.durationSeconds / 60) : "",
+            duration: re.durationSeconds == null ? "" : String(modality === "timed" ? re.durationSeconds : re.durationSeconds / 60),
             distance,
             done: false,
           })),
@@ -527,6 +570,34 @@ export default function WorkoutNewScreen() {
     }, 200);
     return () => clearInterval(interval);
   }, [restOpen, bellPlayer, countdownDingOne, countdownDingTwo, countdownDingThree]);
+
+  useEffect(() => {
+    if (!holdTimerOpen || holdTimerPhase !== "countdown" || holdCountdownDeadline.current === null) return;
+    const timer = setInterval(() => {
+      const remaining = Math.max(0, Math.ceil((holdCountdownDeadline.current! - Date.now()) / 1000));
+      setHoldCountdown(remaining);
+      const cue = getTimedHoldCountdownCue(remaining);
+      if (cue?.startsWith("countdown-") && !holdCountdownDingsPlayed.current.has(remaining)) {
+        holdCountdownDingsPlayed.current.add(remaining);
+        const player = cue === "countdown-3" ? countdownDingOne : cue === "countdown-2" ? countdownDingTwo : countdownDingThree;
+        void player.seekTo(0).then(() => player.play()).catch(() => undefined);
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      }
+      if (remaining !== 0) return;
+      holdCountdownDeadline.current = null;
+      holdStartedAt.current = Date.now();
+      setHoldElapsed(0);
+      setHoldTimerPhase("running");
+      if (cue === "start-bell") playWorkoutHorn();
+    }, 80);
+    return () => clearInterval(timer);
+  }, [holdTimerOpen, holdTimerPhase, bellPlayer, countdownDingOne, countdownDingTwo, countdownDingThree]);
+
+  useEffect(() => {
+    if (!holdTimerOpen || holdTimerPhase !== "running" || holdStartedAt.current === null) return;
+    const timer = setInterval(() => setHoldElapsed(getTimedHoldElapsedSeconds(holdStartedAt.current!, Date.now())), 80);
+    return () => clearInterval(timer);
+  }, [holdTimerOpen, holdTimerPhase]);
 
   useEffect(() => {
     if (activeInterval === null || intervalDeadline.current === null) return;
@@ -675,6 +746,51 @@ export default function WorkoutNewScreen() {
     setRestRemaining(defaultRestSeconds);
     restDeadline.current = Date.now() + defaultRestSeconds * 1000;
     setRestOpen(true);
+  };
+
+  const startTimedHold = (blockIdx: number, setIdx: number) => {
+    setActiveHoldSet({ blockIdx, setIdx });
+    setHoldTimerPhase("countdown");
+    setHoldCountdown(3);
+    setHoldElapsed(0);
+    setHoldDurationInput("");
+    holdCountdownDingsPlayed.current = new Set();
+    holdStartedAt.current = null;
+    holdCountdownDeadline.current = Date.now() + 3000;
+    setHoldTimerOpen(true);
+  };
+
+  const stopTimedHold = () => {
+    if (holdTimerPhase !== "running" || holdStartedAt.current === null) return;
+    const seconds = getTimedHoldElapsedSeconds(holdStartedAt.current, Date.now());
+    holdStartedAt.current = null;
+    setHoldElapsed(seconds);
+    setHoldDurationInput(String(seconds));
+    setHoldTimerPhase("stopped");
+    if (getTimedHoldStopCue() === "stop-bell") playWorkoutHorn();
+  };
+
+  const confirmTimedHold = () => {
+    if (!activeHoldSet) return;
+    const durationSeconds = correctTimedHoldDuration(holdDurationInput);
+    setBlocks((current) => current.map((block, blockIdx) => blockIdx !== activeHoldSet.blockIdx
+      ? block
+      : {
+          ...block,
+          sets: block.sets.map((set, setIdx) => setIdx === activeHoldSet.setIdx
+            ? { ...set, duration: String(durationSeconds), done: true }
+            : set),
+        }));
+    setHoldTimerOpen(false);
+    setActiveHoldSet(null);
+    startRestTimer();
+  };
+
+  const closeTimedHold = () => {
+    holdCountdownDeadline.current = null;
+    holdStartedAt.current = null;
+    setHoldTimerOpen(false);
+    setActiveHoldSet(null);
   };
 
   const startIntervals = () => {
@@ -978,7 +1094,7 @@ export default function WorkoutNewScreen() {
     const ladderRungs = buildLadderRungs(ladderDirection, ladderStartReps, ladderIncrement, ladderStopAt);
     const setupOnly = setupType !== "strength";
     const setCount = setupType === "emom" || (setupType === "amrap" && amrapMode === "reps")
-      ? 5 : setupType === "ladders" ? ladderRungs.length : setupOnly ? 1 : isWeightedModality(exercise.modality ?? "strength") ? defaultSets : 1;
+      ? 5 : setupType === "ladders" ? ladderRungs.length : setupOnly ? 1 : (isWeightedModality(exercise.modality ?? "strength") || exercise.modality === "timed") ? defaultSets : 1;
     setBlocks((prev) => [
       ...prev,
       {
@@ -1015,7 +1131,7 @@ export default function WorkoutNewScreen() {
     setupSegmentId: activeSegmentId,
     ...(repsOverride != null ? { reps: repsOverride } : set.reps.trim() ? { reps: parseInt(set.reps, 10) || 0 } : {}),
     ...(set.weight.trim() ? { weight: parseFloat(set.weight) } : {}),
-    ...(set.duration.trim() ? { durationSeconds: Math.round(parseFloat(set.duration) * 60) } : {}),
+    ...(set.duration.trim() ? { durationSeconds: Math.round(parseFloat(set.duration) * (block.modality === "timed" ? 1 : 60)) } : {}),
     ...(set.distance.trim() ? { distanceKm: parseFloat(set.distance) * (distanceUnit === "mi" ? 1.609344 : 1) } : {}),
   });
 
@@ -1539,7 +1655,7 @@ export default function WorkoutNewScreen() {
                   },
                 ]}
               >
-                    {setupType !== "strength" ? "reps" : isWeightedModality(block.modality) ? "kg" : "min"}
+                    {setupType !== "strength" ? "reps" : block.modality === "timed" ? "kg" : isWeightedModality(block.modality) ? "kg" : "min"}
               </Text>
               <Text
                 style={[
@@ -1551,7 +1667,7 @@ export default function WorkoutNewScreen() {
                   },
                 ]}
               >
-                    {setupType !== "strength" ? "" : isWeightedModality(block.modality) ? "reps" : block.modality === "cardio" ? distanceUnit : ""}
+                    {setupType !== "strength" ? "" : block.modality === "timed" ? "sec" : isWeightedModality(block.modality) ? "reps" : block.modality === "cardio" ? distanceUnit : ""}
               </Text>
               <View style={{ width: 65 }} />
             </View>
@@ -1566,6 +1682,7 @@ export default function WorkoutNewScreen() {
                 onUpdate={(f, v) => updateSet(blockIdx, setIdx, f, v)}
                 onRemove={() => removeSet(blockIdx, setIdx)}
                 onToggleDone={() => toggleDone(blockIdx, setIdx)}
+                onStartTimedSet={() => startTimedHold(blockIdx, setIdx)}
                 onDoneButtonRef={(node) => {
                   const key = `${blockIdx}:${setIdx}`;
                   if (node) doneButtonRefs.current.set(key, node);
@@ -1574,6 +1691,7 @@ export default function WorkoutNewScreen() {
                 setCount={block.sets.length}
                 onMoveTo={(targetIndex) => moveSet(blockIdx, setIdx, targetIndex)}
                 repsOnly={setupType !== "strength"}
+                timedHold={setupType === "strength" && block.modality === "timed"}
                 locked={isAmrapRounds && amrapExercisesConfirmed}
                 colors={colors}
               />
@@ -1708,6 +1826,58 @@ export default function WorkoutNewScreen() {
         </View>
       )}
 
+      {holdTimerOpen && (
+        <View style={styles.restOverlay}>
+          <View style={[styles.restCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <MaterialCommunityIcons name="timer-outline" size={28} color={colors.primary} />
+            <Text style={[styles.restTitle, { color: colors.foreground }]}>
+              {holdTimerPhase === "countdown" ? "GET READY" : holdTimerPhase === "running" ? "HOLD TIMER" : "RECORD HOLD"}
+            </Text>
+            <Text style={[styles.restHint, { color: colors.mutedForeground }]}>
+              {activeHoldSet
+                ? `${blocks[activeHoldSet.blockIdx]?.exerciseName ?? "Timed hold"} · Set ${activeHoldSet.setIdx + 1}`
+                : "Timed hold"}
+            </Text>
+            {holdTimerPhase === "countdown" ? (
+              <Text style={[styles.restClock, { color: colors.foreground }]} testID="text-hold-countdown">{holdCountdown}</Text>
+            ) : holdTimerPhase === "running" ? (
+              <Text style={[styles.restClock, { color: colors.foreground }]} testID="text-hold-elapsed">
+                {formatTimedHoldDuration(holdElapsed)}
+              </Text>
+            ) : (
+              <View style={{ width: "100%", gap: 8 }}>
+                <Text style={[styles.restHint, { color: colors.mutedForeground }]}>Adjust the recorded duration in seconds.</Text>
+                <TextInput
+                  testID="input-hold-duration-correction"
+                  accessibilityLabel="Recorded hold duration in seconds"
+                  keyboardType="numeric"
+                  value={holdDurationInput}
+                  onChangeText={setHoldDurationInput}
+                  style={[styles.setupInput, { backgroundColor: colors.input, borderColor: colors.border, color: colors.foreground }]}
+                />
+              </View>
+            )}
+            {holdTimerPhase === "running" ? (
+              <Pressable testID="button-stop-hold-timer" style={[styles.setupAction, { backgroundColor: colors.primary, width: "100%" }]} onPress={stopTimedHold}>
+                <Text style={styles.setupActionText}>Stop hold</Text>
+              </Pressable>
+            ) : holdTimerPhase === "stopped" ? (
+              <View style={styles.restActions}>
+                <Pressable style={[styles.restAction, { borderColor: colors.border }]} onPress={closeTimedHold}>
+                  <Text style={[styles.restActionText, { color: colors.foreground }]}>Cancel</Text>
+                </Pressable>
+                <Pressable testID="button-confirm-hold-duration" style={[styles.restAction, { borderColor: colors.primary, backgroundColor: colors.primary }]} onPress={confirmTimedHold}>
+                  <Text style={[styles.restActionText, { color: "#fff" }]}>Record set</Text>
+                </Pressable>
+              </View>
+            ) : (
+              <Pressable style={[styles.restAction, { borderColor: colors.border }]} onPress={closeTimedHold}>
+                <Text style={[styles.restActionText, { color: colors.foreground }]}>Cancel</Text>
+              </Pressable>
+            )}
+          </View>
+        </View>
+      )}
       {restOpen && (
         <View style={styles.restOverlay}>
           <View style={[styles.restCard, { backgroundColor: colors.card, borderColor: colors.border }]}>

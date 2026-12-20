@@ -21,6 +21,7 @@ const modalityOptions = [
   ["strength", "Strength"], ["power", "Power"], ["cardio", "Cardio"],
   ["hypertrophy", "Hypertrophy"], ["yoga", "Yoga"], ["stretching", "Stretching"],
   ["hiit", "HIIT"],
+  ["timed", "Timed Hold"],
 ] as const;
 const equipmentLabel = (item: string) => {
   if (item === "plate") return "Weight Plate";

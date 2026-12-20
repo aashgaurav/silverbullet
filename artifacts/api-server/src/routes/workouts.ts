@@ -22,6 +22,7 @@ import {
   WORKOUT_SET_EDIT_WINDOW_MS,
 } from "../lib/workout-set-corrections";
 import { calculateWorkoutCompletion } from "../lib/workout-completion";
+import { resolveWorkoutSetModality } from "../lib/workout-set-modality";
 
 const router: IRouter = Router();
 
@@ -48,6 +49,7 @@ async function enrichWorkoutSetGroups(groups: WorkoutSet[][], userId: string): P
     exercise.id,
     {
       name: exercise.name,
+      category: exercise.category,
       modality: exercise.category.toLowerCase() === "cardio" && exercise.modality === "strength"
         ? "cardio" as ExerciseModality
         : exercise.modality as ExerciseModality,
@@ -59,7 +61,7 @@ async function enrichWorkoutSetGroups(groups: WorkoutSet[][], userId: string): P
     return {
       ...set,
       exerciseName: set.exerciseName || exercise?.name || null,
-      modality: exercise?.modality ?? set.modality ?? "strength",
+      modality: resolveWorkoutSetModality(set, exercise),
     };
   }));
 }
