@@ -1,6 +1,6 @@
 # Changelog
 
-## S-20261221 - Draft (testing and sign-off pending)
+## S-20261221 - Final draft (signed off; release pending)
 
 **Summary:** This sprint expands Profile progress and password controls, lets users choose units independently, improves recent-history access, and removes obsolete body-measurement and exercise-modality fields.
 
@@ -41,8 +41,8 @@
 - `pnpm --filter @workspace/scripts run test:profile-age` passed (4 tests).
 - `pnpm --filter @workspace/scripts run test:profile-unit-preferences` exited successfully.
 - The account-scoped exercise-progress API test passed.
-- The user validated T14, T78, T82, T88, T94, T95, T97, T98, T99, T106, and T109. The T95 retest confirmed the updated form provides the password-policy feedback needed.
-- Sprint sign-off is pending.
+- The user validated T14, T78, T82, T88, T94, T95, T97, T98, T99, T106, and T109.
+- The user signed off the sprint for release on 2026-12-21. Final documentation review and explicit approval for the main-branch release are pending.
 
 ## S-20261220-2 - Released 2026-12-20 (tag S-20261220-2)
 

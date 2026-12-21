@@ -2,8 +2,8 @@
 
 ## S-20261221 - In progress
 - Tasks: T14, T78, T82, T88, T94, T95, T97, T98, T99, T106, T109
-- Started: 2026-12-21   Signed off:   Tag:
-- Notes: The user selected all 11 completed task changes already on local CERT for this batch. The post-release documentation sync for S-20261220-2 is also carried forward per the user's earlier direction. Draft wording is approved for testing. The user validated T14, T78, T82, T88, T94, T95, T97, T98, T99, T106, and T109. Release sign-off is pending.
+- Started: 2026-12-21   Signed off: 2026-12-21   Tag:
+- Notes: The user selected all 11 completed task changes already on local CERT for this batch. The post-release documentation sync for S-20261220-2 is also carried forward per the user's earlier direction. The user validated T14, T78, T82, T88, T94, T95, T97, T98, T99, T106, and T109, and signed off the sprint for release on 2026-12-21. Final documentation review and explicit approval for the main-branch release are pending; main and the Wiki are unchanged.
 
 ## S-20261220-2 - Released
 - Tasks: T64, T71, T73, T81, T85

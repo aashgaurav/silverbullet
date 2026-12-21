@@ -7,7 +7,7 @@
 - **Decision:** Save independent kg/lb, km/mi, and cm/in preferences while retaining kg, km, and cm as canonical stored values. Convert body measurements to centimeters for the Navy equation and preserve an exact saved equipment weight when a displayed rounded value was left unchanged.
 - **Reasoning:** The task asks for familiar per-category choices while keeping histories consistent; the Navy formula requires centimeters, and converting a rounded display value back to kilograms can change equipment inventory during an unrelated edit.
 - **Consequences:** Changing one preference does not rewrite history or alter the other preferences. Existing Metric/US choices provide defaults for the new fields.
-- **Status:** Draft pending sprint testing and sign-off.
+- **Status:** Accepted (S-20261221; release pending).
 
 ## D-009 - Keep password changes in Clerk (S-20261221, T94, T95)
 
@@ -16,7 +16,7 @@
 - **Decision:** Use Clerk for password updates. Allow a blank current-password field to enter Clerk's configured verification flow. For password-policy failures, show Clerk's bounded plain-text guidance when available, suppress it if it echoes the submitted password, and use a neutral fallback otherwise.
 - **Reasoning:** The task requires password values never to reach the SilverBullet API. The user specifically requested a recovery path for email-code sign-ins and for forgotten-password flows that did not reset the old password.
 - **Consequences:** Clerk decides whether reverification succeeds and enforces its configured password rules; the app avoids guessing those rules and reports recoverable failures separately from profile-save errors. Password changes remain web Profile functionality.
-- **Status:** Draft pending sprint testing and sign-off.
+- **Status:** Accepted (S-20261221; release pending).
 
 ## D-010 - Paginate older history behind a short preview (S-20261221, T97, T109)
 
@@ -25,7 +25,7 @@
 - **Decision:** Show up to five recent entries and expose a conditional “View more” action when older records exist. Open history at 10 entries per page, with 25- and 50-entry choices and bounded previous/next navigation.
 - **Reasoning:** The task specifies a compact recent view with older records available on demand; T109 keeps the Body action visible without changing that interaction.
 - **Consequences:** Workout detail access and body-entry editing/deletion remain available in history. The new dialogs are web-only; mobile history behavior is unchanged.
-- **Status:** Draft pending sprint testing and sign-off.
+- **Status:** Accepted (S-20261221; release pending).
 
 ## D-011 - Remove retired fields but keep workout setup formats (S-20261221, T82)
 
@@ -34,7 +34,7 @@
 - **Decision:** Remove the retired arm fields and exercise-level AMRAP, EMOM, Ladders, and For Time modalities. Keep those four formats as workout setups, and use date of birth—not a legacy age value—for displayed age.
 - **Reasoning:** The task says development data is disposable and explicitly keeps workout setup formats and age storage/API compatibility in scope.
 - **Consequences:** The development database, API contracts, exports, and generated clients no longer expose the removed measurement fields. Workout setup history remains supported.
-- **Status:** Draft pending sprint testing and sign-off.
+- **Status:** Accepted (S-20261221; release pending).
 
 ## D-012 - Keep strength progression on Profile (S-20261221, T78)
 
@@ -43,7 +43,7 @@
 - **Decision:** Add a web Profile chart with one chronological point per workout, using that workout's highest eligible completed set weight. Include only performed strength exercises belonging to the signed-in user.
 - **Reasoning:** The task explicitly places the chart below Profile personal details and excludes duplicating body-measurement trends or including non-strength modalities.
 - **Consequences:** The view uses actual account-scoped history, marks the all-time best, and does not add mobile Profile or non-strength progress charts.
-- **Status:** Draft pending sprint testing and sign-off.
+- **Status:** Accepted (S-20261221; release pending).
 
 ## D-013 - Use aligned dropdowns for Profile unit controls (S-20261221, T106)
 
@@ -52,7 +52,7 @@
 - **Decision:** Use aligned dropdowns for weight, distance, and body-measurement preferences while keeping their existing choices and independent save behavior.
 - **Reasoning:** The user asked for dropdowns to avoid multiple unit options being visible and to align each control with its label, matching the supplied reference.
 - **Consequences:** The settings take less visible space; users open a dropdown to see the available units.
-- **Status:** Draft pending sprint testing and sign-off.
+- **Status:** Accepted (S-20261221; release pending).
 
 ## D-006 - Update audited shared static-hold records (S-20261220-2, T85)
 
