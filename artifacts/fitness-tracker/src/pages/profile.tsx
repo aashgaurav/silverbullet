@@ -1,14 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "wouter";
+import { useReverification, useUser } from "@clerk/react";
 import { useTheme } from "@/components/theme-provider";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { getGetCurrentAccountQueryKey, useGetExerciseProgress, useGetProfile, useUpdateProfile } from "@workspace/api-client-react";
 import { getProfileAgeDisplay, fromMetricLength, fromMetricWeight, toMetricLength, toMetricWeight } from "@workspace/body-composition";
 import { useQueryClient } from "@tanstack/react-query";
 import { Activity, ArrowLeftRight, Camera, Globe, ImagePlus, Ruler, SunMoon, Target, UserRound, Dumbbell, Trash2, Trophy } from "lucide-react";
+import { useForm } from "react-hook-form";
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import {
   getGetProfileQueryKey,
@@ -19,6 +22,116 @@ import {
 
 const PROFILE_PHOTO_MAX_BYTES = 5 * 1024 * 1024;
 const PROFILE_PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
+
+type ClerkUser = NonNullable<ReturnType<typeof useUser>["user"]>;
+type UpdatePasswordParams = Parameters<ClerkUser["updatePassword"]>[0];
+type PasswordFormValues = {
+  currentPassword: string;
+  newPassword: string;
+  confirmPassword: string;
+};
+
+function getPasswordErrorField(error: unknown): "currentPassword" | "newPassword" | undefined {
+  if (typeof error !== "object" || error === null || !("errors" in error) || !Array.isArray(error.errors)) return undefined;
+  const errorDetails = error.errors as Array<{ code?: string; meta?: { paramName?: string } }>;
+  const details = errorDetails.map((item) => `${item.code ?? ""} ${item.meta?.paramName ?? ""}`.toLowerCase()).join(" ");
+  if (/current.?password|incorrect.?password|form_password_incorrect/.test(details)) return "currentPassword";
+  if (/password/.test(details)) return "newPassword";
+  return undefined;
+}
+
+function PasswordManagement() {
+  const { isLoaded, user } = useUser();
+  const form = useForm<PasswordFormValues>({
+    defaultValues: { currentPassword: "", newPassword: "", confirmPassword: "" },
+    mode: "onBlur",
+    reValidateMode: "onChange",
+  });
+  const [message, setMessage] = useState("");
+  const updatePasswordWithReverification = useReverification(
+    (reverification, currentUser: ClerkUser, params: UpdatePasswordParams) =>
+      reverification?.passwordReset ? currentUser.reload() : currentUser.updatePassword(params),
+    {
+      passReverificationResult: true,
+      prefill: (_currentUser, params) => ({
+        passwordReset: {
+          newPassword: params.newPassword,
+          signOutOfOtherSessions: !!params.signOutOfOtherSessions,
+        },
+      }),
+    },
+  );
+
+  const submitPassword = form.handleSubmit(async ({ currentPassword, newPassword }) => {
+    if (!user) {
+      setMessage("Your signed-in account is unavailable. Refresh the page and try again.");
+      return;
+    }
+    setMessage("");
+    form.clearErrors(["currentPassword", "newPassword", "confirmPassword"]);
+    try {
+      await updatePasswordWithReverification(user, {
+        ...(user.passwordEnabled ? { currentPassword } : {}),
+        newPassword,
+      });
+      form.reset();
+      setMessage("Your password was updated.");
+    } catch (error) {
+      const field = getPasswordErrorField(error);
+      if (field === "currentPassword") {
+        form.setError(field, { type: "server", message: "That current password could not be verified. Check it and try again." });
+      } else if (field === "newPassword") {
+        form.setError(field, { type: "server", message: "Clerk did not accept this password. Review its password requirements and try again." });
+      } else {
+        setMessage("Clerk could not update your password. Check your connection and account password settings, then try again. This account or its sign-in settings may not allow password management. Your profile details are unchanged.");
+      }
+    }
+  });
+
+  return <Card className="border-border/70 shadow-sm" data-testid="section-profile-password">
+    <CardHeader className="border-b bg-secondary/35 p-5">
+      <CardTitle className="text-lg font-black">Password</CardTitle>
+      <CardDescription>
+        {isLoaded && user?.passwordEnabled
+          ? "Change the password for your SilverBullet sign-in. Clerk checks its configured password requirements."
+          : "Add a password to your account for signing in. Clerk checks its configured password requirements."}
+      </CardDescription>
+    </CardHeader>
+    <CardContent className="p-5">
+      {!isLoaded ? <p role="status" className="text-sm text-muted-foreground">Loading account password settings…</p>
+        : !user ? <p role="alert" className="text-sm text-destructive">Password settings are unavailable. Refresh the page and try again.</p>
+          : <Form {...form}>
+            <form onSubmit={submitPassword} className="space-y-3" noValidate>
+              {user.passwordEnabled && <FormField control={form.control} name="currentPassword" rules={{ required: "Enter your current password." }} render={({ field }) => <FormItem>
+                <FormLabel>Current password</FormLabel>
+                <FormControl><Input {...field} type="password" autoComplete="current-password" className="h-10" data-testid="input-current-password"/></FormControl>
+                <FormMessage/>
+              </FormItem>}/>}
+              <FormField control={form.control} name="newPassword" rules={{ required: "Enter a new password." }} render={({ field }) => <FormItem>
+                <FormLabel>New password</FormLabel>
+                <FormControl><Input {...field} type="password" autoComplete="new-password" className="h-10" data-testid="input-new-password" onChange={(event) => {
+                  field.onChange(event);
+                  if (form.getValues("confirmPassword")) void form.trigger("confirmPassword");
+                }}/></FormControl>
+                <FormMessage/>
+              </FormItem>}/>
+              <FormField control={form.control} name="confirmPassword" rules={{
+                required: "Confirm your new password.",
+                validate: (value) => value === form.getValues("newPassword") || "Passwords do not match.",
+              }} render={({ field }) => <FormItem>
+                <FormLabel>Confirm new password</FormLabel>
+                <FormControl><Input {...field} type="password" autoComplete="new-password" className="h-10" data-testid="input-confirm-password"/></FormControl>
+                <FormMessage/>
+              </FormItem>}/>
+              <Button type="submit" className="w-full rounded-full font-bold" disabled={form.formState.isSubmitting} data-testid="button-update-password">
+                {form.formState.isSubmitting ? "Updating…" : user.passwordEnabled ? "Change password" : "Set password"}
+              </Button>
+              {message && <p role={message === "Your password was updated." ? "status" : "alert"} className={`text-sm ${message === "Your password was updated." ? "font-semibold text-primary" : "text-destructive"}`} data-testid="status-profile-password">{message}</p>}
+            </form>
+          </Form>}
+    </CardContent>
+  </Card>;
+}
 
 const COMMON_TIMEZONES = [
   "UTC",
@@ -251,7 +364,8 @@ export default function Profile() {
     <header className="flex flex-wrap items-end justify-between gap-4"><div><p className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-[.2em] text-primary"><Activity size={15}/>Your training setup</p><h1 className="text-4xl font-black tracking-tight sm:text-5xl">Profile</h1><p className="mt-2 text-muted-foreground">Keep the details behind your progress accurate.</p></div>
       <Button onClick={save} disabled={updateProfile.isPending} className="h-11 rounded-full px-6 font-bold" data-testid="save-profile">{updateProfile.isPending?"Saving…":saved?"Saved":"Save changes"}</Button>
     </header>
-     <Card className="border-border/70 shadow-sm" data-testid="section-profile-picture">
+      <div className="grid gap-4" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 26rem), 1fr))" }}>
+      <Card className="border-border/70 shadow-sm" data-testid="section-profile-picture">
        <CardHeader className="border-b bg-secondary/35">
          <CardTitle className="flex items-center gap-2 text-xl font-black"><Camera className="h-5 w-5 text-primary"/>Profile picture</CardTitle>
          <CardDescription>Choose a private JPEG, PNG, or WebP image up to 5 MB. Only your signed-in account can view it.</CardDescription>
@@ -295,6 +409,8 @@ export default function Profile() {
          </div>
        </CardContent>
      </Card>
+      <PasswordManagement/>
+      </div>
     <Card className="overflow-hidden border-border/70 shadow-sm"><CardHeader className="border-b bg-secondary/35"><CardTitle className="flex items-center gap-2 text-xl font-black"><UserRound className="h-5 w-5 text-primary"/>Personal details</CardTitle><CardDescription>Used for body-composition estimates and your personal record. Log current weight and body measurements on the <a href="/body" className="font-semibold text-primary underline-offset-4 hover:underline">Body page</a>.</CardDescription></CardHeader>
       <CardContent className="grid gap-5 p-5 sm:grid-cols-2 sm:p-7">
         <label className="space-y-1.5 text-xs font-bold uppercase tracking-wider text-muted-foreground">Name<Input data-testid="profile-name" value={form.name} onChange={(e)=>setForm({...form,name:e.target.value})} className={`mt-1.5 h-11 text-sm font-normal normal-case tracking-normal ${fieldClass}`}/></label>
