@@ -12,7 +12,7 @@ import {
   useListGymProfiles,
   useGetProfile,
 } from "@workspace/api-client-react";
-import { calculatePlateLoad } from "@workspace/body-composition";
+import { calculatePlateLoad, fromMetricDistance, fromMetricWeight, getDistanceUnit, getWeightUnit, toMetricDistance, toMetricWeight, type WeightUnit } from "@workspace/body-composition";
 import type { GymProfile, Workout } from "@workspace/api-client-react";
 import type { WorkoutSetup, WorkoutSetupSegment, WorkoutSetInput } from "@workspace/api-client-react";
 import { assembleWorkoutSetupSegments } from "@workspace/api-zod";
@@ -104,17 +104,19 @@ function BarbellPlateSetup({
   group,
   gymProfile,
   colors,
+  weightUnit,
 }: {
   group: ExerciseBlock;
   gymProfile?: GymProfile;
   colors: ReturnType<typeof useColors>;
+  weightUnit: WeightUnit;
 }) {
   const [open, setOpen] = useState(false);
   const savedBarWeight = gymProfile?.equipmentItems.find((item) => item.equipmentType === "barbell" && item.weightKg != null)?.weightKg;
-  const [barWeight, setBarWeight] = useState("20");
+  const [barWeight, setBarWeight] = useState(String(fromMetricWeight(savedBarWeight ?? 20, weightUnit)));
   useEffect(() => {
-    setBarWeight(String(savedBarWeight ?? 20));
-  }, [gymProfile?.id, savedBarWeight]);
+    setBarWeight(String(fromMetricWeight(savedBarWeight ?? 20, weightUnit)));
+  }, [gymProfile?.id, savedBarWeight, weightUnit]);
 
   const inventory = gymProfile?.equipmentItems
     .filter((item) => item.equipmentType === "plate")
@@ -122,7 +124,7 @@ function BarbellPlateSetup({
   const targets = group.sets.flatMap((set, index) => set.weight.trim() ? [{
     setNumber: index + 1,
     targetWeight: Number(set.weight),
-    result: calculatePlateLoad(Number(barWeight), Number(set.weight), inventory),
+    result: calculatePlateLoad(toMetricWeight(Number(barWeight), weightUnit), toMetricWeight(Number(set.weight), weightUnit), inventory),
   }] : []);
 
   return (
@@ -149,10 +151,10 @@ function BarbellPlateSetup({
             Uses the set loads above and the selected gym’s inventory.
           </Text>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginTop: 10 }}>
-            <Text style={{ color: colors.foreground, fontFamily: "Inter_500Medium", fontSize: 12 }}>Bar · kg</Text>
+            <Text style={{ color: colors.foreground, fontFamily: "Inter_500Medium", fontSize: 12 }}>Bar · {weightUnit}</Text>
             <TextInput
               testID={`input-plate-bar-weight-${group.exerciseId}`}
-              accessibilityLabel={`${group.exerciseName} bar weight in kilograms`}
+              accessibilityLabel={`${group.exerciseName} bar weight in ${weightUnit}`}
               value={barWeight}
               onChangeText={setBarWeight}
               keyboardType="decimal-pad"
@@ -176,12 +178,12 @@ function BarbellPlateSetup({
               {targets.map(({ setNumber, targetWeight, result }) => (
                 <View key={setNumber} testID={`plate-setup-result-${group.exerciseId}-${setNumber}`} style={{ borderRadius: 8, padding: 8, backgroundColor: colors.card }}>
                   <Text style={{ color: colors.foreground, fontFamily: "Inter_600SemiBold", fontSize: 12 }}>
-                    Set {setNumber} · {targetWeight.toLocaleString(undefined, { maximumFractionDigits: 2 })} kg
+                    Set {setNumber} · {targetWeight.toLocaleString(undefined, { maximumFractionDigits: 2 })} {weightUnit}
                   </Text>
                   <Text style={{ color: result.status === "invalid" ? colors.destructive : colors.mutedForeground, fontFamily: "Inter_400Regular", fontSize: 12, marginTop: 2 }}>
                     {result.status === "invalid" ? result.reason === "target-below-bar" ? "Target is lighter than the bar." : "Enter valid bar and set weights."
                       : result.status === "unreachable" ? "No exact balanced setup with this gym’s saved plates."
-                        : result.plates.length ? `${result.plates.map((plate) => `${plate.countPerSide} × ${plate.weightKg.toLocaleString(undefined, { maximumFractionDigits: 2 })} kg`).join(" + ")} per side.`
+                        : result.plates.length ? `${result.plates.map((plate) => `${plate.countPerSide} × ${fromMetricWeight(plate.weightKg, weightUnit).toLocaleString(undefined, { maximumFractionDigits: 2 })} ${weightUnit}`).join(" + ")} per side.`
                           : "Bar only; no plates needed."}
                   </Text>
                 </View>
@@ -213,6 +215,7 @@ function SetRow({
   setCount,
   set,
   modality,
+  weightUnit,
   distanceUnit,
   onUpdate,
   onRemove,
@@ -229,6 +232,7 @@ function SetRow({
   setCount: number;
   set: WorkoutSet;
   modality: ExerciseModality;
+  weightUnit: WeightUnit;
   distanceUnit: "km" | "mi";
   onUpdate: (f: "weight" | "reps" | "duration" | "distance", v: string) => void;
   onRemove: () => void;
@@ -286,12 +290,12 @@ function SetRow({
         <>
           <TextInput
             style={[styles.setInput, { backgroundColor: colors.muted, color: colors.foreground }]}
-            placeholder="kg"
+            placeholder={weightUnit}
             placeholderTextColor={colors.mutedForeground}
             value={set.weight}
             onChangeText={(value) => onUpdate("weight", value)}
             keyboardType="decimal-pad"
-            accessibilityLabel="Added weight in kilograms"
+            accessibilityLabel={`Added weight in ${weightUnit}`}
             editable={!locked}
           />
           <TextInput
@@ -313,7 +317,7 @@ function SetRow({
               styles.setInput,
               { backgroundColor: colors.muted, color: colors.foreground },
             ]}
-            placeholder="kg"
+            placeholder={weightUnit}
             placeholderTextColor={colors.mutedForeground}
             value={set.weight}
             onChangeText={(v) => onUpdate("weight", v)}
@@ -431,7 +435,8 @@ export default function WorkoutNewScreen() {
   const defaultSets = (profile as any)?.defaultSets ?? 3;
   const defaultReps = (profile as any)?.defaultReps ?? 10;
   const defaultRestSeconds = (profile as any)?.defaultRestSeconds ?? 90;
-  const distanceUnit = (profile as any)?.unitSystem === "imperial" ? "mi" : "km";
+  const weightUnit = getWeightUnit(profile);
+  const distanceUnit = getDistanceUnit(profile);
 
   const [blocks, setBlocks] = useState<ExerciseBlock[]>([]);
   const [archivedSegments, setArchivedSegments] = useState<Array<WorkoutSetupSegment & { sets: WorkoutSetInput[]; blocks: ExerciseBlock[] }>>([]);
@@ -498,7 +503,7 @@ export default function WorkoutNewScreen() {
   }, [gymProfiles]);
 
   useEffect(() => {
-    if (routineId && routines && allExercises && !routineLoaded.current) {
+    if (routineId && routines && allExercises && profile && !routineLoaded.current) {
       const routine = (routines as any[]).find(
         (r: any) => String(r.id) === routineId
       );
@@ -512,7 +517,7 @@ export default function WorkoutNewScreen() {
         const reps = re.reps ?? defaultReps;
         const distance = re.distanceKm == null
           ? ""
-          : String(distanceUnit === "mi" ? re.distanceKm / 1.609344 : re.distanceKm);
+          : String(fromMetricDistance(re.distanceKm, distanceUnit));
         return {
           exerciseId: re.exerciseId,
           exerciseName: ex?.name ?? `Exercise ${re.exerciseId}`,
@@ -520,7 +525,7 @@ export default function WorkoutNewScreen() {
           equipment: ex?.equipment,
           primaryEquipment: ex?.primaryEquipment,
           sets: Array.from({ length: sets }, () => ({
-            weight: "",
+            weight: re.weight == null ? "" : String(fromMetricWeight(re.weight, weightUnit)),
             reps: String(reps),
             duration: re.durationSeconds == null ? "" : String(modality === "timed" ? re.durationSeconds : re.durationSeconds / 60),
             distance,
@@ -531,7 +536,7 @@ export default function WorkoutNewScreen() {
       setBlocks(preloaded);
       routineLoaded.current = true;
     }
-  }, [routineId, routines, allExercises, defaultSets, defaultReps, distanceUnit]);
+  }, [routineId, routines, allExercises, profile, defaultSets, defaultReps, distanceUnit, weightUnit]);
 
   useEffect(() => {
     void setAudioModeAsync({ playsInSilentMode: true }).catch(() => undefined);
@@ -1131,9 +1136,9 @@ export default function WorkoutNewScreen() {
     completed: true,
     setupSegmentId: activeSegmentId,
     ...(repsOverride != null ? { reps: repsOverride } : set.reps.trim() ? { reps: parseInt(set.reps, 10) || 0 } : {}),
-    ...(set.weight.trim() ? { weight: parseFloat(set.weight) } : {}),
+    ...(set.weight.trim() ? { weight: toMetricWeight(parseFloat(set.weight), weightUnit) } : {}),
     ...(set.duration.trim() ? { durationSeconds: Math.round(parseFloat(set.duration) * (block.modality === "timed" ? 1 : 60)) } : {}),
-    ...(set.distance.trim() ? { distanceKm: parseFloat(set.distance) * (distanceUnit === "mi" ? 1.609344 : 1) } : {}),
+    ...(set.distance.trim() ? { distanceKm: toMetricDistance(parseFloat(set.distance), distanceUnit) } : {}),
   });
 
   const buildCurrentSegment = (): WorkoutSetupSegment & { sets: WorkoutSetInput[]; blocks: ExerciseBlock[] } => {
@@ -1557,7 +1562,7 @@ export default function WorkoutNewScreen() {
             {segment.blocks.map((block, blockIndex) => (
               <Text key={`${block.exerciseId}-${blockIndex}`} style={[styles.setupHint, { color: colors.mutedForeground, marginTop: 8 }]}>
                 {block.exerciseName} · {block.sets.filter((set) => set.done).map((set) => [
-                  ...(set.weight.trim() ? [`${set.weight} kg`] : []),
+                  ...(set.weight.trim() ? [`${set.weight} ${weightUnit}`] : []),
                   ...(set.reps.trim() ? [`${set.reps} reps`] : []),
                   ...(set.duration.trim() ? [`${set.duration} min`] : []),
                   ...(set.distance.trim() ? [`${set.distance} ${distanceUnit}`] : []),
@@ -1656,7 +1661,7 @@ export default function WorkoutNewScreen() {
                   },
                 ]}
               >
-                    {setupType !== "strength" ? "reps" : block.modality === "timed" ? "kg" : isWeightedModality(block.modality) ? "kg" : "min"}
+                    {setupType !== "strength" ? "reps" : block.modality === "timed" ? weightUnit : isWeightedModality(block.modality) ? weightUnit : "min"}
               </Text>
               <Text
                 style={[
@@ -1679,6 +1684,7 @@ export default function WorkoutNewScreen() {
                 setIndex={setIdx}
                 set={set}
                 modality={block.modality}
+                weightUnit={weightUnit}
                 distanceUnit={distanceUnit}
                 onUpdate={(f, v) => updateSet(blockIdx, setIdx, f, v)}
                 onRemove={() => removeSet(blockIdx, setIdx)}
@@ -1699,7 +1705,7 @@ export default function WorkoutNewScreen() {
             ))}
 
             {isBarbellEquipment(block.equipment, block.primaryEquipment) && (
-              <BarbellPlateSetup group={block} gymProfile={selectedGymProfile} colors={colors} />
+              <BarbellPlateSetup group={block} gymProfile={selectedGymProfile} colors={colors} weightUnit={weightUnit} />
             )}
 
             {setupType === "strength" && <Pressable
@@ -1933,8 +1939,8 @@ export default function WorkoutNewScreen() {
                     <Text style={[styles.completionRecordName, { color: colors.foreground }]}>{record.exerciseName}</Text>
                     <Text style={[styles.completionRecordDetail, { color: colors.mutedForeground }]}>
                       {record.records.map((type) => type === "top_set_weight"
-                        ? `Top set · ${record.maxSetWeight.toLocaleString()} kg`
-                        : `Exercise volume · ${record.workoutVolume.toLocaleString()} kg`).join(" · ")}
+                        ? `Top set · ${fromMetricWeight(record.maxSetWeight, weightUnit).toLocaleString()} ${weightUnit}`
+                        : `Exercise volume · ${fromMetricWeight(record.workoutVolume, weightUnit).toLocaleString()} ${weightUnit}`).join(" · ")}
                     </Text>
                   </View>
                 ))}

@@ -6,8 +6,11 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { ProfileUpdateBiologicalSex } from './profileUpdateBiologicalSex';
+import type { ProfileUpdateBodyMeasurementUnit } from './profileUpdateBodyMeasurementUnit';
+import type { ProfileUpdateDistanceUnit } from './profileUpdateDistanceUnit';
 import type { ProfileUpdateTheme } from './profileUpdateTheme';
 import type { ProfileUpdateUnitSystem } from './profileUpdateUnitSystem';
+import type { ProfileUpdateWeightUnit } from './profileUpdateWeightUnit';
 
 export interface ProfileUpdate {
   name?: string;
@@ -23,7 +26,11 @@ export interface ProfileUpdate {
   proteinGoal?: number;
   carbsGoal?: number;
   fatGoal?: number;
+  /** Legacy unit setting retained for older clients; updates all categories unless overridden below. */
   unitSystem?: ProfileUpdateUnitSystem;
+  weightUnit?: ProfileUpdateWeightUnit;
+  distanceUnit?: ProfileUpdateDistanceUnit;
+  bodyMeasurementUnit?: ProfileUpdateBodyMeasurementUnit;
   timezone?: string;
   theme?: ProfileUpdateTheme;
   defaultSets?: number;

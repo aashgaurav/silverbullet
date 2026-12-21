@@ -8,7 +8,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { getGetCurrentAccountQueryKey, useGetExerciseProgress, useGetProfile, useUpdateProfile } from "@workspace/api-client-react";
-import { getProfileAgeDisplay, fromMetricLength, fromMetricWeight, toMetricLength, toMetricWeight } from "@workspace/body-composition";
+import { getBodyMeasurementUnit, getDistanceUnit, getWeightUnit, getProfileAgeDisplay, fromMetricLength, fromMetricWeight, toMetricLength, toMetricWeight, type BodyMeasurementUnit, type WeightUnit } from "@workspace/body-composition";
 import { useQueryClient } from "@tanstack/react-query";
 import { Activity, ArrowLeftRight, Camera, Globe, ImagePlus, Ruler, SunMoon, Target, UserRound, Dumbbell, Trash2, Trophy } from "lucide-react";
 import { useForm } from "react-hook-form";
@@ -29,6 +29,24 @@ type PasswordFormValues = {
   currentPassword: string;
   newPassword: string;
   confirmPassword: string;
+};
+type ProfileForm = {
+  name: string;
+  dob: string;
+  height: string;
+  sex: string;
+  weightUnit: WeightUnit;
+  distanceUnit: "km" | "mi";
+  bodyMeasurementUnit: BodyMeasurementUnit;
+  timezone: string;
+  weightGoal: string;
+  dailyCalorieGoal: string;
+  proteinGoal: string;
+  carbsGoal: string;
+  fatGoal: string;
+  defaultSets: string;
+  defaultReps: string;
+  defaultRestSeconds: string;
 };
 
 function getPasswordErrorField(error: unknown): "currentPassword" | "newPassword" | undefined {
@@ -166,7 +184,7 @@ export default function Profile() {
   const requestPhotoUpload = useRequestProfilePhotoUpload();
   const completePhotoUpload = useCompleteProfilePhotoUpload();
   const removePhoto = useDeleteProfilePhoto();
-  const [form, setForm] = useState({ name: "", dob: "", height: "", sex: "none", units: "metric", timezone: "UTC", weightGoal: "", dailyCalorieGoal: "", proteinGoal: "", carbsGoal: "", fatGoal: "", defaultSets: "3", defaultReps: "10", defaultRestSeconds: "90" });
+  const [form, setForm] = useState<ProfileForm>({ name: "", dob: "", height: "", sex: "none", weightUnit: "kg", distanceUnit: "km", bodyMeasurementUnit: "cm", timezone: "UTC", weightGoal: "", dailyCalorieGoal: "", proteinGoal: "", carbsGoal: "", fatGoal: "", defaultSets: "3", defaultReps: "10", defaultRestSeconds: "90" });
   const [saved, setSaved] = useState(false);
   const [formError, setFormError] = useState("");
   const [selectedProgressExerciseId, setSelectedProgressExerciseId] = useState("");
@@ -203,10 +221,11 @@ export default function Profile() {
     if (!profile) return;
     setForm({
       name: profile.name || "", dob: profile.dateOfBirth?.slice(0, 10) || "",
-      height: profile.heightCm == null ? "" : String(fromMetricLength(profile.heightCm, profile.unitSystem)),
-      sex: profile.biologicalSex ?? "none", units: profile.unitSystem,
+      height: profile.heightCm == null ? "" : String(fromMetricLength(profile.heightCm, getBodyMeasurementUnit(profile))),
+      sex: profile.biologicalSex ?? "none", weightUnit: getWeightUnit(profile), distanceUnit: getDistanceUnit(profile),
+      bodyMeasurementUnit: getBodyMeasurementUnit(profile),
       timezone: profile.timezone || "UTC",
-      weightGoal: profile.weightGoal?.toString() || "", dailyCalorieGoal: profile.dailyCalorieGoal?.toString() || "",
+      weightGoal: profile.weightGoal == null ? "" : String(fromMetricWeight(profile.weightGoal, getWeightUnit(profile))), dailyCalorieGoal: profile.dailyCalorieGoal?.toString() || "",
       proteinGoal: profile.proteinGoal?.toString() || "", carbsGoal: profile.carbsGoal?.toString() || "",
       fatGoal: profile.fatGoal?.toString() || "", defaultSets: String(profile.defaultSets ?? 3),
       defaultReps: String(profile.defaultReps ?? 10), defaultRestSeconds: String(profile.defaultRestSeconds ?? 90),
@@ -232,15 +251,6 @@ export default function Profile() {
     return () => URL.revokeObjectURL(previewUrl);
   }, [photoFile]);
   const { age, label: ageLabel } = getProfileAgeDisplay(profile, form.dob, new Date(), "Add your date of birth to calculate age.");
-  const switchUnits = (next: "metric" | "imperial") => {
-    if (next === form.units) return;
-    setForm((current) => ({
-      ...current,
-      units: next,
-      height: current.height ? String(fromMetricLength(toMetricLength(Number(current.height), current.units as "metric" | "imperial"), next)) : "",
-      weightGoal: current.weightGoal ? String(fromMetricWeight(toMetricWeight(Number(current.weightGoal), current.units as "metric" | "imperial"), next)) : "",
-    }));
-  };
   const save = () => {
     if (form.dob && age == null) { setFormError("Enter a valid date of birth that is not in the future."); return; }
     setFormError("");
@@ -248,11 +258,13 @@ export default function Profile() {
     updateProfile.mutate({ data: {
       name: form.name,
       ...(form.dob ? { dateOfBirth: form.dob, age: age ?? undefined } : profile?.dateOfBirth ? { dateOfBirth: null } : {}),
-      ...(form.height ? { heightCm: toMetricLength(Number(form.height), form.units as "metric" | "imperial") } : {}),
+      ...(form.height ? { heightCm: toMetricLength(Number(form.height), form.bodyMeasurementUnit) } : {}),
       biologicalSex: form.sex === "none" ? null : form.sex as "male" | "female",
-      unitSystem: form.units as "metric" | "imperial",
+      weightUnit: form.weightUnit,
+      distanceUnit: form.distanceUnit,
+      bodyMeasurementUnit: form.bodyMeasurementUnit,
       timezone: form.timezone || "UTC",
-      ...(form.weightGoal ? { weightGoal: Number(form.weightGoal) } : {}),
+      ...(form.weightGoal ? { weightGoal: toMetricWeight(Number(form.weightGoal), form.weightUnit) } : {}),
       dailyCalorieGoal: Number(form.dailyCalorieGoal) || profile?.dailyCalorieGoal || 2000,
       proteinGoal: Number(form.proteinGoal) || profile?.proteinGoal || 150,
       carbsGoal: Number(form.carbsGoal) || profile?.carbsGoal || 200,
@@ -333,13 +345,13 @@ export default function Profile() {
   const selectedProgressExercise = progressExercises.find((exercise) => String(exercise.exerciseId) === selectedProgressExerciseId);
   const progressChartData = (selectedProgressExercise?.workouts ?? []).map((workout) => ({
     ...workout,
-    weight: fromMetricWeight(workout.bestWeightKg, form.units as "metric" | "imperial"),
+    weight: fromMetricWeight(workout.bestWeightKg, form.weightUnit),
   }));
   const personalBest = progressChartData.reduce<(typeof progressChartData)[number] | null>(
     (best, point) => !best || point.bestWeightKg > best.bestWeightKg ? point : best,
     null,
   );
-  const progressWeightLabel = form.units === "imperial" ? "lb" : "kg";
+  const progressWeightLabel = form.weightUnit;
   const formatProgressDate = (date: string) => new Date(`${date}T12:00:00`).toLocaleDateString(undefined, {
     year: "numeric", month: "short", day: "numeric",
   });
@@ -415,9 +427,45 @@ export default function Profile() {
       <CardContent className="grid gap-5 p-5 sm:grid-cols-2 sm:p-7">
         <label className="space-y-1.5 text-xs font-bold uppercase tracking-wider text-muted-foreground">Name<Input data-testid="profile-name" value={form.name} onChange={(e)=>setForm({...form,name:e.target.value})} className={`mt-1.5 h-11 text-sm font-normal normal-case tracking-normal ${fieldClass}`}/></label>
         <label className="space-y-1.5 text-xs font-bold uppercase tracking-wider text-muted-foreground">Date of birth<Input data-testid="profile-dob" type="date" value={form.dob} max={new Date().toISOString().slice(0,10)} onChange={(e)=>setForm({...form,dob:e.target.value})} className={`mt-1.5 h-11 text-sm font-normal normal-case tracking-normal ${fieldClass}`}/><span className="block pt-1 text-xs font-normal normal-case tracking-normal text-muted-foreground">{age != null ? `Derived age: ${age}` : ageLabel}</span></label>
-        <label className="space-y-1.5 text-xs font-bold uppercase tracking-wider text-muted-foreground">Height ({form.units==="imperial"?"in":"cm"})<Input data-testid="profile-height" type="number" inputMode="decimal" value={form.height} onChange={(e)=>setForm({...form,height:e.target.value})} className={`mt-1.5 h-11 text-sm font-normal normal-case tracking-normal ${fieldClass}`}/></label>
+        <label className="space-y-1.5 text-xs font-bold uppercase tracking-wider text-muted-foreground">Height ({form.bodyMeasurementUnit})<Input data-testid="profile-height" type="number" inputMode="decimal" value={form.height} onChange={(e)=>setForm({...form,height:e.target.value})} className={`mt-1.5 h-11 text-sm font-normal normal-case tracking-normal ${fieldClass}`}/></label>
         <label className="space-y-1.5 text-xs font-bold uppercase tracking-wider text-muted-foreground">Biological sex for estimates<Select value={form.sex} onValueChange={(sex)=>setForm({...form,sex})}><SelectTrigger data-testid="profile-sex" className={`mt-1.5 h-11 text-sm font-normal normal-case tracking-normal ${fieldClass}`}><SelectValue/></SelectTrigger><SelectContent><SelectItem value="none">Not set</SelectItem><SelectItem value="male">Male</SelectItem><SelectItem value="female">Female</SelectItem></SelectContent></Select></label>
-        <div className="space-y-2 sm:col-span-2"><p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Measurement units</p><div className="grid grid-cols-2 gap-2">{(["metric","imperial"] as const).map((u)=><button key={u} data-testid={`profile-units-${u}`} aria-pressed={form.units===u} onClick={()=>switchUnits(u)} className={`rounded-xl border px-4 py-3 text-left transition-colors ${form.units===u?"border-primary bg-primary/10":"bg-background hover:bg-secondary"}`}><span className="block font-bold">{u==="metric"?"Metric":"US customary"}</span><span className="mt-0.5 block text-xs text-muted-foreground">{u==="metric"?"kg · cm":"lb · in"}</span></button>)}</div></div>
+        <div className="space-y-3 sm:col-span-2">
+          <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Unit preferences</p>
+          <div className="grid gap-3 sm:grid-cols-3">
+            {([
+              { key: "weightUnit", label: "Weight", options: ["kg", "lb"] },
+              { key: "distanceUnit", label: "Distance", options: ["km", "mi"] },
+              { key: "bodyMeasurementUnit", label: "Body measurements", options: ["cm", "in"] },
+            ] as const).map(({ key, label, options }) => (
+              <fieldset key={key} className="space-y-2">
+                <legend className="text-sm font-semibold">{label}</legend>
+                <div className="grid grid-cols-2 gap-2">
+                  {options.map((unit) => <button
+                    key={unit}
+                    type="button"
+                    data-testid={`profile-${key}-${unit}`}
+                    aria-pressed={form[key] === unit}
+                    onClick={() => setForm((current) => {
+                      if (key === "weightUnit") return {
+                        ...current,
+                        weightUnit: unit as WeightUnit,
+                        weightGoal: current.weightGoal ? String(fromMetricWeight(toMetricWeight(Number(current.weightGoal), current.weightUnit), unit as WeightUnit)) : "",
+                      };
+                      if (key === "bodyMeasurementUnit") return {
+                        ...current,
+                        bodyMeasurementUnit: unit as BodyMeasurementUnit,
+                        height: current.height ? String(fromMetricLength(toMetricLength(Number(current.height), current.bodyMeasurementUnit), unit as BodyMeasurementUnit)) : "",
+                      };
+                      return { ...current, distanceUnit: unit as "km" | "mi" };
+                    })}
+                    className={`rounded-lg border px-3 py-2 text-sm font-bold transition-colors ${form[key] === unit ? "border-primary bg-primary/10 text-primary" : "bg-background hover:bg-secondary"}`}
+                  >{unit}</button>)}
+                </div>
+              </fieldset>
+            ))}
+          </div>
+          <p className="text-xs text-muted-foreground">Each category is independent. Saved measurements stay normalized.</p>
+        </div>
         <div className="space-y-2 sm:col-span-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <label htmlFor="profile-timezone" className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-muted-foreground"><Globe size={13}/>IANA Timezone</label>
@@ -504,7 +552,7 @@ export default function Profile() {
       </CardContent>
     </Card>
     <Card className="border-border/70 shadow-sm"><CardHeader className="border-b bg-secondary/35"><CardTitle className="flex items-center gap-2 text-xl font-black"><Target className="h-5 w-5 text-primary"/>Goals & defaults</CardTitle><CardDescription>Keep your existing targets; tune them when your training week changes.</CardDescription></CardHeader><CardContent className="space-y-6 p-5 sm:p-7">
-      <div className="grid gap-4 sm:grid-cols-2"><label className="space-y-1.5 text-xs font-bold uppercase tracking-wider text-muted-foreground">Target weight ({form.units==="imperial"?"lb":"kg"})<Input data-testid="profile-weight-goal" type="number" value={form.weightGoal} onChange={(e)=>setForm({...form,weightGoal:e.target.value})} className={`mt-1.5 h-11 ${fieldClass}`}/></label><label className="space-y-1.5 text-xs font-bold uppercase tracking-wider text-muted-foreground">Daily calories<Input data-testid="profile-calorie-goal" type="number" value={form.dailyCalorieGoal} onChange={(e)=>setForm({...form,dailyCalorieGoal:e.target.value})} className={`mt-1.5 h-11 ${fieldClass}`}/></label></div>
+      <div className="grid gap-4 sm:grid-cols-2"><label className="space-y-1.5 text-xs font-bold uppercase tracking-wider text-muted-foreground">Target weight ({form.weightUnit})<Input data-testid="profile-weight-goal" type="number" value={form.weightGoal} onChange={(e)=>setForm({...form,weightGoal:e.target.value})} className={`mt-1.5 h-11 ${fieldClass}`}/></label><label className="space-y-1.5 text-xs font-bold uppercase tracking-wider text-muted-foreground">Daily calories<Input data-testid="profile-calorie-goal" type="number" value={form.dailyCalorieGoal} onChange={(e)=>setForm({...form,dailyCalorieGoal:e.target.value})} className={`mt-1.5 h-11 ${fieldClass}`}/></label></div>
       <div><p className="mb-3 text-xs font-bold uppercase tracking-wider text-muted-foreground">Daily macro targets · grams</p><div className="grid grid-cols-3 gap-3">{[["Protein","proteinGoal"],["Carbs","carbsGoal"],["Fat","fatGoal"]].map(([label,key])=><label key={key} className="space-y-1.5 text-xs font-semibold text-muted-foreground">{label}<Input data-testid={`profile-${key}`} type="number" value={(form as any)[key]} onChange={(e)=>setForm({...form,[key]:e.target.value})} className={`h-11 ${fieldClass}`}/></label>)}</div></div>
       <div className="border-t pt-5"><div className="mb-3"><h3 className="font-black">Workout defaults</h3><p className="text-sm text-muted-foreground">Starting values for a new exercise.</p></div><div className="grid grid-cols-3 gap-3">{[["Sets","defaultSets"],["Reps","defaultReps"],["Rest · sec","defaultRestSeconds"]].map(([label,key])=><label key={key} className="space-y-1.5 text-xs font-semibold text-muted-foreground">{label}<Input data-testid={`profile-${key}`} type="number" value={(form as any)[key]} onChange={(e)=>setForm({...form,[key]:e.target.value})} className={`h-11 ${fieldClass}`}/></label>)}</div></div>
     </CardContent></Card>

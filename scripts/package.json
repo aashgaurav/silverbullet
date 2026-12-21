@@ -11,6 +11,7 @@
     "test:exercise-picker-labels": "tsx --test ./src/exercise-picker-label.test.ts",
     "test:timed-holds": "tsx --test ./src/timed-hold.test.mjs",
     "test:profile-age": "tsx --test ./src/profile-age-web.test.ts ./src/profile-age-mobile.test.ts",
+    "test:profile-unit-preferences": "tsx ../artifacts/api-server/src/__tests__/profile-unit-preferences.test.ts",
     "audit:dependencies": "node ./src/dependency-audit.mjs",
     "test:dependency-audit": "node --test ./src/dependency-audit.test.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit"

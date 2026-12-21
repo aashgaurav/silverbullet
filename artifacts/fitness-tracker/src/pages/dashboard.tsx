@@ -1,4 +1,5 @@
-import { useGetDashboardSummary, useGetRecentActivity, useGetWeeklyWorkoutStats } from "@workspace/api-client-react";
+import { useGetDashboardSummary, useGetProfile, useGetRecentActivity, useGetWeeklyWorkoutStats } from "@workspace/api-client-react";
+import { fromMetricWeight, getWeightUnit } from "@workspace/body-composition";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Activity, Flame, Dumbbell, Trophy } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -9,6 +10,12 @@ export default function Dashboard() {
   const { data: summary, isLoading: loadingSummary } = useGetDashboardSummary();
   const { data: recent, isLoading: loadingRecent } = useGetRecentActivity();
   const { data: weeklyStats, isLoading: loadingWeekly } = useGetWeeklyWorkoutStats();
+  const { data: profile } = useGetProfile();
+  const weightUnit = getWeightUnit(profile);
+  const volumeStats = weeklyStats?.map((week) => ({
+    ...week,
+    totalVolume: fromMetricWeight(week.totalVolume, weightUnit),
+  }));
 
   return (
     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
@@ -82,14 +89,14 @@ export default function Dashboard() {
       <div className="grid md:grid-cols-2 gap-8">
         <Card className="border-border/50 shadow-sm">
           <CardHeader>
-            <CardTitle className="uppercase tracking-tight font-black">Weekly Volume</CardTitle>
+            <CardTitle className="uppercase tracking-tight font-black">Weekly Volume · {weightUnit}</CardTitle>
           </CardHeader>
           <CardContent className="h-72">
             {loadingWeekly ? (
               <Skeleton className="h-full w-full" />
-            ) : weeklyStats && weeklyStats.length > 0 ? (
+            ) : volumeStats && volumeStats.length > 0 ? (
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={weeklyStats}>
+                <BarChart data={volumeStats}>
                   <XAxis dataKey="week" stroke="#888888" fontSize={12} tickLine={false} axisLine={false} />
                   <YAxis stroke="#888888" fontSize={12} tickLine={false} axisLine={false} />
                   <Tooltip 

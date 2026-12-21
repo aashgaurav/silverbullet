@@ -1,4 +1,5 @@
-import { formatTimedHoldDuration, useListWorkouts } from "@workspace/api-client-react";
+import { formatTimedHoldDuration, useGetProfile, useListWorkouts } from "@workspace/api-client-react";
+import { fromMetricDistance, fromMetricWeight, getDistanceUnit, getWeightUnit, type DistanceUnit, type WeightUnit } from "@workspace/body-composition";
 import { MaterialCommunityIcons, Feather } from "@expo/vector-icons";
 import { router } from "expo-router";
 import React from "react";
@@ -54,10 +55,14 @@ function workoutSetupSummary(setup?: WorkoutSetup | null) {
 function WorkoutCard({
   workout,
   colors,
+  weightUnit,
+  distanceUnit,
   onPress,
 }: {
   workout: any;
   colors: ReturnType<typeof useColors>;
+  weightUnit: WeightUnit;
+  distanceUnit: DistanceUnit;
   onPress: () => void;
 }) {
   const date = new Date(workout.date ?? workout.createdAt);
@@ -135,7 +140,7 @@ function WorkoutCard({
           <View style={styles.metaItem}>
             <Feather name="trending-up" size={14} color={colors.primary} />
             <Text style={[styles.metaText, { color: colors.mutedForeground }]}>
-              {totalVolume.toLocaleString()} kg
+            {fromMetricWeight(totalVolume, weightUnit).toLocaleString()} {weightUnit}
             </Text>
           </View>
         )}
@@ -145,7 +150,7 @@ function WorkoutCard({
         <Text testID={`text-workout-modality-summary-${workout.id}`} style={[styles.modalitySummary, { color: colors.mutedForeground }]}>
           {[
             cardioSets.length > 0
-              ? `Cardio ${cardioDuration > 0 ? `${Math.round(cardioDuration / 60)} min` : ""}${cardioDistance > 0 ? `${cardioDuration > 0 ? " · " : ""}${cardioDistance.toFixed(1)} km` : ""}`
+              ? `Cardio ${cardioDuration > 0 ? `${Math.round(cardioDuration / 60)} min` : ""}${cardioDistance > 0 ? `${cardioDuration > 0 ? " · " : ""}${fromMetricDistance(cardioDistance, distanceUnit).toFixed(1)} ${distanceUnit}` : ""}`
               : "",
             timedSets.length > 0 && timedDuration > 0 ? `Timed/Effort ${Math.round(timedDuration / 60)} min` : "",
           ].filter(Boolean).join(" · ")}
@@ -156,7 +161,7 @@ function WorkoutCard({
           {timedHoldSets.map((set: any, index: number) => (
             <Text key={`${set.exerciseId}-${set.setNumber}-${index}`} style={[styles.modalitySummary, { color: colors.mutedForeground }]}>
               {set.exerciseName} · Set {set.setNumber} · {formatTimedHoldDuration(set.durationSeconds ?? 0)}
-              {set.weight == null ? " · Bodyweight" : ` · ${set.weight} kg`}
+              {set.weight == null ? " · Bodyweight" : ` · ${fromMetricWeight(set.weight, weightUnit)} ${weightUnit}`}
             </Text>
           ))}
         </View>
@@ -207,6 +212,9 @@ export default function WorkoutsScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const { data: workouts, isLoading } = useListWorkouts();
+  const { data: profile } = useGetProfile();
+  const weightUnit = getWeightUnit(profile);
+  const distanceUnit = getDistanceUnit(profile);
 
   const topPad = Platform.OS === "web" ? 67 : insets.top;
   const bottomPad = Platform.OS === "web" ? 34 : 100;
@@ -262,6 +270,8 @@ export default function WorkoutsScreen() {
             <WorkoutCard
               workout={item}
               colors={colors}
+              weightUnit={weightUnit}
+              distanceUnit={distanceUnit}
               onPress={() => router.push(`/workout/${item.id}` as any)}
             />
           )}

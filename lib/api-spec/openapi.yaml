@@ -2304,6 +2304,16 @@ components:
         unitSystem:
           type: string
           enum: [metric, imperial]
+          description: Legacy unit setting retained for older clients; reflects the weight preference.
+        weightUnit:
+          type: string
+          enum: [kg, lb]
+        distanceUnit:
+          type: string
+          enum: [km, mi]
+        bodyMeasurementUnit:
+          type: string
+          enum: [cm, in]
         timezone:
           type: string
         theme:
@@ -2319,7 +2329,7 @@ components:
           maximum: 900
         profileImageUrl:
           type: ["string", "null"]
-      required: [id, name, dailyCalorieGoal, proteinGoal, carbsGoal, fatGoal, unitSystem, timezone, theme, defaultSets, defaultReps, defaultRestSeconds, profileImageUrl]
+      required: [id, name, dailyCalorieGoal, proteinGoal, carbsGoal, fatGoal, unitSystem, weightUnit, distanceUnit, bodyMeasurementUnit, timezone, theme, defaultSets, defaultReps, defaultRestSeconds, profileImageUrl]
 
     ProfilePhotoUploadRequest:
       type: object
@@ -2489,6 +2499,16 @@ components:
         unitSystem:
           type: string
           enum: [metric, imperial]
+          description: Legacy unit setting retained for older clients; updates all categories unless overridden below.
+        weightUnit:
+          type: string
+          enum: [kg, lb]
+        distanceUnit:
+          type: string
+          enum: [km, mi]
+        bodyMeasurementUnit:
+          type: string
+          enum: [cm, in]
         timezone:
           type: string
         theme:

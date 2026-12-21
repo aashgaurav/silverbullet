@@ -6,6 +6,9 @@
  * OpenAPI spec version: 0.1.0
  */
 
+/**
+ * Legacy unit setting retained for older clients; reflects the weight preference.
+ */
 export type ProfileUnitSystem = typeof ProfileUnitSystem[keyof typeof ProfileUnitSystem];
 
 

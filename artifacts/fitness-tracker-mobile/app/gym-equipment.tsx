@@ -12,6 +12,7 @@ import {
 import {
   calculatePlateLoad,
   fromMetricWeight,
+  getWeightUnit,
   toMetricWeight,
   type PlateLoadResult,
 } from "@workspace/body-composition";
@@ -37,7 +38,7 @@ const isNameConflict = (value: unknown) =>
 export default function GymEquipmentScreen() {
   const colors=useColors(), insets=useSafeAreaInsets(), client=useQueryClient();
   const list=useListGymProfiles(), profile=useGetProfile(), create=useCreateGymProfile(), update=useUpdateGymProfile(), remove=useDeleteGymProfile();
-  const units=profile.data?.unitSystem??"metric", unit=units==="imperial"?"lb":"kg";
+  const unit=getWeightUnit(profile.data),units=unit==="lb"?"imperial":"metric";
   const [editing,setEditing]=useState<GymProfile|null>(null),[creating,setCreating]=useState(false);
   const [name,setName]=useState(""),[items,setItems]=useState<Item[]>([]),[error,setError]=useState(""),[saved,setSaved]=useState(false);
   const [confirmDeleteId,setConfirmDeleteId]=useState<number|null>(null);

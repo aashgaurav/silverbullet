@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useListWorkouts, useDeleteWorkout, useListPrograms, useListRoutines, useGetProfile, useUpdateProfile } from "@workspace/api-client-react";
 import type { WorkoutSetup } from "@workspace/api-client-react";
+import { fromMetricDistance, fromMetricWeight, getDistanceUnit, getWeightUnit } from "@workspace/body-composition";
 import { Link } from "wouter";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -184,6 +185,9 @@ function RoutineCard({ routine }: { routine: Routine }) {
 export default function Workouts() {
   const { data: workouts, isLoading } = useListWorkouts();
   const { data: programs } = useListPrograms();
+  const { data: profile } = useGetProfile();
+  const weightUnit = getWeightUnit(profile);
+  const distanceUnit = getDistanceUnit(profile);
   const deleteWorkout = useDeleteWorkout();
   const queryClient = useQueryClient();
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -330,7 +334,7 @@ export default function Workouts() {
                         : workoutSetupSummary(workout.setup) && <span data-testid={`text-workout-setup-${workout.id}`}>{workoutSetupSummary(workout.setup)}</span>}
                       <span className="flex items-center gap-1">
                         <Dumbbell className="h-3.5 w-3.5" />
-                        {Math.round(workout.totalVolume)} kg vol
+                        {Math.round(fromMetricWeight(workout.totalVolume, weightUnit))} {weightUnit} vol
                       </span>
                       <span>{workout.sets.length} sets across {new Set(workout.sets.map((s: any) => s.exerciseId)).size} exercises</span>
                       {workout.sets.some((set: any) => set.modality === "cardio") && (
@@ -342,7 +346,7 @@ export default function Workouts() {
                           {workout.sets
                             .filter((set: any) => set.modality === "cardio")
                             .reduce((total: number, set: any) => total + (set.distanceKm ?? 0), 0) > 0
-                            ? ` · ${workout.sets.filter((set: any) => set.modality === "cardio").reduce((total: number, set: any) => total + (set.distanceKm ?? 0), 0).toFixed(1)} km`
+                            ? ` · ${fromMetricDistance(workout.sets.filter((set: any) => set.modality === "cardio").reduce((total: number, set: any) => total + (set.distanceKm ?? 0), 0), distanceUnit).toFixed(1)} ${distanceUnit}`
                             : ""}
                         </span>
                       )}

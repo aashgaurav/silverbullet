@@ -3,7 +3,7 @@ import {
   useCreateBodyMetric, useDeleteBodyMetric, useGetBodyProgress, useGetProfile,
   useListBodyMetrics, useListPrograms, useUpdateBodyMetric, useUpdateProfile,
 } from "@workspace/api-client-react";
-import { calculateBodyComposition, calculateAge, fromMetricLength, fromMetricWeight, toMetricLength, toMetricWeight } from "@workspace/body-composition";
+import { calculateBodyComposition, calculateAge, fromMetricLength, fromMetricWeight, toMetricLength, toMetricWeight, getBodyMeasurementUnit, getWeightUnit, type BodyMeasurementUnit, type WeightUnit } from "@workspace/body-composition";
 import { useQueryClient } from "@tanstack/react-query";
 import { Activity, ArrowDownRight, ArrowUpRight, Plus, Ruler, Scale, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -25,8 +25,8 @@ const fields = [
 type FieldKey = typeof fields[number][0];
 type Draft = Record<FieldKey, string> & { date: string };
 const emptyDraft = (): Draft => Object.fromEntries([["date", new Date().toISOString().slice(0, 10)], ...fields.map(([key]) => [key, ""])]) as Draft;
-const unitLabel = (system: string) => system === "imperial" ? "in" : "cm";
-const weightLabel = (system: string) => system === "imperial" ? "lb" : "kg";
+const unitLabel = (unit: string) => unit;
+const weightLabel = (unit: string) => unit;
 const chartOptions = [{ value: "weight", label: "Weight", kind: "weight" }, { value: "bodyFat", label: "Body fat", kind: "percent" }, ...fields.filter((f) => f[2] === "length").map(([value, label]) => ({ value, label, kind: "length" }))];
 type ChangeStatus = "improvement" | "regression" | "mixed" | "unchanged";
 type RegionStatus = ChangeStatus | "unmeasured";
@@ -160,10 +160,10 @@ export function BodyHeatmapSnapshot({ biologicalSex }: { biologicalSex: "male" |
   return <MuscleMap biologicalSex={biologicalSex} statuses={statuses}/>;
 }
 
-function FieldInput({ field, value, onChange, unitSystem }: { field: typeof fields[number]; value: string; onChange: (value: string) => void; unitSystem: string }) {
+function FieldInput({ field, value, onChange, weightUnit, bodyMeasurementUnit }: { field: typeof fields[number]; value: string; onChange: (value: string) => void; weightUnit: WeightUnit; bodyMeasurementUnit: BodyMeasurementUnit }) {
   const [key, label, kind] = field;
   return <label className="block space-y-1.5">
-    <span className="text-[11px] font-semibold uppercase tracking-[.12em] text-muted-foreground">{label}{kind !== "percent" && <span className="ml-1 normal-case tracking-normal">({kind === "weight" ? weightLabel(unitSystem) : unitLabel(unitSystem)})</span>}</span>
+    <span className="text-[11px] font-semibold uppercase tracking-[.12em] text-muted-foreground">{label}{kind !== "percent" && <span className="ml-1 normal-case tracking-normal">({kind === "weight" ? weightLabel(weightUnit) : unitLabel(bodyMeasurementUnit)})</span>}</span>
     <Input data-testid={`measurement-${key}`} aria-label={label} inputMode="decimal" type="number" min="0" step={kind === "percent" ? "0.1" : "0.1"} value={value} onChange={(e) => onChange(e.target.value)} className="h-11 bg-background" />
   </label>;
 }
@@ -186,7 +186,8 @@ export default function Body() {
   const programs = programsQuery.data ?? [];
   const activeProgram = programs.find((program) => program.isActive);
   const profile = profileQuery.data;
-  const [unitSystem, setUnitSystem] = useState<"metric" | "imperial">(profile?.unitSystem ?? "metric");
+  const weightUnit = getWeightUnit(profile);
+  const bodyMeasurementUnit = getBodyMeasurementUnit(profile);
   const [view, setView] = useState<"trend" | "compare" | "calculator">("trend");
   const [selectedMetric, setSelectedMetric] = useState("weight");
   const [dialog, setDialog] = useState(false);
@@ -199,14 +200,13 @@ export default function Body() {
   const [saveError, setSaveError] = useState("");
   useEffect(() => {
     if (profile) {
-      setUnitSystem(profile.unitSystem);
       setCalc((previous) => ({
         ...previous,
         sex: previous.sex || profile.biologicalSex || "",
-        height: previous.height || (profile.heightCm == null ? "" : String(fromMetricLength(profile.heightCm, profile.unitSystem))),
+        height: previous.height || (profile.heightCm == null ? "" : String(fromMetricLength(profile.heightCm, bodyMeasurementUnit))),
       }));
     }
-  }, [profile]);
+  }, [profile, bodyMeasurementUnit]);
   useEffect(() => {
     if (entryProgramId === "unset" && programsQuery.data) setEntryProgramId(activeProgram ? String(activeProgram.id) : "none");
   }, [activeProgram, entryProgramId, programsQuery.data]);
@@ -230,8 +230,8 @@ export default function Body() {
   const selected = chartOptions.find((item) => item.value === selectedMetric) ?? chartOptions[0];
   const chartData = useMemo(() => metrics.flatMap((m) => {
     const value = (m as any)[selectedMetric];
-    return value == null ? [] : [{ date: m.date, value: selected.kind === "length" ? fromMetricLength(Number(value), unitSystem) : selected.kind === "weight" ? fromMetricWeight(Number(value), unitSystem) : Number(value) }];
-  }), [metrics, selectedMetric, selected.kind, unitSystem]);
+    return value == null ? [] : [{ date: m.date, value: selected.kind === "length" ? fromMetricLength(Number(value), bodyMeasurementUnit) : selected.kind === "weight" ? fromMetricWeight(Number(value), weightUnit) : Number(value) }];
+  }), [metrics, selectedMetric, selected.kind, bodyMeasurementUnit, weightUnit]);
   const latest = metrics.at(-1);
   const first = metrics[0];
   const comparisonMetrics = comparisonProgramId === "all" ? metrics : metrics.filter((m) => m.programId != null && String(m.programId) === comparisonProgramId);
@@ -239,7 +239,8 @@ export default function Body() {
   const comparisonLatest = muscleMapPreviewSex ? muscleMapPreviewMetrics.latest : comparisonMetrics.at(-1);
   const comp = calculateBodyComposition({
     biologicalSex: calc.sex === "" ? null : calc.sex as "male" | "female",
-    unitSystem,
+    weightUnit,
+    bodyMeasurementUnit,
     height: calc.height === "" ? null : Number(calc.height),
     weight: calc.weight === "" ? null : Number(calc.weight),
     neck: calc.neck === "" ? null : Number(calc.neck),
@@ -248,17 +249,16 @@ export default function Body() {
   });
   useEffect(() => {
     if (metricsQuery.isLoading || profileQuery.isLoading) return;
-    const displayUnits = profile?.unitSystem ?? unitSystem;
     setCalc((previous) => ({
       ...previous,
-      weight: previous.weight || (latest?.weight == null ? "" : String(fromMetricWeight(latest.weight, displayUnits))),
-      neck: previous.neck || (latest?.neck == null ? "" : String(fromMetricLength(latest.neck, displayUnits))),
-      waist: previous.waist || (latest?.waist == null ? "" : String(fromMetricLength(latest.waist, displayUnits))),
-      hips: previous.hips || (latest?.hips == null ? "" : String(fromMetricLength(latest.hips, displayUnits))),
-      height: previous.height || (profile?.heightCm == null ? "" : String(fromMetricLength(profile.heightCm, displayUnits))),
+      weight: previous.weight || (latest?.weight == null ? "" : String(fromMetricWeight(latest.weight, weightUnit))),
+      neck: previous.neck || (latest?.neck == null ? "" : String(fromMetricLength(latest.neck, bodyMeasurementUnit))),
+      waist: previous.waist || (latest?.waist == null ? "" : String(fromMetricLength(latest.waist, bodyMeasurementUnit))),
+      hips: previous.hips || (latest?.hips == null ? "" : String(fromMetricLength(latest.hips, bodyMeasurementUnit))),
+      height: previous.height || (profile?.heightCm == null ? "" : String(fromMetricLength(profile.heightCm, bodyMeasurementUnit))),
       sex: previous.sex || profile?.biologicalSex || "",
     }));
-  }, [latest, profile, unitSystem, metricsQuery.isLoading, profileQuery.isLoading]);
+  }, [latest, profile, weightUnit, bodyMeasurementUnit, metricsQuery.isLoading, profileQuery.isLoading]);
 
   const invalidateMetrics = () => {
     queryClient.invalidateQueries({ queryKey: ["/api/body-metrics"] });
@@ -281,7 +281,7 @@ export default function Body() {
     setEntryProgramId(metric.programId == null ? "none" : String(metric.programId));
     fields.forEach(([key, , kind]) => {
       const v = metric[key];
-      if (v != null) next[key] = String(kind === "weight" ? fromMetricWeight(Number(v), unitSystem) : kind === "length" ? fromMetricLength(Number(v), unitSystem) : v);
+      if (v != null) next[key] = String(kind === "weight" ? fromMetricWeight(Number(v), weightUnit) : kind === "length" ? fromMetricLength(Number(v), bodyMeasurementUnit) : v);
     });
     setDraft(next); setEditingId(metric.id); setSaveError(""); setDialog(true);
   };
@@ -290,7 +290,7 @@ export default function Body() {
     payload.programId = entryProgramId === "none" ? null : Number(entryProgramId);
     fields.forEach(([key, , kind]) => {
       const value = draft[key].trim();
-      if (value !== "") payload[key] = kind === "weight" ? toMetricWeight(Number(value), unitSystem) : kind === "length" ? toMetricLength(Number(value), unitSystem) : Number(value);
+      if (value !== "") payload[key] = kind === "weight" ? toMetricWeight(Number(value), weightUnit) : kind === "length" ? toMetricLength(Number(value), bodyMeasurementUnit) : Number(value);
     });
     if (Object.keys(payload).length === 1) { setSaveError("Add at least one measurement before saving."); return; }
     const done = () => { invalidateMetrics(); setDialog(false); if (baselineProgramId !== null) clearBaselineQuery(); setBaselineProgramId(null); };
@@ -300,24 +300,11 @@ export default function Body() {
   const saveCalculator = () => {
     if (!profile) return;
     updateProfile.mutate({ data: {
-      unitSystem,
-      ...(calc.height ? { heightCm: toMetricLength(Number(calc.height), unitSystem) } : {}),
+      ...(calc.height ? { heightCm: toMetricLength(Number(calc.height), bodyMeasurementUnit) } : {}),
       ...(calc.sex ? { biologicalSex: calc.sex as "male" | "female" } : {}),
     } }, { onSuccess: () => queryClient.invalidateQueries({ queryKey: ["/api/profile"] }) });
   };
-  const display = (value: number | null | undefined, kind: string) => value == null ? "—" : `${(kind === "weight" ? fromMetricWeight(value, unitSystem) : kind === "length" ? fromMetricLength(value, unitSystem) : value).toFixed(1)} ${kind === "weight" ? weightLabel(unitSystem) : kind === "length" ? unitLabel(unitSystem) : "%"}`;
-  const switchUnits = (next: "metric" | "imperial") => {
-    if (next === unitSystem) return;
-    setCalc((current) => ({
-      ...current,
-      height: current.height ? String(fromMetricLength(toMetricLength(Number(current.height), unitSystem), next)) : "",
-      neck: current.neck ? String(fromMetricLength(toMetricLength(Number(current.neck), unitSystem), next)) : "",
-      waist: current.waist ? String(fromMetricLength(toMetricLength(Number(current.waist), unitSystem), next)) : "",
-      hips: current.hips ? String(fromMetricLength(toMetricLength(Number(current.hips), unitSystem), next)) : "",
-      weight: current.weight ? String(fromMetricWeight(toMetricWeight(Number(current.weight), unitSystem), next)) : "",
-    }));
-    setUnitSystem(next);
-  };
+  const display = (value: number | null | undefined, kind: string) => value == null ? "—" : `${(kind === "weight" ? fromMetricWeight(value, weightUnit) : kind === "length" ? fromMetricLength(value, bodyMeasurementUnit) : value).toFixed(1)} ${kind === "weight" ? weightLabel(weightUnit) : kind === "length" ? unitLabel(bodyMeasurementUnit) : "%"}`;
   const muscleStatuses: MuscleStatuses = {
     chest: metricStatus("chest", comparisonFirst, comparisonLatest),
     shoulders: metricStatus("shoulders", comparisonFirst, comparisonLatest),
@@ -371,7 +358,7 @@ export default function Body() {
           <Select value={selectedMetric} onValueChange={setSelectedMetric}><SelectTrigger className="w-48" data-testid="body-metric-select"><SelectValue /></SelectTrigger><SelectContent>{chartOptions.map((item) => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}</SelectContent></Select>
         </div>
         {chartData.length < 2 ? <div className="flex h-64 flex-col items-center justify-center rounded-xl bg-secondary/50 text-center"><Ruler className="mb-3 h-8 w-8 text-primary"/><p className="font-semibold">{chartData.length ? "One reading logged" : "No readings for this metric yet"}</p><p className="mt-1 text-sm text-muted-foreground">Add another dated log to see its trend.</p></div> :
-          <div className="h-72 w-full"><ResponsiveContainer><LineChart data={chartData} margin={{ top: 10, right: 8, left: -18, bottom: 4 }}><CartesianGrid vertical={false} stroke="hsl(var(--border))" strokeDasharray="3 5"/><XAxis dataKey="date" tickFormatter={(v) => new Date(`${v}T12:00:00`).toLocaleDateString(undefined,{month:"short",day:"numeric"})} tickLine={false} axisLine={false} fontSize={11}/><YAxis domain={["auto","auto"]} tickLine={false} axisLine={false} fontSize={11}/><Tooltip labelFormatter={(v) => new Date(`${v}T12:00:00`).toLocaleDateString()} formatter={(v: number) => [`${v.toFixed(1)} ${selected.kind==="weight"?weightLabel(unitSystem):selected.kind==="length"?unitLabel(unitSystem):"%"}`, selected.label]} contentStyle={{ borderRadius: 12, borderColor: "hsl(var(--border))", background: "hsl(var(--card))" }}/><Line dataKey="value" type="monotone" stroke="hsl(var(--primary))" strokeWidth={3} dot={{ r: 4, fill: "hsl(var(--card))", strokeWidth: 2 }} activeDot={{ r: 6 }}/></LineChart></ResponsiveContainer></div>}
+          <div className="h-72 w-full"><ResponsiveContainer><LineChart data={chartData} margin={{ top: 10, right: 8, left: -18, bottom: 4 }}><CartesianGrid vertical={false} stroke="hsl(var(--border))" strokeDasharray="3 5"/><XAxis dataKey="date" tickFormatter={(v) => new Date(`${v}T12:00:00`).toLocaleDateString(undefined,{month:"short",day:"numeric"})} tickLine={false} axisLine={false} fontSize={11}/><YAxis domain={["auto","auto"]} tickLine={false} axisLine={false} fontSize={11}/><Tooltip labelFormatter={(v) => new Date(`${v}T12:00:00`).toLocaleDateString()} formatter={(v: number) => [`${v.toFixed(1)} ${selected.kind==="weight"?weightLabel(weightUnit):selected.kind==="length"?unitLabel(bodyMeasurementUnit):"%"}`, selected.label]} contentStyle={{ borderRadius: 12, borderColor: "hsl(var(--border))", background: "hsl(var(--card))" }}/><Line dataKey="value" type="monotone" stroke="hsl(var(--primary))" strokeWidth={3} dot={{ r: 4, fill: "hsl(var(--card))", strokeWidth: 2 }} activeDot={{ r: 6 }}/></LineChart></ResponsiveContainer></div>}
       </div>
       <div className="rounded-2xl border bg-card p-5"><div className="mb-4 flex items-center justify-between"><div><p className="text-xs font-bold uppercase tracking-[.16em] text-primary">Recent entries</p><h2 className="mt-1 text-xl font-black">Logbook</h2></div><Scale className="text-primary"/></div>
         {!metrics.length ? <div className="rounded-xl bg-secondary/50 p-6 text-center"><p className="font-semibold">A clean page.</p><p className="mt-1 text-sm text-muted-foreground">Your first entry will start the trend.</p></div> : <div className="max-h-[390px] space-y-2 overflow-y-auto pr-1">{[...metrics].reverse().slice(0,20).map((m) => <div key={m.id} className="flex items-center justify-between gap-3 rounded-xl border border-transparent bg-secondary/45 p-3 transition-colors hover:border-border">
@@ -400,7 +387,7 @@ export default function Body() {
             const status = compareStatus(group.keys, comparisonFirst, comparisonLatest);
             return <div key={group.title} role="listitem" aria-label={`${group.title}: ${statusName[status]}`} className="rounded-xl border p-3 sm:p-4" style={{borderColor:`${statusColor[status]}66`,backgroundColor:`${statusColor[status]}0c`}}>
               <div className="flex flex-wrap items-center justify-between gap-2"><p className="font-bold">{group.title}</p><span className="inline-flex items-center gap-1.5 text-xs font-semibold" style={{color:statusColor[status]}}><span className="h-2 w-2 rounded-full" style={{backgroundColor:statusColor[status]}} aria-hidden="true"/>{statusName[status]}</span></div>
-              {deltas.length ? <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">{deltas.map(({key,delta})=><span key={key}>{key.replace(/([A-Z])/g," $1").replace(/^./,(s)=>s.toUpperCase())}: <b style={{color:statusColor[compareStatus([key],comparisonFirst,comparisonLatest)]}}>{delta>0?"+":""}{group.kind==="percent"?`${delta.toFixed(1)} pp`:`${fromMetricLength(delta,unitSystem).toFixed(1)} ${unitLabel(unitSystem)}`}</b></span>)}</div> : <p className="mt-2 text-xs text-muted-foreground">Not measured in both entries.</p>}
+              {deltas.length ? <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">{deltas.map(({key,delta})=><span key={key}>{key.replace(/([A-Z])/g," $1").replace(/^./,(s)=>s.toUpperCase())}: <b style={{color:statusColor[compareStatus([key],comparisonFirst,comparisonLatest)]}}>{delta>0?"+":""}{group.kind==="percent"?`${delta.toFixed(1)} pp`:`${fromMetricLength(delta,bodyMeasurementUnit).toFixed(1)} ${unitLabel(bodyMeasurementUnit)}`}</b></span>)}</div> : <p className="mt-2 text-xs text-muted-foreground">Not measured in both entries.</p>}
             </div>;
           })}</div>
         </div>
@@ -408,17 +395,16 @@ export default function Body() {
     </section>}
     {view === "calculator" && <section className="grid gap-5 lg:grid-cols-[1.05fr_.95fr]">
       <div className="rounded-2xl border bg-card p-5 sm:p-7"><div className="mb-5"><p className="text-xs font-bold uppercase tracking-[.16em] text-primary">US Navy method</p><h2 className="mt-1 text-2xl font-black">Body composition estimate</h2><p className="mt-1 text-sm text-muted-foreground">Tape measures are an estimate, not a diagnosis. Add your height and measurements for a useful snapshot.</p></div>
-        <div className="mb-5 flex w-fit rounded-full bg-secondary p-1">{(["metric","imperial"] as const).map((u)=><button key={u} onClick={()=>switchUnits(u)} data-testid={`unit-${u}`} className={`rounded-full px-4 py-2 text-sm font-bold ${unitSystem===u?"bg-card shadow-sm":"text-muted-foreground"}`}>{u==="metric"?"Metric":"US"}</button>)}</div>
         <div className="mb-4 grid grid-cols-2 gap-3"><label className="space-y-1.5 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Sex for equation<Select value={calc.sex} onValueChange={(sex)=>setCalc({...calc,sex})}><SelectTrigger data-testid="calculator-sex" className="mt-1 h-11 text-sm normal-case tracking-normal"><SelectValue placeholder="Choose" /></SelectTrigger><SelectContent><SelectItem value="male">Male</SelectItem><SelectItem value="female">Female</SelectItem></SelectContent></Select></label>
-          {[["height","Height",unitLabel(unitSystem)],["weight","Weight",weightLabel(unitSystem)],["neck","Neck",unitLabel(unitSystem)],["waist","Waist",unitLabel(unitSystem)],...(calc.sex==="female"?[["hips","Hips",unitLabel(unitSystem)]]:[])].map(([key,label,unit])=><label key={key} className="space-y-1.5 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">{label} <span className="normal-case tracking-normal">({unit})</span><Input data-testid={`calculator-${key}`} type="number" inputMode="decimal" value={(calc as any)[key]} onChange={(e)=>setCalc({...calc,[key]:e.target.value})} placeholder={key==="height"&&profile?.heightCm?fromMetricLength(profile.heightCm,unitSystem).toFixed(1):""} className="mt-1 h-11 bg-background"/></label>)}
+          {[["height","Height",bodyMeasurementUnit],["weight","Weight",weightUnit],["neck","Neck",bodyMeasurementUnit],["waist","Waist",bodyMeasurementUnit],...(calc.sex==="female"?[["hips","Hips",bodyMeasurementUnit]]:[])].map(([key,label,unit])=><label key={key} className="space-y-1.5 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">{label} <span className="normal-case tracking-normal">({unit})</span><Input data-testid={`calculator-${key}`} type="number" inputMode="decimal" value={(calc as any)[key]} onChange={(e)=>setCalc({...calc,[key]:e.target.value})} placeholder={key==="height"&&profile?.heightCm?fromMetricLength(profile.heightCm,bodyMeasurementUnit).toFixed(1):""} className="mt-1 h-11 bg-background"/></label>)}
         </div>
-        <Button onClick={saveCalculator} disabled={updateProfile.isPending} variant="outline" className="w-full" data-testid="save-calculator-profile">{updateProfile.isPending?"Saving…":"Save units and calculator profile"}</Button>
+        <Button onClick={saveCalculator} disabled={updateProfile.isPending} variant="outline" className="w-full" data-testid="save-calculator-profile">{updateProfile.isPending?"Saving…":"Save calculator profile"}</Button>
         {updateProfile.isError && <p role="alert" className="mt-2 text-sm text-destructive">Could not save calculator profile.</p>}
       </div>
       <div className="rounded-2xl bg-foreground p-5 text-background sm:p-7"><p className="text-xs font-bold uppercase tracking-[.16em] text-primary">Your snapshot</p><div className="mt-4 border-b border-background/15 pb-5"><p className="text-sm text-background/65">Body-fat estimate</p><p className="mt-1 text-5xl font-black">{comp.bodyFatPercent == null ? "—" : `${comp.bodyFatPercent.toFixed(1)}%`}</p><p className="mt-1 text-sm text-background/65">{comp.bodyFatCategory ?? "Enter sex and required measurements"}</p></div>
         <div className="mt-4 grid grid-cols-2 gap-3">{[
-          ["BMI",comp.bmi?.toFixed(1),comp.bmiCategory],["Lean mass",comp.leanMass == null?null:`${unitSystem==="imperial"?fromMetricWeight(comp.leanMass,unitSystem).toFixed(1):comp.leanMass.toFixed(1)} ${weightLabel(unitSystem)}`,null],
-          ["Fat mass",comp.fatMass == null?null:`${unitSystem==="imperial"?fromMetricWeight(comp.fatMass,unitSystem).toFixed(1):comp.fatMass.toFixed(1)} ${weightLabel(unitSystem)}`,null],
+          ["BMI",comp.bmi?.toFixed(1),comp.bmiCategory],["Lean mass",comp.leanMass == null?null:`${fromMetricWeight(comp.leanMass,weightUnit).toFixed(1)} ${weightLabel(weightUnit)}`,null],
+          ["Fat mass",comp.fatMass == null?null:`${fromMetricWeight(comp.fatMass,weightUnit).toFixed(1)} ${weightLabel(weightUnit)}`,null],
           ["Waist / height",comp.waistToHeightRatio?.toFixed(2),null],
         ].filter(([,value])=>value!=null).map(([label,value,detail])=><div key={label as string} className="rounded-xl bg-background/10 p-4"><p className="text-xs text-background/60">{label}</p><p className="mt-1 text-xl font-bold">{value}</p>{detail&&<p className="text-xs text-background/60">{detail}</p>}</div>)}</div>
         {bmiMarker !== null && <div className="mt-5 rounded-xl bg-background/10 p-4"><div className="flex items-center justify-between"><p className="text-sm font-bold">BMI range</p><p className="text-xs text-background/60">Current: {comp.bmiCategory}</p></div><div className="relative mt-4 flex h-3 overflow-visible rounded-full"><div className="w-[17.5%] rounded-l-full bg-amber-400"/><div className="w-[32.5%] bg-emerald-500"/><div className="w-1/4 bg-amber-500"/><div className="w-1/4 rounded-r-full bg-rose-500"/><div className="absolute -top-1.5 h-6 w-1 rounded-full border border-foreground bg-background" style={{left:`${bmiMarker}%`}}/></div><div className="mt-2 flex justify-between text-[9px] text-background/60"><span>Under 18.5</span><span>Normal · 18.5–24.9</span><span>Overweight · 25–29.9</span><span>30+</span></div></div>}
@@ -432,7 +418,7 @@ export default function Body() {
         <div className="mb-5 flex items-start justify-between"><div><p className="text-xs font-bold uppercase tracking-[.16em] text-primary">{baselineProgramId !== null ? "Program baseline" : editingId?"Update log":"Training record"}</p><h2 id="measurement-dialog-title" className="mt-1 text-2xl font-black">{editingId?"Edit measurements":baselineProgramId !== null?"Record your baseline":"Log body measurements"}</h2><p className="mt-1 text-sm text-muted-foreground">{baselineProgramId !== null ? "This entry will be linked to your selected program." : "Leave fields blank when you did not measure them."}</p></div><Button variant="ghost" size="icon" onClick={closeDialog} data-testid="close-measurement-dialog"><X/></Button></div>
         <label className="mb-5 block max-w-xs space-y-1.5"><span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Training program</span><Select value={entryProgramId} onValueChange={setEntryProgramId}><SelectTrigger data-testid="entry-program-select" className="h-11"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="none">No program</SelectItem>{entryProgramId !== "none" && !programs.some((program) => String(program.id) === entryProgramId) && <SelectItem value={entryProgramId}>Program {entryProgramId}</SelectItem>}{programs.map((program)=><SelectItem key={program.id} value={String(program.id)}>{program.name}{program.isActive ? " · Active" : ""}</SelectItem>)}</SelectContent></Select></label>
         <label className="mb-5 block max-w-xs space-y-1.5"><span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Date recorded</span><Input type="date" data-testid="measurement-date" disabled={editingId !== null} value={draft.date} onChange={(e)=>setDraft({...draft,date:e.target.value})} className="h-11"/>{editingId !== null && <span className="block text-xs text-muted-foreground">Dates are fixed after an entry is created.</span>}</label>
-        {["Scale & estimate","Torso","Arms","Legs"].map((group,index)=><div key={group} className="mb-5"><h3 className="mb-3 border-b pb-2 text-sm font-black uppercase tracking-wider">{group}</h3><div className="grid gap-3 sm:grid-cols-3">{fields.filter((f)=>index===0?["weight","bodyFat"].includes(f[0]):index===1?["neck","chest","waist","hips","shoulders"].includes(f[0]):index===2?f[0].toLowerCase().includes("bicep")||f[0].toLowerCase().includes("tricep")||f[0].toLowerCase().includes("forearm"):f[0].toLowerCase().includes("thigh")||f[0].toLowerCase().includes("calf")).map((field)=><FieldInput key={field[0]} field={field} value={draft[field[0]]} unitSystem={unitSystem} onChange={(v)=>setDraft({...draft,[field[0]]:v})}/>)}</div></div>)}
+        {["Scale & estimate","Torso","Arms","Legs"].map((group,index)=><div key={group} className="mb-5"><h3 className="mb-3 border-b pb-2 text-sm font-black uppercase tracking-wider">{group}</h3><div className="grid gap-3 sm:grid-cols-3">{fields.filter((f)=>index===0?["weight","bodyFat"].includes(f[0]):index===1?["neck","chest","waist","hips","shoulders"].includes(f[0]):index===2?f[0].toLowerCase().includes("bicep")||f[0].toLowerCase().includes("tricep")||f[0].toLowerCase().includes("forearm"):f[0].toLowerCase().includes("thigh")||f[0].toLowerCase().includes("calf")).map((field)=><FieldInput key={field[0]} field={field} value={draft[field[0]]} weightUnit={weightUnit} bodyMeasurementUnit={bodyMeasurementUnit} onChange={(v)=>setDraft({...draft,[field[0]]:v})}/>)}</div></div>)}
         {saveError && <p role="alert" className="mb-3 text-sm text-destructive">{saveError}</p>}
         <div className="flex justify-end gap-2 border-t pt-4"><Button variant="outline" onClick={closeDialog} data-testid="cancel-measurement">Cancel</Button><Button onClick={saveMetric} disabled={createMetric.isPending||updateMetric.isPending} data-testid="save-measurement">{createMetric.isPending||updateMetric.isPending?"Saving…":editingId?"Save changes":"Save log"}</Button></div>
       </div>

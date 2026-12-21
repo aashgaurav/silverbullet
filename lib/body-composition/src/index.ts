@@ -1,9 +1,33 @@
 export type BiologicalSex = "male" | "female";
 export type UnitSystem = "metric" | "imperial";
+export type WeightUnit = "kg" | "lb";
+export type DistanceUnit = "km" | "mi";
+export type BodyMeasurementUnit = "cm" | "in";
+
+export type UnitPreferenceSource = {
+  unitSystem?: UnitSystem | null;
+  weightUnit?: WeightUnit | null;
+  distanceUnit?: DistanceUnit | null;
+  bodyMeasurementUnit?: BodyMeasurementUnit | null;
+};
+
+export function getWeightUnit(source?: UnitPreferenceSource | null): WeightUnit {
+  return source?.weightUnit ?? (source?.unitSystem === "imperial" ? "lb" : "kg");
+}
+
+export function getDistanceUnit(source?: UnitPreferenceSource | null): DistanceUnit {
+  return source?.distanceUnit ?? (source?.unitSystem === "imperial" ? "mi" : "km");
+}
+
+export function getBodyMeasurementUnit(source?: UnitPreferenceSource | null): BodyMeasurementUnit {
+  return source?.bodyMeasurementUnit ?? (source?.unitSystem === "imperial" ? "in" : "cm");
+}
 
 export type BodyCompositionInput = {
   biologicalSex?: BiologicalSex | null;
   unitSystem?: UnitSystem;
+  weightUnit?: WeightUnit;
+  bodyMeasurementUnit?: BodyMeasurementUnit;
   height?: number | null;
   weight?: number | null;
   neck?: number | null;
@@ -38,23 +62,32 @@ export type PlateLoadResult =
 
 const CM_PER_INCH = 2.54;
 const KG_PER_POUND = 0.45359237;
+const KM_PER_MILE = 1.609344;
 const PLATE_WEIGHT_GRAMS_PER_KG = 1000;
 const MAX_CALCULATOR_LOAD_KG = 1000;
 
-export function toMetricLength(value: number, unitSystem: UnitSystem = "metric"): number {
-  return unitSystem === "imperial" ? value * CM_PER_INCH : value;
+export function toMetricLength(value: number, unit: UnitSystem | BodyMeasurementUnit = "metric"): number {
+  return unit === "imperial" || unit === "in" ? value * CM_PER_INCH : value;
 }
 
-export function fromMetricLength(value: number, unitSystem: UnitSystem = "metric"): number {
-  return unitSystem === "imperial" ? value / CM_PER_INCH : value;
+export function fromMetricLength(value: number, unit: UnitSystem | BodyMeasurementUnit = "metric"): number {
+  return unit === "imperial" || unit === "in" ? value / CM_PER_INCH : value;
 }
 
-export function toMetricWeight(value: number, unitSystem: UnitSystem = "metric"): number {
-  return unitSystem === "imperial" ? value * KG_PER_POUND : value;
+export function toMetricWeight(value: number, unit: UnitSystem | WeightUnit = "metric"): number {
+  return unit === "imperial" || unit === "lb" ? value * KG_PER_POUND : value;
 }
 
-export function fromMetricWeight(value: number, unitSystem: UnitSystem = "metric"): number {
-  return unitSystem === "imperial" ? value / KG_PER_POUND : value;
+export function fromMetricWeight(value: number, unit: UnitSystem | WeightUnit = "metric"): number {
+  return unit === "imperial" || unit === "lb" ? value / KG_PER_POUND : value;
+}
+
+export function toMetricDistance(value: number, unit: DistanceUnit = "km"): number {
+  return unit === "mi" ? value * KM_PER_MILE : value;
+}
+
+export function fromMetricDistance(value: number, unit: DistanceUnit = "km"): number {
+  return unit === "mi" ? value / KM_PER_MILE : value;
 }
 
 /**
@@ -178,13 +211,14 @@ export function calculatePlateLoad(
 }
 
 function asMetric(input: BodyCompositionInput) {
-  const imperial = input.unitSystem === "imperial";
+  const lengthUnit = input.bodyMeasurementUnit ?? input.unitSystem ?? "metric";
+  const weightUnit = input.weightUnit ?? input.unitSystem ?? "metric";
   return {
-    heightCm: input.height == null ? null : (imperial ? input.height * CM_PER_INCH : input.height),
-    weightKg: input.weight == null ? null : (imperial ? input.weight * KG_PER_POUND : input.weight),
-    neckCm: input.neck == null ? null : (imperial ? input.neck * CM_PER_INCH : input.neck),
-    waistCm: input.waist == null ? null : (imperial ? input.waist * CM_PER_INCH : input.waist),
-    hipsCm: input.hips == null ? null : (imperial ? input.hips * CM_PER_INCH : input.hips),
+    heightCm: input.height == null ? null : toMetricLength(input.height, lengthUnit),
+    weightKg: input.weight == null ? null : toMetricWeight(input.weight, weightUnit),
+    neckCm: input.neck == null ? null : toMetricLength(input.neck, lengthUnit),
+    waistCm: input.waist == null ? null : toMetricLength(input.waist, lengthUnit),
+    hipsCm: input.hips == null ? null : toMetricLength(input.hips, lengthUnit),
   };
 }
 

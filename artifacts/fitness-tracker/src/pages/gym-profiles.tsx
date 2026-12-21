@@ -6,6 +6,7 @@ import { ArrowLeft, Check, Dumbbell, Plus, Star, Trash2, X } from "lucide-react"
 import {
   calculatePlateLoad,
   fromMetricWeight,
+  getWeightUnit,
   toMetricWeight,
   type PlateLoadResult,
 } from "@workspace/body-composition";
@@ -85,7 +86,7 @@ export default function GymProfiles() {
   const createProfile = useCreateGymProfile();
   const updateProfile = useUpdateGymProfile();
   const deleteProfile = useDeleteGymProfile();
-  const units = profileQuery.data?.unitSystem ?? "metric";
+  const units = getWeightUnit(profileQuery.data) === "lb" ? "imperial" : "metric";
   const weightUnit = units === "imperial" ? "lb" : "kg";
   const profiles = profilesQuery.data ?? [];
   const [editing, setEditing] = useState<GymProfile | null>(null);

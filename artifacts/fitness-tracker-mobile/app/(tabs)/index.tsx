@@ -1,5 +1,6 @@
 import {
   useGetDashboardSummary,
+  useGetProfile,
   useGetRecentActivity,
   useGetWeeklyWorkoutStats,
 } from "@workspace/api-client-react";
@@ -18,6 +19,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useColors } from "@/hooks/useColors";
+import { fromMetricWeight, getWeightUnit } from "@workspace/body-composition";
 
 function StatCard({
   label,
@@ -98,13 +100,15 @@ export default function DashboardScreen() {
   const { data: summary, isLoading: loadingSummary } = useGetDashboardSummary();
   const { data: recent, isLoading: loadingRecent } = useGetRecentActivity();
   const { data: weekly, isLoading: loadingWeekly } = useGetWeeklyWorkoutStats();
+  const { data: profile } = useGetProfile();
+  const weightUnit = getWeightUnit(profile);
 
   const topPad = Platform.OS === "web" ? 67 : insets.top;
   const bottomPad = Platform.OS === "web" ? 34 : 100;
 
   const days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
   // @ts-ignore
-  const volumes: number[] = weekly?.map((w: any) => w.totalVolume ?? 0) ?? [];
+  const volumes: number[] = weekly?.map((w: any) => fromMetricWeight(w.totalVolume ?? 0, weightUnit)) ?? [];
   const maxVol = Math.max(...volumes, 1);
 
   return (
@@ -186,7 +190,7 @@ export default function DashboardScreen() {
         ]}
       >
         <Text style={[styles.sectionTitle, { color: colors.foreground }]}>
-          Weekly Volume
+          Weekly Volume · {weightUnit}
         </Text>
         {loadingWeekly ? (
           <ActivityIndicator color={colors.primary} />

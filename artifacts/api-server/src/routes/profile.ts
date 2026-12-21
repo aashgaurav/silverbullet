@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { and, eq, gt, lte } from "drizzle-orm";
+import { and, eq, gt, lte, sql } from "drizzle-orm";
 import { db, profilePhotoUploadIntentsTable, profileTable } from "@workspace/db";
 import { calculateAge } from "@workspace/body-composition";
 import {
@@ -14,6 +14,7 @@ import {
 import { isValidIanaTimezone } from "../lib/timezone";
 import { ObjectStorageService } from "../lib/objectStorage";
 import { ObjectPermission } from "../lib/objectAcl";
+import { legacyUnitDefaults, resolveProfileUnitPreferences } from "../lib/profile-unit-preferences";
 import {
   ALLOWED_PROFILE_PHOTO_TYPES,
   getOwnedProfilePhoto,
@@ -54,9 +55,18 @@ async function hasExpectedImageSignature(
   return hasExpectedProfilePhotoSignature(contentType, header);
 }
 
-async function ensureProfile(userId: string) {
+export async function ensureProfile(userId: string) {
   const [existing] = await db.select().from(profileTable).where(eq(profileTable.userId, userId)).limit(1);
-  if (existing) return existing;
+  if (existing) {
+    const defaults = legacyUnitDefaults(existing.unitSystem);
+    if (existing.weightUnit && existing.distanceUnit && existing.bodyMeasurementUnit) return existing;
+    const [migrated] = await db.update(profileTable).set({
+      weightUnit: sql`coalesce(${profileTable.weightUnit}, ${defaults.weightUnit})`,
+      distanceUnit: sql`coalesce(${profileTable.distanceUnit}, ${defaults.distanceUnit})`,
+      bodyMeasurementUnit: sql`coalesce(${profileTable.bodyMeasurementUnit}, ${defaults.bodyMeasurementUnit})`,
+    }).where(eq(profileTable.id, existing.id)).returning();
+    return migrated ?? existing;
+  }
 
   const [created] = await db.insert(profileTable).values({
     userId,
@@ -66,6 +76,9 @@ async function ensureProfile(userId: string) {
     carbsGoal: 200,
     fatGoal: 65,
     unitSystem: "metric",
+    weightUnit: "kg",
+    distanceUnit: "km",
+    bodyMeasurementUnit: "cm",
     timezone: "UTC",
     theme: "system",
     defaultSets: 3,
@@ -78,6 +91,8 @@ async function ensureProfile(userId: string) {
 function serializeProfile(profile: typeof profileTable.$inferSelect) {
   const birthDate = profile.dateOfBirth;
   const calculatedAge = birthDate ? calculateAge(birthDate) : profile.age ?? null;
+  const legacyDefaults = legacyUnitDefaults(profile.unitSystem);
+  const weightUnit = profile.weightUnit ?? legacyDefaults.weightUnit;
   return {
     id: profile.id,
     name: profile.name,
@@ -91,7 +106,10 @@ function serializeProfile(profile: typeof profileTable.$inferSelect) {
     proteinGoal: profile.proteinGoal,
     carbsGoal: profile.carbsGoal,
     fatGoal: profile.fatGoal,
-    unitSystem: profile.unitSystem as "metric" | "imperial",
+    unitSystem: weightUnit === "lb" ? "imperial" as const : "metric" as const,
+    weightUnit,
+    distanceUnit: profile.distanceUnit ?? legacyDefaults.distanceUnit,
+    bodyMeasurementUnit: profile.bodyMeasurementUnit ?? legacyDefaults.bodyMeasurementUnit,
     timezone: profile.timezone || "UTC",
     theme: profile.theme as "light" | "dark" | "system",
     defaultSets: profile.defaultSets ?? 3,
@@ -272,12 +290,13 @@ router.patch("/profile", async (req, res): Promise<void> => {
   const userId = req.appUser!.clerkUserId;
   const existing = await ensureProfile(userId);
   const updateData: Record<string, unknown> = { updatedAt: new Date() };
-  const fields = ["name", "age", "dateOfBirth", "biologicalSex", "gender", "heightCm", "weightGoal", "dailyCalorieGoal", "proteinGoal", "carbsGoal", "fatGoal", "unitSystem", "timezone", "theme", "defaultSets", "defaultReps", "defaultRestSeconds"] as const;
+  const fields = ["name", "age", "dateOfBirth", "biologicalSex", "gender", "heightCm", "weightGoal", "dailyCalorieGoal", "proteinGoal", "carbsGoal", "fatGoal", "timezone", "theme", "defaultSets", "defaultReps", "defaultRestSeconds"] as const;
   for (const field of fields) {
     if ((parsed.data as Record<string, unknown>)[field] !== undefined) {
       updateData[field] = (parsed.data as Record<string, unknown>)[field];
     }
   }
+  Object.assign(updateData, resolveProfileUnitPreferences(existing, parsed.data));
 
   const [profile] = await db.update(profileTable).set(updateData).where(
     and(eq(profileTable.id, existing.id), eq(profileTable.userId, userId)),
