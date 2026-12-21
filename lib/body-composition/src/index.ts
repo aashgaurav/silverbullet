@@ -82,6 +82,44 @@ export function fromMetricWeight(value: number, unit: UnitSystem | WeightUnit = 
   return unit === "imperial" || unit === "lb" ? value / KG_PER_POUND : value;
 }
 
+export function getEditableEquipmentWeight(
+  weightKg: number | null,
+  unit: UnitSystem | WeightUnit,
+): string {
+  if (weightKg == null) return "";
+  const precision = unit === "imperial" || unit === "lb" ? 1 : 3;
+  return String(Number(fromMetricWeight(weightKg, unit).toFixed(precision)));
+}
+
+export function toStoredEquipmentWeight(
+  value: string,
+  unit: UnitSystem | WeightUnit,
+  originalWeightKg: number | null = null,
+): number | null {
+  if (value.trim() === "") return null;
+
+  const enteredWeight = Number(value);
+  const precision = unit === "imperial" || unit === "lb" ? 1 : 3;
+  if (
+    originalWeightKg != null &&
+    Number.isFinite(originalWeightKg) &&
+    enteredWeight === Number(fromMetricWeight(originalWeightKg, unit).toFixed(precision))
+  ) {
+    return originalWeightKg;
+  }
+
+  return toMetricWeight(enteredWeight, unit);
+}
+
+export function formatWeight(
+  weightKg: number,
+  unit: WeightUnit,
+  maximumFractionDigits = 1,
+  locale?: string,
+): string {
+  return `${fromMetricWeight(weightKg, unit).toLocaleString(locale, { maximumFractionDigits })} ${unit}`;
+}
+
 export function toMetricDistance(value: number, unit: DistanceUnit = "km"): number {
   return unit === "mi" ? value * KM_PER_MILE : value;
 }
