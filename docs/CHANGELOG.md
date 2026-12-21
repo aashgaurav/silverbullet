@@ -41,7 +41,7 @@
 - `pnpm --filter @workspace/scripts run test:profile-age` passed (4 tests).
 - `pnpm --filter @workspace/scripts run test:profile-unit-preferences` exited successfully.
 - The account-scoped exercise-progress API test passed.
-- The user validated T14, T78, T82, T88, T94, T97, T98, T99, T106, and T109. A failed T95 retest showed Clerk's specific validation message was being discarded; the form now surfaces bounded, sanitized Clerk guidance and awaits another retest.
+- The user validated T14, T78, T82, T88, T94, T95, T97, T98, T99, T106, and T109. The T95 retest confirmed the updated form provides the password-policy feedback needed.
 - Sprint sign-off is pending.
 
 ## S-20261220-2 - Released 2026-12-20 (tag S-20261220-2)
