@@ -1,21 +1,64 @@
-import { useGetDashboardSummary, useGetProfile, useGetRecentActivity, useGetWeeklyWorkoutStats } from "@workspace/api-client-react";
+import { useState } from "react";
+import { getListWorkoutsQueryKey, useGetDashboardSummary, useGetProfile, useGetWeeklyWorkoutStats, useListWorkouts } from "@workspace/api-client-react";
 import { fromMetricWeight, getWeightUnit } from "@workspace/body-composition";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Activity, Flame, Dumbbell, Trophy } from "lucide-react";
+import { Activity, ChevronLeft, ChevronRight, Dumbbell, Flame, Trophy } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from "recharts";
 import { Link } from "wouter";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 export default function Dashboard() {
   const { data: summary, isLoading: loadingSummary } = useGetDashboardSummary();
-  const { data: recent, isLoading: loadingRecent } = useGetRecentActivity();
   const { data: weeklyStats, isLoading: loadingWeekly } = useGetWeeklyWorkoutStats();
   const { data: profile } = useGetProfile();
   const weightUnit = getWeightUnit(profile);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [historyPage, setHistoryPage] = useState(0);
+  const [pageSize, setPageSize] = useState(10);
+  const previewQuery = useListWorkouts({ limit: 6, offset: 0 });
+  const historyParams = { limit: pageSize + 1, offset: historyPage * pageSize };
+  const historyQuery = useListWorkouts(historyParams, {
+    query: {
+      enabled: historyOpen,
+      queryKey: getListWorkoutsQueryKey(historyParams),
+    },
+  });
   const volumeStats = weeklyStats?.map((week) => ({
     ...week,
     totalVolume: fromMetricWeight(week.totalVolume, weightUnit),
   }));
+  const previewWorkouts = previewQuery.data?.slice(0, 5) ?? [];
+  const historyWorkouts = historyQuery.data?.slice(0, pageSize) ?? [];
+  const hasOlderWorkouts = (historyQuery.data?.length ?? 0) > pageSize;
+
+  const openHistory = () => {
+    setHistoryPage(0);
+    setHistoryOpen(true);
+  };
+
+  const renderWorkout = (workout: NonNullable<typeof previewQuery.data>[number], history = false) => (
+    <Link
+      href={`/workouts/${workout.id}`}
+      key={workout.id}
+      className="group flex items-center gap-4 rounded-xl bg-secondary/50 p-4 transition-colors hover:bg-primary/10"
+      data-testid={`link-${history ? "history" : "recent"}-workout-${workout.id}`}
+    >
+      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/20 text-primary">
+        <Dumbbell className="h-5 w-5" />
+      </div>
+      <div className="min-w-0 flex-1">
+        <p className="truncate font-semibold">{workout.routineName || "Workout session"}</p>
+        <p className="mt-0.5 text-xs font-medium uppercase tracking-wider text-muted-foreground">
+          {new Date(workout.date).toLocaleDateString()}
+          {workout.durationMinutes != null ? ` · ${workout.durationMinutes} min` : ""}
+        </p>
+      </div>
+      <span className="text-xs font-bold uppercase tracking-wider text-primary opacity-0 transition-opacity group-hover:opacity-100">View</span>
+    </Link>
+  );
 
   return (
     <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
@@ -115,51 +158,78 @@ export default function Dashboard() {
         </Card>
 
         <Card className="border-border/50 shadow-sm">
-          <CardHeader>
-            <CardTitle className="uppercase tracking-tight font-black">Recent Activity</CardTitle>
+          <CardHeader className="flex flex-row items-center justify-between gap-3">
+            <CardTitle className="uppercase tracking-tight font-black">Recent Workouts</CardTitle>
+            {(previewQuery.data?.length ?? 0) > 5 && (
+              <Button variant="ghost" size="sm" onClick={openHistory} data-testid="button-view-more-workouts">
+                View more
+              </Button>
+            )}
           </CardHeader>
           <CardContent>
-            {loadingRecent ? (
+            {previewQuery.isLoading ? (
               <div className="space-y-4">
-                {[1, 2, 3].map(i => <Skeleton key={i} className="h-16 w-full" />)}
+                {[1, 2, 3, 4, 5].map(i => <Skeleton key={i} className="h-16 w-full" />)}
               </div>
-            ) : recent && recent.length > 0 ? (
+            ) : previewQuery.isError ? (
+              <div className="py-8 text-center text-muted-foreground">
+                <p>Workouts could not load.</p>
+                <Button variant="link" onClick={() => previewQuery.refetch()} data-testid="button-retry-recent-workouts">Try again</Button>
+              </div>
+            ) : previewWorkouts.length > 0 ? (
               <div className="space-y-4">
-                {recent.map((item) => (
-                  item.type === "workout" && typeof item.metadata?.workoutId === "number" ? (
-                  <Link href={`/workouts/${item.metadata.workoutId}`} key={item.id} className="group flex items-center gap-4 rounded-xl bg-secondary/50 p-4 transition-colors hover:bg-primary/10" data-testid={`link-recent-workout-${item.metadata.workoutId}`}>
-                    <div className="h-10 w-10 rounded-full bg-primary/20 flex items-center justify-center text-primary">
-                      <Dumbbell className="h-5 w-5" />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="font-semibold">{item.description}</p>
-                      <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider mt-0.5">
-                        {new Date(item.date).toLocaleDateString()}
-                      </p>
-                    </div>
-                    <span className="text-xs font-bold uppercase tracking-wider text-primary opacity-0 transition-opacity group-hover:opacity-100">View</span>
-                  </Link>
-                  ) : (
-                  <div key={item.id} className="flex items-center gap-4 p-4 rounded-xl bg-secondary/50">
-                    <div className="h-10 w-10 rounded-full bg-primary/20 flex items-center justify-center text-primary">
-                      {item.type === "nutrition" ? <Activity className="h-5 w-5" /> : item.type === "workout" ? <Dumbbell className="h-5 w-5" /> : <Flame className="h-5 w-5" />}
-                    </div>
-                    <div>
-                      <p className="font-semibold">{item.description}</p>
-                      <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider mt-0.5">{new Date(item.date).toLocaleDateString()}</p>
-                    </div>
-                  </div>
-                  )
-                ))}
+                {previewWorkouts.map((workout) => renderWorkout(workout))}
               </div>
             ) : (
               <div className="text-center py-8 text-muted-foreground">
-                No recent activity. Get out there!
+                No workouts logged yet. Your completed sessions will appear here.
               </div>
             )}
           </CardContent>
         </Card>
       </div>
+      <Dialog open={historyOpen} onOpenChange={setHistoryOpen}>
+        <DialogContent className="flex max-h-[85vh] w-[calc(100%-2rem)] max-w-2xl flex-col overflow-hidden p-4 sm:p-6">
+          <DialogHeader className="pr-8 text-left">
+            <DialogTitle className="font-black uppercase tracking-tight">Workout history</DialogTitle>
+            <DialogDescription>Browse your completed workout sessions, newest first.</DialogDescription>
+          </DialogHeader>
+          <div className="flex min-h-0 flex-1 flex-col gap-4">
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-sm text-muted-foreground">Entries per page</span>
+              <Select value={String(pageSize)} onValueChange={(value) => { setPageSize(Number(value)); setHistoryPage(0); }}>
+                <SelectTrigger className="w-24" aria-label="Workouts per page" data-testid="select-workout-page-size"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {[10, 25, 50].map((size) => <SelectItem key={size} value={String(size)}>{size}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="min-h-0 flex-1 space-y-3 overflow-y-auto pr-1" aria-live="polite">
+              {historyQuery.isLoading ? (
+                <div className="space-y-3">{Array.from({ length: Math.min(pageSize, 5) }, (_, index) => <Skeleton key={index} className="h-16 w-full" />)}</div>
+              ) : historyQuery.isError ? (
+                <div className="py-8 text-center text-muted-foreground">
+                  <p>Workout history could not load.</p>
+                  <Button variant="link" onClick={() => historyQuery.refetch()} data-testid="button-retry-workout-history">Try again</Button>
+                </div>
+              ) : historyWorkouts.length ? historyWorkouts.map((workout) => renderWorkout(workout, true)) : (
+                <p className="py-8 text-center text-muted-foreground">No workouts to show on this page.</p>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-3">
+              <span className="text-sm text-muted-foreground">Page {historyPage + 1}</span>
+              <div className="flex gap-2">
+                <Button variant="outline" size="sm" disabled={historyPage === 0 || historyQuery.isLoading} onClick={() => setHistoryPage((page) => Math.max(0, page - 1))} data-testid="button-newer-workouts">
+                  <ChevronLeft className="h-4 w-4" /> Newer
+                </Button>
+                <Button variant="outline" size="sm" disabled={!hasOlderWorkouts || historyQuery.isLoading} onClick={() => setHistoryPage((page) => page + 1)} data-testid="button-older-workouts">
+                  Older <ChevronRight className="h-4 w-4" />
+                </Button>
+              </div>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

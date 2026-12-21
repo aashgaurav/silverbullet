@@ -5,10 +5,11 @@ import {
 } from "@workspace/api-client-react";
 import { calculateBodyComposition, calculateAge, fromMetricLength, fromMetricWeight, toMetricLength, toMetricWeight, getBodyMeasurementUnit, getWeightUnit, type BodyMeasurementUnit, type WeightUnit } from "@workspace/body-composition";
 import { useQueryClient } from "@tanstack/react-query";
-import { Activity, ArrowDownRight, ArrowUpRight, Plus, Ruler, Scale, Trash2, X } from "lucide-react";
+import { Activity, ArrowDownRight, ArrowUpRight, ChevronLeft, ChevronRight, Plus, Ruler, Scale, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Line, LineChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { useLocation, useSearch } from "wouter";
 import BodyPhotos from "@/pages/body-photos";
@@ -191,6 +192,9 @@ export default function Body() {
   const [view, setView] = useState<"trend" | "compare" | "calculator">("trend");
   const [selectedMetric, setSelectedMetric] = useState("weight");
   const [dialog, setDialog] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [historyPage, setHistoryPage] = useState(0);
+  const [historyPageSize, setHistoryPageSize] = useState(10);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [baselineProgramId, setBaselineProgramId] = useState<number | null>(null);
   const [entryProgramId, setEntryProgramId] = useState("unset");
@@ -228,6 +232,14 @@ export default function Body() {
   }, [muscleMapPreviewSex]);
 
   const selected = chartOptions.find((item) => item.value === selectedMetric) ?? chartOptions[0];
+  const historyEntries = [...metrics].reverse();
+  const historyPageCount = Math.ceil(historyEntries.length / historyPageSize);
+  const currentHistoryPage = Math.min(historyPage, Math.max(0, historyPageCount - 1));
+  const visibleHistoryEntries = historyEntries.slice(currentHistoryPage * historyPageSize, (currentHistoryPage + 1) * historyPageSize);
+  const recentMetrics = historyEntries.slice(0, 5);
+  useEffect(() => {
+    setHistoryPage((page) => Math.min(page, Math.max(0, historyPageCount - 1)));
+  }, [historyPageCount]);
   const chartData = useMemo(() => metrics.flatMap((m) => {
     const value = (m as any)[selectedMetric];
     return value == null ? [] : [{ date: m.date, value: selected.kind === "length" ? fromMetricLength(Number(value), bodyMeasurementUnit) : selected.kind === "weight" ? fromMetricWeight(Number(value), weightUnit) : Number(value) }];
@@ -360,12 +372,57 @@ export default function Body() {
         {chartData.length < 2 ? <div className="flex h-64 flex-col items-center justify-center rounded-xl bg-secondary/50 text-center"><Ruler className="mb-3 h-8 w-8 text-primary"/><p className="font-semibold">{chartData.length ? "One reading logged" : "No readings for this metric yet"}</p><p className="mt-1 text-sm text-muted-foreground">Add another dated log to see its trend.</p></div> :
           <div className="h-72 w-full"><ResponsiveContainer><LineChart data={chartData} margin={{ top: 10, right: 8, left: -18, bottom: 4 }}><CartesianGrid vertical={false} stroke="hsl(var(--border))" strokeDasharray="3 5"/><XAxis dataKey="date" tickFormatter={(v) => new Date(`${v}T12:00:00`).toLocaleDateString(undefined,{month:"short",day:"numeric"})} tickLine={false} axisLine={false} fontSize={11}/><YAxis domain={["auto","auto"]} tickLine={false} axisLine={false} fontSize={11}/><Tooltip labelFormatter={(v) => new Date(`${v}T12:00:00`).toLocaleDateString()} formatter={(v: number) => [`${v.toFixed(1)} ${selected.kind==="weight"?weightLabel(weightUnit):selected.kind==="length"?unitLabel(bodyMeasurementUnit):"%"}`, selected.label]} contentStyle={{ borderRadius: 12, borderColor: "hsl(var(--border))", background: "hsl(var(--card))" }}/><Line dataKey="value" type="monotone" stroke="hsl(var(--primary))" strokeWidth={3} dot={{ r: 4, fill: "hsl(var(--card))", strokeWidth: 2 }} activeDot={{ r: 6 }}/></LineChart></ResponsiveContainer></div>}
       </div>
-      <div className="rounded-2xl border bg-card p-5"><div className="mb-4 flex items-center justify-between"><div><p className="text-xs font-bold uppercase tracking-[.16em] text-primary">Recent entries</p><h2 className="mt-1 text-xl font-black">Logbook</h2></div><Scale className="text-primary"/></div>
-        {!metrics.length ? <div className="rounded-xl bg-secondary/50 p-6 text-center"><p className="font-semibold">A clean page.</p><p className="mt-1 text-sm text-muted-foreground">Your first entry will start the trend.</p></div> : <div className="max-h-[390px] space-y-2 overflow-y-auto pr-1">{[...metrics].reverse().slice(0,20).map((m) => <div key={m.id} className="flex items-center justify-between gap-3 rounded-xl border border-transparent bg-secondary/45 p-3 transition-colors hover:border-border">
-          <button onClick={() => openEdit(m)} className="min-w-0 flex-1 text-left" data-testid={`edit-measurement-${m.id}`}><p className="font-bold">{display(m.weight,"weight")} <span className="font-normal text-muted-foreground">· {display(m.waist,"length")} waist</span></p><p className="text-xs text-muted-foreground">{new Date(`${m.date}T12:00:00`).toLocaleDateString()}</p></button>
-          <Button variant="ghost" size="icon" aria-label="Delete measurement" data-testid={`delete-measurement-${m.id}`} onClick={() => { if (window.confirm("Delete this measurement log?")) deleteMetric.mutate({ id: m.id }, { onSuccess: invalidateMetrics }); }}><Trash2 className="h-4 w-4"/></Button>
-        </div>)}</div>}</div>
+      <div className="rounded-2xl border bg-card p-5">
+        <div className="mb-4 flex items-center justify-between gap-3">
+          <div><p className="text-xs font-bold uppercase tracking-[.16em] text-primary">Recent entries</p><h2 className="mt-1 text-xl font-black">Logbook</h2></div>
+          <div className="flex items-center gap-2">
+            {historyEntries.length > 5 && <Button variant="ghost" size="sm" onClick={() => { setHistoryPage(0); setHistoryOpen(true); }} data-testid="button-view-more-measurements">View more</Button>}
+            <Scale className="shrink-0 text-primary"/>
+          </div>
+        </div>
+        {!recentMetrics.length ? <div className="rounded-xl bg-secondary/50 p-6 text-center"><p className="font-semibold">A clean page.</p><p className="mt-1 text-sm text-muted-foreground">Your first entry will start the trend.</p></div> : <div className="space-y-2">
+          {recentMetrics.map((m) => <div key={m.id} className="flex items-center justify-between gap-3 rounded-xl border border-transparent bg-secondary/45 p-3 transition-colors hover:border-border">
+            <button onClick={() => openEdit(m)} className="min-w-0 flex-1 text-left" data-testid={`edit-measurement-${m.id}`}><p className="font-bold">{display(m.weight,"weight")} <span className="font-normal text-muted-foreground">· {display(m.waist,"length")} waist</span></p><p className="text-xs text-muted-foreground">{new Date(`${m.date}T12:00:00`).toLocaleDateString()}</p></button>
+            <Button variant="ghost" size="icon" aria-label="Delete measurement" data-testid={`delete-measurement-${m.id}`} onClick={() => { if (window.confirm("Delete this measurement log?")) deleteMetric.mutate({ id: m.id }, { onSuccess: invalidateMetrics }); }}><Trash2 className="h-4 w-4"/></Button>
+          </div>)}
+        </div>}
+      </div>
     </section>}
+    <Dialog open={historyOpen} onOpenChange={setHistoryOpen}>
+      <DialogContent className="flex max-h-[85vh] w-[calc(100%-2rem)] max-w-2xl flex-col overflow-hidden p-4 sm:p-6">
+        <DialogHeader className="pr-8 text-left">
+          <DialogTitle className="font-black uppercase tracking-tight">Measurement history</DialogTitle>
+          <DialogDescription>Browse your body measurements, newest first. Select an entry to edit it.</DialogDescription>
+        </DialogHeader>
+        <div className="flex min-h-0 flex-1 flex-col gap-4">
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-sm text-muted-foreground">Entries per page</span>
+            <Select value={String(historyPageSize)} onValueChange={(value) => { setHistoryPageSize(Number(value)); setHistoryPage(0); }}>
+              <SelectTrigger className="w-24" aria-label="Measurements per page" data-testid="select-measurement-page-size"><SelectValue /></SelectTrigger>
+              <SelectContent>{[10, 25, 50].map((size) => <SelectItem key={size} value={String(size)}>{size}</SelectItem>)}</SelectContent>
+            </Select>
+          </div>
+          <div className="min-h-0 flex-1 space-y-2 overflow-y-auto pr-1" aria-live="polite">
+            {!historyEntries.length ? (
+              <p className="py-8 text-center text-muted-foreground">No measurement entries yet.</p>
+            ) : visibleHistoryEntries.map((m) => <div key={m.id} className="flex items-center justify-between gap-3 rounded-xl border border-transparent bg-secondary/45 p-3 transition-colors hover:border-border">
+              <button onClick={() => { setHistoryOpen(false); openEdit(m); }} className="min-w-0 flex-1 text-left" data-testid={`edit-measurement-history-${m.id}`}>
+                <p className="font-bold">{display(m.weight,"weight")} <span className="font-normal text-muted-foreground">· {display(m.waist,"length")} waist</span></p>
+                <p className="text-xs text-muted-foreground">{new Date(`${m.date}T12:00:00`).toLocaleDateString()}</p>
+              </button>
+              <Button variant="ghost" size="icon" aria-label={`Delete measurement from ${new Date(`${m.date}T12:00:00`).toLocaleDateString()}`} data-testid={`delete-measurement-history-${m.id}`} onClick={() => { if (window.confirm("Delete this measurement log?")) deleteMetric.mutate({ id: m.id }, { onSuccess: invalidateMetrics }); }}><Trash2 className="h-4 w-4"/></Button>
+            </div>)}
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-3">
+            <span className="text-sm text-muted-foreground">Page {historyPageCount ? currentHistoryPage + 1 : 0} of {historyPageCount}</span>
+            <div className="flex gap-2">
+              <Button variant="outline" size="sm" disabled={currentHistoryPage === 0} onClick={() => setHistoryPage((page) => Math.max(0, page - 1))} data-testid="button-newer-measurements"><ChevronLeft className="h-4 w-4"/> Newer</Button>
+              <Button variant="outline" size="sm" disabled={currentHistoryPage >= historyPageCount - 1} onClick={() => setHistoryPage((page) => Math.min(historyPageCount - 1, page + 1))} data-testid="button-older-measurements">Older <ChevronRight className="h-4 w-4"/></Button>
+            </div>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
     {view === "compare" && <section className="rounded-2xl border bg-card p-5 sm:p-7">
       <div className="mb-5"><p className="text-xs font-bold uppercase tracking-[.16em] text-primary">Tape measure comparison</p><h2 className="mt-1 text-2xl font-black">Entire body</h2><p className="mt-1 text-sm text-muted-foreground">Circumference changes between your earliest and latest logs. This is not a direct measure of muscle mass.</p></div>
       <div className="mb-5 max-w-sm space-y-1.5"><span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Compare records from</span><Select value={comparisonProgramId} onValueChange={setComparisonProgramId}><SelectTrigger data-testid="comparison-program-select" className="h-11"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="all">All logs</SelectItem>{programs.map((program)=><SelectItem key={program.id} value={String(program.id)}>{program.name}</SelectItem>)}</SelectContent></Select></div>
