@@ -8,7 +8,7 @@
 
 - T78 Show exercise PR progress on Profile — Profile shows chronological strength progress from the signed-in user's completed weighted sets, with the all-time best highlighted.
 - T94 Add Profile Password Management — Signed-in web users can set or change a password in Profile through Clerk without sending password values to the SilverBullet API.
-- T97 Add paginated recent-entry dialogs to Dashboard and Body — Both pages show five recent entries with paginated dialogs for older workouts or measurements.
+- T97 Add paginated recent-entry dialogs to Dashboard and Body — Both pages show five recent entries with paginated dialogs for older workouts or measurements; Body summaries now show the fields actually recorded, including body-fat-only entries.
 
 ### Changed
 
@@ -36,7 +36,7 @@
 ### Testing and sign-off
 
 - `pnpm --filter @workspace/fitness-tracker run test:profile-password` passed (10 tests).
-- `pnpm --filter @workspace/fitness-tracker run test:body-history` passed (4 tests).
+- `pnpm --filter @workspace/fitness-tracker run test:body-history` passed (6 tests), including body-fat-only measurement summaries.
 - `pnpm --filter @workspace/body-composition test` passed (10 tests).
 - `pnpm --filter @workspace/scripts run test:profile-age` passed (4 tests).
 - `pnpm --filter @workspace/scripts run test:profile-unit-preferences` exited successfully.
