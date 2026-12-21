@@ -12,7 +12,7 @@ import { buildProfileUpdateData } from "./profile-update.ts";
 test("passwordless accounts get the set-password state without an old-password input", () => {
   assert.deepEqual(getPasswordMode(false), {
     submitLabel: "Set password",
-    description: "Add a password to your account for signing in. Clerk checks its configured password requirements. For stronger protection, use a unique password with at least 12 characters. Clerk may reject passwords found in known data breaches.",
+    description: "Add a password to your account for signing in. Clerk checks its configured password requirements. Use a unique password that you have not used elsewhere. Clerk may reject passwords found in known data breaches.",
     showCurrentPassword: false,
   });
   assert.deepEqual(buildPasswordUpdateParams(false, "", "new secret"), {
@@ -24,7 +24,8 @@ test("password-enabled accounts can submit a blank current password for Clerk ve
   assert.equal(getPasswordMode(true).submitLabel, "Change password");
   assert.equal(getPasswordMode(true).showCurrentPassword, true);
   assert.match(getPasswordMode(true).description, /leave the current password blank/i);
-  assert.match(getPasswordMode(true).description, /at least 12 characters/i);
+  assert.match(getPasswordMode(true).description, /unique password/i);
+  assert.doesNotMatch(getPasswordMode(true).description, /at least 12 characters/i);
   assert.deepEqual(buildPasswordUpdateParams(true, "", "new secret"), {
     newPassword: "new secret",
   });
@@ -114,14 +115,48 @@ test("Clerk breached-password rejections explain the reason and attach to the ne
   assert.match(failure.message, /unique password/i);
 });
 
-test("other password-policy rejections give actionable guidance without exposing provider details", () => {
+test("other password-policy rejections show Clerk's specific guidance", () => {
   const failure = getPasswordUpdateFailure({
-    errors: [{ code: "form_password_validation_failed", meta: { paramName: "password" }, message: "internal provider detail" }],
+    errors: [{
+      code: "form_password_validation_failed",
+      meta: { paramName: "password" },
+      longMessage: "Choose a unique password with at least 12 characters.",
+    }],
   }, false);
 
   assert.equal(failure.field, "newPassword");
   assert.match(failure.message, /at least 12 characters/i);
-  assert.doesNotMatch(failure.message, /internal provider detail/i);
+});
+
+test("password guidance is sanitized, bounded, and never repeats the rejected password", () => {
+  const echoedPassword = "sensitive-new-password";
+  const withControlCharacters = getPasswordUpdateFailure({
+    errors: [{
+      code: "form_password_validation_failed",
+      meta: { paramName: "password" },
+      longMessage: "Use a different\u0000password.",
+    }],
+  }, false, echoedPassword);
+  assert.equal(withControlCharacters.message, "Use a different password.");
+
+  const echoingError = getPasswordUpdateFailure({
+    errors: [{
+      code: "form_password_validation_failed",
+      meta: { paramName: "password" },
+      longMessage: "Do not use SENSITIVE-NEW-PASSWORD.",
+    }],
+  }, false, echoedPassword);
+  assert.doesNotMatch(echoingError.message, new RegExp(echoedPassword));
+  assert.equal(echoingError.message, "Clerk rejected this password. Choose a different, unique password and try again.");
+
+  const oversizedError = getPasswordUpdateFailure({
+    errors: [{
+      code: "form_password_validation_failed",
+      meta: { paramName: "password" },
+      longMessage: "x".repeat(501),
+    }],
+  }, false);
+  assert.equal(oversizedError.message, "Clerk rejected this password. Choose a different, unique password and try again.");
 });
 
 test("unknown and malformed Clerk exceptions are handled without exposing raw details", () => {

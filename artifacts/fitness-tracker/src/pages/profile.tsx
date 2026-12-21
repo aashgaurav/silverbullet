@@ -73,7 +73,7 @@ function PasswordManagement() {
       form.reset();
       setMessage("Your password was updated.");
     } catch (error) {
-      const failure = getPasswordUpdateFailure(error, currentPassword.length > 0);
+      const failure = getPasswordUpdateFailure(error, currentPassword.length > 0, newPassword);
       if (failure.field) {
         form.setError(failure.field, { type: "server", message: failure.message });
       } else {
