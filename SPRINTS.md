@@ -1,5 +1,10 @@
 # Sprints
 
+## S-20261221 - In progress
+- Tasks: T14, T78, T82, T88, T94, T95, T97, T98, T99, T106, T109
+- Started: 2026-12-21   Signed off:   Tag:
+- Notes: The user selected all 11 completed task changes already on local CERT for this batch. Sprint testing, documentation review, and release sign-off are pending.
+
 ## S-20261220-2 - Released
 - Tasks: T64, T71, T73, T81, T85
 - Started: 2026-12-20   Signed off: 2026-12-20   Tag: S-20261220-2
