@@ -395,35 +395,39 @@ export default function Profile() {
           <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Unit preferences</p>
           <div className="grid gap-3 sm:grid-cols-3">
             {([
-              { key: "weightUnit", label: "Weight", options: ["kg", "lb"] },
-              { key: "distanceUnit", label: "Distance", options: ["km", "mi"] },
-              { key: "bodyMeasurementUnit", label: "Body measurements", options: ["cm", "in"] },
-            ] as const).map(({ key, label, options }) => (
-              <fieldset key={key} className="space-y-2">
-                <legend className="text-sm font-semibold">{label}</legend>
-                <div className="grid grid-cols-2 gap-2">
-                  {options.map((unit) => <button
-                    key={unit}
-                    type="button"
-                    data-testid={`profile-${key}-${unit}`}
-                    aria-pressed={form[key] === unit}
-                    onClick={() => setForm((current) => {
-                      if (key === "weightUnit") return {
-                        ...current,
-                        weightUnit: unit as WeightUnit,
-                        weightGoal: current.weightGoal ? String(fromMetricWeight(toMetricWeight(Number(current.weightGoal), current.weightUnit), unit as WeightUnit)) : "",
-                      };
-                      if (key === "bodyMeasurementUnit") return {
-                        ...current,
-                        bodyMeasurementUnit: unit as BodyMeasurementUnit,
-                        height: current.height ? String(fromMetricLength(toMetricLength(Number(current.height), current.bodyMeasurementUnit), unit as BodyMeasurementUnit)) : "",
-                      };
-                      return { ...current, distanceUnit: unit as "km" | "mi" };
-                    })}
-                    className={`rounded-lg border px-3 py-2 text-sm font-bold transition-colors ${form[key] === unit ? "border-primary bg-primary/10 text-primary" : "bg-background hover:bg-secondary"}`}
-                  >{unit}</button>)}
-                </div>
-              </fieldset>
+              { key: "weightUnit", label: "Weight", testId: "profile-weight-unit", options: [{ value: "kg", label: "Kilograms (kg)" }, { value: "lb", label: "Pounds (lb)" }] },
+              { key: "distanceUnit", label: "Distance", testId: "profile-distance-unit", options: [{ value: "km", label: "Kilometers (km)" }, { value: "mi", label: "Miles (mi)" }] },
+              { key: "bodyMeasurementUnit", label: "Body measurements", testId: "profile-body-measurement-unit", options: [{ value: "cm", label: "Centimeters (cm)" }, { value: "in", label: "Inches (in)" }] },
+            ] as const).map(({ key, label, testId, options }) => (
+              <label key={key} className="space-y-2 text-sm font-semibold">
+                <span className="block">{label}</span>
+                <Select value={form[key]} onValueChange={(unit) => setForm((current) => {
+                  if (key === "weightUnit") return {
+                    ...current,
+                    weightUnit: unit as WeightUnit,
+                    weightGoal: current.weightGoal ? String(fromMetricWeight(toMetricWeight(Number(current.weightGoal), current.weightUnit), unit as WeightUnit)) : "",
+                  };
+                  if (key === "bodyMeasurementUnit") return {
+                    ...current,
+                    bodyMeasurementUnit: unit as BodyMeasurementUnit,
+                    height: current.height ? String(fromMetricLength(toMetricLength(Number(current.height), current.bodyMeasurementUnit), unit as BodyMeasurementUnit)) : "",
+                  };
+                  return { ...current, distanceUnit: unit as "km" | "mi" };
+                })}>
+                  <SelectTrigger
+                    data-testid={testId}
+                    aria-label={`${label} unit`}
+                    className={`h-11 text-sm font-normal ${fieldClass}`}
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {options.map(({ value, label: optionLabel }) => (
+                      <SelectItem key={value} value={value} data-testid={`option-${key}-${value}`}>{optionLabel}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </label>
             ))}
           </div>
           <p className="text-xs text-muted-foreground">Each category is independent. Saved measurements stay normalized.</p>
