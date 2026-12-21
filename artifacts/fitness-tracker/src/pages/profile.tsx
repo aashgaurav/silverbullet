@@ -86,9 +86,7 @@ function PasswordManagement() {
     <CardHeader className="border-b bg-secondary/35 p-5">
       <CardTitle className="text-lg font-black">Password</CardTitle>
       <CardDescription>
-        {isLoaded && user?.passwordEnabled
-          ? <>Change the password for your SilverBullet sign-in. Clerk checks its configured password requirements. {getPasswordMode(true).description}</>
-          : getPasswordMode(false).description}
+        {getPasswordMode(Boolean(isLoaded && user?.passwordEnabled)).description}
       </CardDescription>
     </CardHeader>
     <CardContent className="p-5">

@@ -15,12 +15,12 @@ export function getPasswordMode(passwordEnabled: boolean) {
   return passwordEnabled
     ? {
         submitLabel: "Change password",
-        description: "Leave the current password blank if you need Clerk to verify your signed-in session.",
+        description: "Change your SilverBullet sign-in password. Leave the current password blank if you need Clerk to verify your signed-in session. For stronger protection, use a unique password with at least 12 characters. Clerk may reject passwords found in known data breaches.",
         showCurrentPassword: true,
       }
     : {
         submitLabel: "Set password",
-        description: "Add a password to your account for signing in. Clerk checks its configured password requirements.",
+        description: "Add a password to your account for signing in. Clerk checks its configured password requirements. For stronger protection, use a unique password with at least 12 characters. Clerk may reject passwords found in known data breaches.",
         showCurrentPassword: false,
       };
 }
@@ -74,6 +74,18 @@ function getPasswordErrorField(error: unknown): PasswordErrorField | undefined {
   return undefined;
 }
 
+function isPasswordFoundInBreach(error: unknown): boolean {
+  if (typeof error !== "object" || error === null || !("errors" in error) || !Array.isArray(error.errors)) {
+    return false;
+  }
+  return error.errors.some((item) =>
+    typeof item === "object" &&
+    item !== null &&
+    "code" in item &&
+    item.code === "form_password_pwned",
+  );
+}
+
 export function getPasswordUpdateFailure(
   error: unknown,
   currentPasswordWasProvided: boolean,
@@ -93,7 +105,9 @@ export function getPasswordUpdateFailure(
   if (field === "newPassword") {
     return {
       field,
-      message: "Clerk did not accept this password. Review its password requirements and try again.",
+      message: isPasswordFoundInBreach(error)
+        ? "Clerk rejected this password because it appears in a known data breach. Choose a unique password you have not used elsewhere."
+        : "Clerk rejected this password. Choose a unique password with at least 12 characters and try again; account-specific rules may also apply.",
     };
   }
   return {

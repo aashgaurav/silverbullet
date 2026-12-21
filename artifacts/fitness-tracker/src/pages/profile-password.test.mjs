@@ -12,7 +12,7 @@ import { buildProfileUpdateData } from "./profile-update.ts";
 test("passwordless accounts get the set-password state without an old-password input", () => {
   assert.deepEqual(getPasswordMode(false), {
     submitLabel: "Set password",
-    description: "Add a password to your account for signing in. Clerk checks its configured password requirements.",
+    description: "Add a password to your account for signing in. Clerk checks its configured password requirements. For stronger protection, use a unique password with at least 12 characters. Clerk may reject passwords found in known data breaches.",
     showCurrentPassword: false,
   });
   assert.deepEqual(buildPasswordUpdateParams(false, "", "new secret"), {
@@ -24,6 +24,7 @@ test("password-enabled accounts can submit a blank current password for Clerk ve
   assert.equal(getPasswordMode(true).submitLabel, "Change password");
   assert.equal(getPasswordMode(true).showCurrentPassword, true);
   assert.match(getPasswordMode(true).description, /leave the current password blank/i);
+  assert.match(getPasswordMode(true).description, /at least 12 characters/i);
   assert.deepEqual(buildPasswordUpdateParams(true, "", "new secret"), {
     newPassword: "new secret",
   });
@@ -103,13 +104,24 @@ test("Clerk current-password rejection after a blank value gives a recovery-safe
   assert.match(failure.message, /complete any verification/i);
 });
 
-test("Clerk password-policy rejections are attached to the new-password field", () => {
+test("Clerk breached-password rejections explain the reason and attach to the new-password field", () => {
   const failure = getPasswordUpdateFailure({
     errors: [{ code: "form_password_pwned", meta: { paramName: "password" } }],
   }, false);
 
   assert.equal(failure.field, "newPassword");
-  assert.match(failure.message, /password requirements/i);
+  assert.match(failure.message, /known data breach/i);
+  assert.match(failure.message, /unique password/i);
+});
+
+test("other password-policy rejections give actionable guidance without exposing provider details", () => {
+  const failure = getPasswordUpdateFailure({
+    errors: [{ code: "form_password_validation_failed", meta: { paramName: "password" }, message: "internal provider detail" }],
+  }, false);
+
+  assert.equal(failure.field, "newPassword");
+  assert.match(failure.message, /at least 12 characters/i);
+  assert.doesNotMatch(failure.message, /internal provider detail/i);
 });
 
 test("unknown and malformed Clerk exceptions are handled without exposing raw details", () => {
