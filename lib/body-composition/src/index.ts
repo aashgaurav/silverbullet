@@ -278,3 +278,16 @@ export function calculateAge(dateOfBirth: string, today = new Date()): number | 
   ) age -= 1;
   return age >= 0 ? age : null;
 }
+
+export function getProfileAgeDisplay(
+  profile: { age?: number | null; dateOfBirth?: string | null } | null | undefined,
+  dateOfBirth = profile?.dateOfBirth,
+  today = new Date(),
+  missingDatePrompt = "Add your date of birth",
+): { age: number | null; label: string } {
+  const age = dateOfBirth ? calculateAge(dateOfBirth, today) : null;
+  return {
+    age,
+    label: age == null ? missingDatePrompt : `${age} years old`,
+  };
+}
