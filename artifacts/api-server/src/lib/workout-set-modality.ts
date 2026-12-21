@@ -1,4 +1,4 @@
-import type { ExerciseModality, WorkoutSet } from "../routes/types";
+import { normalizeExerciseModality, type ExerciseModality, type WorkoutSet } from "../routes/types";
 
 export function resolveWorkoutSetModality(
   set: Pick<WorkoutSet, "modality" | "reps" | "durationSeconds">,
@@ -11,8 +11,9 @@ export function resolveWorkoutSetModality(
     : undefined;
 
   if (set.modality) {
-    if (set.modality === "strength" && exerciseModality === "cardio") return "cardio";
-    return set.modality;
+    const modality = normalizeExerciseModality(set.modality);
+    if (modality === "strength" && exerciseModality === "cardio") return "cardio";
+    return modality;
   }
 
   if (exerciseModality === "timed" && set.reps != null && set.durationSeconds == null) {

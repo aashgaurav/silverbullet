@@ -229,7 +229,7 @@ paths:
           name: modality
           schema:
             type: string
-            enum: [strength, power, cardio, hypertrophy, yoga, stretching, hiit, amrap, emom, ladders, for-time, timed]
+            enum: [strength, power, cardio, hypertrophy, yoga, stretching, hiit, timed]
         - in: query
           name: search
           schema:
@@ -1286,7 +1286,7 @@ components:
           type: ["string", "null"]
         modality:
           type: string
-          enum: [strength, power, cardio, hypertrophy, yoga, stretching, hiit, amrap, emom, ladders, for-time, timed]
+          enum: [strength, power, cardio, hypertrophy, yoga, stretching, hiit, timed]
         secondaryMuscles:
           type: array
           items:
@@ -1321,7 +1321,7 @@ components:
           type: ["string", "null"]
         modality:
           type: string
-          enum: [strength, power, cardio, hypertrophy, yoga, stretching, hiit, amrap, emom, ladders, for-time, timed]
+          enum: [strength, power, cardio, hypertrophy, yoga, stretching, hiit, timed]
         secondaryMuscles:
           type: array
           items:
@@ -1353,7 +1353,7 @@ components:
           type: ["string", "null"]
         modality:
           type: string
-          enum: [strength, power, cardio, hypertrophy, yoga, stretching, hiit, amrap, emom, ladders, for-time, timed]
+          enum: [strength, power, cardio, hypertrophy, yoga, stretching, hiit, timed]
         secondaryMuscles:
           type: array
           items:
@@ -1614,7 +1614,7 @@ components:
           type: boolean
         modality:
           type: string
-          enum: [strength, power, cardio, hypertrophy, yoga, stretching, hiit, amrap, emom, ladders, for-time, timed]
+          enum: [strength, power, cardio, hypertrophy, yoga, stretching, hiit, timed]
         durationSeconds:
           type: ["integer", "null"]
         distanceKm:
@@ -1672,7 +1672,7 @@ components:
           type: boolean
         modality:
           type: string
-          enum: [strength, power, cardio, hypertrophy, yoga, stretching, hiit, amrap, emom, ladders, for-time, timed]
+          enum: [strength, power, cardio, hypertrophy, yoga, stretching, hiit, timed]
         durationSeconds:
           type: integer
         distanceKm:
@@ -2048,10 +2048,6 @@ components:
           type: ["number", "null"]
         rightForearm:
           type: ["number", "null"]
-        leftArm:
-          type: ["number", "null"]
-        rightArm:
-          type: ["number", "null"]
         leftThigh:
           type: ["number", "null"]
         rightThigh:
@@ -2099,10 +2095,6 @@ components:
           type: number
         rightForearm:
           type: number
-        leftArm:
-          type: number
-        rightArm:
-          type: number
         leftThigh:
           type: number
         rightThigh:
@@ -2145,10 +2137,6 @@ components:
         leftForearm:
           type: number
         rightForearm:
-          type: number
-        leftArm:
-          type: number
-        rightArm:
           type: number
         leftThigh:
           type: number
@@ -2511,7 +2499,7 @@ components:
           type: string
         modality:
           type: string
-          enum: [strength, power, cardio, hypertrophy, yoga, stretching, hiit, amrap, emom, ladders, for-time, timed]
+          enum: [strength, power, cardio, hypertrophy, yoga, stretching, hiit, timed]
         equipment:
           type: ["string", "null"]
       required: [id, name, muscleGroup, modality]
@@ -2539,7 +2527,7 @@ components:
             $ref: "#/components/schemas/ImportExerciseCandidate"
         inferredModality:
           type: string
-          enum: [strength, power, cardio, hypertrophy, yoga, stretching, hiit, amrap, emom, ladders, for-time, timed]
+          enum: [strength, power, cardio, hypertrophy, yoga, stretching, hiit, timed]
         occurrenceCount:
           type: integer
       required: [sourceName, normalizedName, status, confidence, candidates, inferredModality, occurrenceCount]
@@ -2785,10 +2773,6 @@ components:
         leftForearm:
           type: ["number", "null"]
         rightForearm:
-          type: ["number", "null"]
-        leftArm:
-          type: ["number", "null"]
-        rightArm:
           type: ["number", "null"]
         leftThigh:
           type: ["number", "null"]

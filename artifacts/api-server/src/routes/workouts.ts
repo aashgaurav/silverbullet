@@ -13,7 +13,7 @@ import {
   UpdateWorkoutResponse,
   GetWeeklyWorkoutStatsResponse,
 } from "@workspace/api-zod";
-import type { ExerciseModality, WorkoutSet, WorkoutSetup, WorkoutSetupSegment } from "./types";
+import { normalizeExerciseModality, type ExerciseModality, type WorkoutSet, type WorkoutSetup, type WorkoutSetupSegment } from "./types";
 import { getOwnedWorkoutGym } from "../lib/workout-gym";
 import { validateWorkoutSetup } from "../lib/workout-setup";
 import {
@@ -52,7 +52,7 @@ async function enrichWorkoutSetGroups(groups: WorkoutSet[][], userId: string): P
       category: exercise.category,
       modality: exercise.category.toLowerCase() === "cardio" && exercise.modality === "strength"
         ? "cardio" as ExerciseModality
-        : exercise.modality as ExerciseModality,
+        : normalizeExerciseModality(exercise.modality),
     },
   ]));
 

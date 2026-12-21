@@ -75,17 +75,10 @@ const MODALITY_OPTIONS = [
   { label: "HIIT", value: "hiit" },
   { label: "Timed Hold", value: "timed" },
 ];
-const MODALITY_FILTER_OPTIONS = [
-  ...MODALITY_OPTIONS,
-  { label: "AMRAP · legacy", value: "amrap" },
-  { label: "EMOM · legacy", value: "emom" },
-  { label: "Ladders · legacy", value: "ladders" },
-  { label: "For Time · legacy", value: "for-time" },
-];
 const CATEGORY_OPTIONS = ["compound", "isolation", "cardio", "mobility", "timed/effort"];
 const modalityLabel = (value: string) =>
   MODALITY_OPTIONS.find((item) => item.value === value)?.label
-  ?? ({ amrap: "AMRAP · legacy", emom: "EMOM · legacy", ladders: "Ladders · legacy", "for-time": "For Time · legacy" }[value] ?? value);
+  ?? value;
 const categoryLabel = (value: string) =>
   value === "timed" || value === "timed/effort" ? "Timed/Effort" : value;
 const equipmentDisplayLabel = (value: string) =>
@@ -93,7 +86,7 @@ const equipmentDisplayLabel = (value: string) =>
 const defaultCategoryForModality = (value: string) => {
   if (value === "cardio") return "cardio";
   if (value === "yoga" || value === "stretching") return "mobility";
-  if (["hiit", "amrap", "emom", "for-time", "timed"].includes(value)) return "timed/effort";
+  if (["hiit", "timed"].includes(value)) return "timed/effort";
   return "compound";
 };
 
@@ -578,7 +571,7 @@ export default function Exercises() {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All modalities</SelectItem>
-              {MODALITY_FILTER_OPTIONS.map((item) => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}
+              {MODALITY_OPTIONS.map((item) => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}
             </SelectContent>
           </Select>
         </div>

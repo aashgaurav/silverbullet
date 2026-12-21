@@ -22,7 +22,7 @@ import {
   type ExportCategory,
   type ExportFormat,
 } from "../lib/data-export";
-import type { ExerciseModality, WorkoutSet } from "./types";
+import { normalizeExerciseModality, type ExerciseModality, type WorkoutSet } from "./types";
 
 const router: IRouter = Router();
 
@@ -57,9 +57,9 @@ async function getAccessibleExercises(userId: string): Promise<LibraryExercise[]
     name: row.name,
     muscleGroup: row.muscleGroup,
     category: row.category,
-    modality: (row.category.toLowerCase() === "cardio" && row.modality === "strength"
+    modality: row.category.toLowerCase() === "cardio" && row.modality === "strength"
       ? "cardio"
-      : row.modality) as ExerciseModality,
+      : normalizeExerciseModality(row.modality),
     equipment: row.equipment ?? null,
   }));
 }
@@ -240,13 +240,13 @@ router.post("/data/import/commit", async (req, res): Promise<void> => {
       const resolution = resolutionBySource.get(sourceName)!;
       if (resolution.action === "map") {
         const target = mappedById.get(resolution.targetExerciseId!)!;
-        const modality = (target.category.toLowerCase() === "cardio" && target.modality === "strength"
+        const modality = target.category.toLowerCase() === "cardio" && target.modality === "strength"
           ? "cardio"
-          : target.modality) as ExerciseModality;
+          : normalizeExerciseModality(target.modality);
         resolvedExerciseInfo.set(sourceName, { id: target.id, name: target.name, modality });
       } else {
         const ex = resolution.newExercise!;
-        const modality = (ex.modality ?? (ex.category.toLowerCase() === "cardio" ? "cardio" : "strength")) as ExerciseModality;
+        const modality = normalizeExerciseModality(ex.modality ?? (ex.category.toLowerCase() === "cardio" ? "cardio" : "strength"));
         const [created] = await tx.insert(exercisesTable).values({
           userId,
           name: ex.name.trim(),

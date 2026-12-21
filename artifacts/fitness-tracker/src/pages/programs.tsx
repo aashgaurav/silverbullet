@@ -39,17 +39,13 @@ type RoutineExerciseDraft = {
 };
 
 const isWeightedModality = (modality: Exercise["modality"]) =>
-  modality === "strength" || modality === "power" || modality === "hypertrophy" || modality === "ladders";
+  modality === "strength" || modality === "power" || modality === "hypertrophy";
 const modalityLabel = (value: Exercise["modality"]) => ({
-  "for-time": "For Time",
-  timed: "For Time",
+  timed: "Timed Hold",
   hiit: "HIIT",
-  amrap: "AMRAP",
-  emom: "EMOM",
   yoga: "Yoga",
   stretching: "Stretching",
   hypertrophy: "Hypertrophy",
-  ladders: "Ladders",
   strength: "Strength",
   power: "Power",
   cardio: "Cardio",

@@ -21,8 +21,6 @@ export const bodyMetricsTable = pgTable("body_metrics", {
   rightTriceps: real("right_triceps"),
   leftForearm: real("left_forearm"),
   rightForearm: real("right_forearm"),
-  leftArm: real("left_arm"),
-  rightArm: real("right_arm"),
   leftThigh: real("left_thigh"),
   rightThigh: real("right_thigh"),
   leftCalf: real("left_calf"),

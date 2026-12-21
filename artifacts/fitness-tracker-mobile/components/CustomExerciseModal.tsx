@@ -18,7 +18,7 @@ import { useColors } from "@/hooks/useColors";
 
 export type ExerciseModality =
   | "strength" | "power" | "cardio" | "hypertrophy" | "yoga" | "stretching"
-  | "hiit" | "amrap" | "emom" | "ladders" | "for-time" | "timed";
+  | "hiit" | "timed";
 
 const MUSCLE_GROUPS = [
   "chest", "back", "shoulders", "biceps", "triceps", "forearms",
@@ -45,17 +45,11 @@ const CATEGORY_OPTIONS = ["compound", "isolation", "cardio", "mobility", "timed/
 const defaultCategoryForModality = (value: string) => {
   if (value === "cardio") return "cardio";
   if (value === "yoga" || value === "stretching") return "mobility";
-  if (["hiit", "amrap", "emom", "for-time", "timed"].includes(value)) return "timed/effort";
+  if (["hiit", "timed"].includes(value)) return "timed/effort";
   return "compound";
 };
-const LEGACY_MODALITY_LABELS: Record<string, string> = {
-  amrap: "AMRAP · legacy",
-  emom: "EMOM · legacy",
-  ladders: "Ladders · legacy",
-  "for-time": "For Time · legacy",
-};
 export const modalityLabel = (value: ExerciseModality) =>
-  MODALITIES.find((item) => item.value === value)?.label ?? LEGACY_MODALITY_LABELS[value] ?? value;
+  MODALITIES.find((item) => item.value === value)?.label ?? value;
 
 type CreatedExercise = {
   id: number;

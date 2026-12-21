@@ -12,7 +12,7 @@ import {
   workoutsTable,
 } from "@workspace/db";
 import { daysBetweenIsoDates, formatDateInTimezone, isValidIsoDate } from "./timezone";
-import type { ExerciseModality, RoutineExercise, WorkoutSet, WorkoutSetup, WorkoutSetupSegment } from "../routes/types";
+import { normalizeExerciseModality, type ExerciseModality, type RoutineExercise, type WorkoutSet, type WorkoutSetup, type WorkoutSetupSegment } from "../routes/types";
 
 export type ExportCategory =
   | "workouts"
@@ -151,9 +151,10 @@ export async function buildFitnessExport(params: {
       const sets = rawSets.map((s) => {
         const ex = exerciseMap.get(s.exerciseId);
         const modality: ExerciseModality = s.modality
-          ?? (ex?.category.toLowerCase() === "cardio" && ex.modality === "strength"
+          ? normalizeExerciseModality(s.modality)
+          : (ex?.category.toLowerCase() === "cardio" && ex.modality === "strength"
             ? "cardio"
-            : (ex?.modality as ExerciseModality) ?? "strength");
+            : normalizeExerciseModality(ex?.modality));
         return {
           exerciseId: s.exerciseId,
           exerciseName: s.exerciseName ?? ex?.name ?? null,
@@ -304,8 +305,6 @@ export async function buildFitnessExport(params: {
       rightTriceps: m.rightTriceps ?? null,
       leftForearm: m.leftForearm ?? null,
       rightForearm: m.rightForearm ?? null,
-      leftArm: m.leftArm ?? null,
-      rightArm: m.rightArm ?? null,
       leftThigh: m.leftThigh ?? null,
       rightThigh: m.rightThigh ?? null,
       leftCalf: m.leftCalf ?? null,
@@ -321,7 +320,7 @@ export async function buildFitnessExport(params: {
         "id", "date", "program_id", "program_name", "weight_kg", "body_fat_pct",
         "chest_cm", "neck_cm", "waist_cm", "hips_cm", "shoulders_cm",
         "left_biceps_cm", "right_biceps_cm", "left_triceps_cm", "right_triceps_cm",
-        "left_forearm_cm", "right_forearm_cm", "left_arm_cm", "right_arm_cm",
+        "left_forearm_cm", "right_forearm_cm",
         "left_thigh_cm", "right_thigh_cm", "left_calf_cm", "right_calf_cm",
         "notes", "created_at",
       ];
@@ -330,7 +329,7 @@ export async function buildFitnessExport(params: {
         csvCell(m.weight), csvCell(m.bodyFat), csvCell(m.chest), csvCell(m.neck),
         csvCell(m.waist), csvCell(m.hips), csvCell(m.shoulders),
         csvCell(m.leftBiceps), csvCell(m.rightBiceps), csvCell(m.leftTriceps), csvCell(m.rightTriceps),
-        csvCell(m.leftForearm), csvCell(m.rightForearm), csvCell(m.leftArm), csvCell(m.rightArm),
+        csvCell(m.leftForearm), csvCell(m.rightForearm),
         csvCell(m.leftThigh), csvCell(m.rightThigh), csvCell(m.leftCalf), csvCell(m.rightCalf),
         csvCell(m.notes), csvCell(m.createdAt),
       ]);
@@ -348,7 +347,7 @@ export async function buildFitnessExport(params: {
       category: e.category,
       primaryExerciseClassification: e.primaryExerciseClassification ?? null,
       difficultyLevel: e.difficultyLevel ?? null,
-      modality: e.category.toLowerCase() === "cardio" && e.modality === "strength" ? "cardio" : e.modality,
+      modality: e.category.toLowerCase() === "cardio" && e.modality === "strength" ? "cardio" : normalizeExerciseModality(e.modality),
       secondaryMuscles: e.secondaryMuscles ?? [],
       equipment: e.equipment ?? null,
       primaryEquipment: e.primaryEquipment ?? null,

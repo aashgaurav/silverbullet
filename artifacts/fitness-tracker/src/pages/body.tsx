@@ -18,7 +18,7 @@ const fields = [
   ["chest", "Chest", "length"], ["waist", "Waist", "length"], ["hips", "Hips", "length"],
   ["shoulders", "Shoulders", "length"], ["leftBiceps", "Left bicep", "length"], ["rightBiceps", "Right bicep", "length"],
   ["leftTriceps", "Left tricep", "length"], ["rightTriceps", "Right tricep", "length"],
-  ["leftForearm", "Left forearm", "length"], ["rightForearm", "Right forearm", "length"], ["leftArm", "Legacy left arm", "length"], ["rightArm", "Legacy right arm", "length"],
+  ["leftForearm", "Left forearm", "length"], ["rightForearm", "Right forearm", "length"],
   ["leftThigh", "Left thigh", "length"], ["rightThigh", "Right thigh", "length"],
   ["leftCalf", "Left calf", "length"], ["rightCalf", "Right calf", "length"],
 ] as const;
@@ -82,8 +82,8 @@ function MuscleMap({ biologicalSex, statuses }: { biologicalSex?: string | null;
       ? "M63 40 C55 39 47 42 39 48 L24 66 L35 78 L49 60 L53 88 C54 104 57 116 57 127 C51 134 43 139 36 145 Q32 150 40 155 L54 164 L49 174 L43 229 L67 232 L75 170 L83 232 L107 229 L101 174 L96 164 L110 155 Q118 150 114 145 C107 139 99 134 93 127 C93 116 96 104 97 88 L101 60 L115 78 L126 66 L111 48 C103 42 95 39 87 40 C82 36 68 36 63 40 Z"
       : "M60 39 C51 38 42 42 33 49 L18 66 L30 78 L45 61 L51 89 C52 104 55 117 56 129 L51 143 L57 152 L49 174 L43 229 L67 232 L75 170 L83 232 L107 229 L101 174 L93 152 L99 143 L94 129 C95 117 98 104 99 89 L105 61 L120 78 L132 66 L117 49 C108 42 99 38 90 39 C83 35 67 35 60 39 Z";
   const title = sex === "neutral" ? "Neutral athletic" : `${sex[0].toUpperCase()}${sex.slice(1)} athletic`;
-  const fill = (...keys: string[]) => {
-    const status = keys.map((key) => statuses[key]).find((value) => value != null && value !== "unmeasured") ?? "unmeasured";
+  const fill = (key: string) => {
+    const status = statuses[key] ?? "unmeasured";
     return status === "unmeasured" ? "#e8ebec" : statusColor[status];
   };
   const stroke = "#78828a";
@@ -97,10 +97,9 @@ function MuscleMap({ biologicalSex, statuses }: { biologicalSex?: string | null;
   const backWaistRight = sex === "male" ? "M104 67 Q90 72 78 67 L78 101 Q89 108 99 100 Z" : sex === "female" ? "M94 67 Q86 71 78 67 L78 99 Q86 104 92 98 Z" : "M99 67 Q89 71 78 67 L78 100 Q89 106 96 99 Z";
   const hipLeft = sex === "female" ? "M37 111 Q55 117 72 113 L75 139 Q54 142 43 132 Z" : "M47 111 Q60 116 72 113 L75 139 Q61 141 51 132 Z";
   const hipRight = sex === "female" ? "M113 111 Q95 117 78 113 L75 139 Q96 142 107 132 Z" : "M103 111 Q90 116 78 113 L75 139 Q89 141 99 132 Z";
-  const region = (d: string, key: string, label: string, fallback?: string) => {
+  const region = (d: string, key: string, label: string) => {
     const status = statuses[key] ?? "unmeasured";
-    const chosen = status === "unmeasured" && fallback ? statuses[fallback] ?? status : status;
-    return <path key={label} d={d} fill={fill(key, ...(fallback ? [fallback] : []))} stroke={stroke} strokeWidth="1.3" strokeLinejoin="round" aria-label={`${label}: ${chosen === "unmeasured" ? "Not measured in both entries" : statusName[chosen]}`}/>;
+    return <path key={label} d={d} fill={fill(key)} stroke={stroke} strokeWidth="1.3" strokeLinejoin="round" aria-label={`${label}: ${status === "unmeasured" ? "Not measured in both entries" : statusName[status]}`}/>;
   };
   const face = (back: boolean, x: number) => <g key={back ? "back" : "front"} transform={`translate(${x} 12) scale(1.1)`}>
     <path d={outline} fill="#e8ebec" stroke={stroke} strokeWidth="2" strokeLinejoin="round" aria-hidden="true"/>
@@ -111,8 +110,8 @@ function MuscleMap({ biologicalSex, statuses }: { biologicalSex?: string | null;
       {region(shoulderRight,"shoulders","Right posterior shoulder")}
       {region(backWaistLeft,"waist","Left back waist")}
       {region(backWaistRight,"waist","Right back waist")}
-      {region("M31 59 L42 65 L50 82 L42 89 L34 76 Z","leftTriceps","Left triceps","leftArm")}
-      {region("M119 59 L108 65 L100 82 L108 89 L116 76 Z","rightTriceps","Right triceps","rightArm")}
+      {region("M31 59 L42 65 L50 82 L42 89 L34 76 Z","leftTriceps","Left triceps")}
+      {region("M119 59 L108 65 L100 82 L108 89 L116 76 Z","rightTriceps","Right triceps")}
     </> : <>
       {region(shoulderLeft,"shoulders","Left shoulder")}
       {region(shoulderRight,"shoulders","Right shoulder")}
@@ -120,8 +119,8 @@ function MuscleMap({ biologicalSex, statuses }: { biologicalSex?: string | null;
       {region(chestRight,"chest","Right chest")}
       {region(waistLeft,"waist","Left waist")}
       {region(waistRight,"waist","Right waist")}
-      {region("M31 59 L42 65 L50 82 L42 89 L34 76 Z","leftBiceps","Left biceps","leftArm")}
-      {region("M119 59 L108 65 L100 82 L108 89 L116 76 Z","rightBiceps","Right biceps","rightArm")}
+      {region("M31 59 L42 65 L50 82 L42 89 L34 76 Z","leftBiceps","Left biceps")}
+      {region("M119 59 L108 65 L100 82 L108 89 L116 76 Z","rightBiceps","Right biceps")}
     </>}
     {region("M42 88 L50 82 L57 99 L49 108 L42 101 L35 99 Z", "leftForearm", "Left forearm")}
     {region("M108 88 L100 82 L93 99 L101 108 L108 101 L115 99 Z", "rightForearm", "Right forearm")}
@@ -330,8 +329,6 @@ export default function Body() {
     rightTriceps: metricStatus("rightTriceps", comparisonFirst, comparisonLatest),
     leftForearm: metricStatus("leftForearm", comparisonFirst, comparisonLatest),
     rightForearm: metricStatus("rightForearm", comparisonFirst, comparisonLatest),
-    leftArm: metricStatus("leftArm", comparisonFirst, comparisonLatest),
-    rightArm: metricStatus("rightArm", comparisonFirst, comparisonLatest),
     leftThigh: metricStatus("leftThigh", comparisonFirst, comparisonLatest),
     rightThigh: metricStatus("rightThigh", comparisonFirst, comparisonLatest),
     leftCalf: metricStatus("leftCalf", comparisonFirst, comparisonLatest),
@@ -343,7 +340,7 @@ export default function Body() {
     { title: "Shoulders", keys: ["shoulders"], kind: "length" },
     { title: "Waist", keys: ["waist"], kind: "length" },
     { title: "Hips", keys: ["hips"], kind: "length" },
-    { title: "Arms", keys: ["leftBiceps","rightBiceps","leftTriceps","rightTriceps","leftForearm","rightForearm","leftArm","rightArm"], kind: "length" },
+    { title: "Arms", keys: ["leftBiceps","rightBiceps","leftTriceps","rightTriceps","leftForearm","rightForearm"], kind: "length" },
     { title: "Legs", keys: ["leftThigh","rightThigh","leftCalf","rightCalf"], kind: "length" },
     { title: "Body fat", keys: ["bodyFat"], kind: "percent" },
   ];
@@ -435,7 +432,7 @@ export default function Body() {
         <div className="mb-5 flex items-start justify-between"><div><p className="text-xs font-bold uppercase tracking-[.16em] text-primary">{baselineProgramId !== null ? "Program baseline" : editingId?"Update log":"Training record"}</p><h2 id="measurement-dialog-title" className="mt-1 text-2xl font-black">{editingId?"Edit measurements":baselineProgramId !== null?"Record your baseline":"Log body measurements"}</h2><p className="mt-1 text-sm text-muted-foreground">{baselineProgramId !== null ? "This entry will be linked to your selected program." : "Leave fields blank when you did not measure them."}</p></div><Button variant="ghost" size="icon" onClick={closeDialog} data-testid="close-measurement-dialog"><X/></Button></div>
         <label className="mb-5 block max-w-xs space-y-1.5"><span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Training program</span><Select value={entryProgramId} onValueChange={setEntryProgramId}><SelectTrigger data-testid="entry-program-select" className="h-11"><SelectValue/></SelectTrigger><SelectContent><SelectItem value="none">No program</SelectItem>{entryProgramId !== "none" && !programs.some((program) => String(program.id) === entryProgramId) && <SelectItem value={entryProgramId}>Program {entryProgramId}</SelectItem>}{programs.map((program)=><SelectItem key={program.id} value={String(program.id)}>{program.name}{program.isActive ? " · Active" : ""}</SelectItem>)}</SelectContent></Select></label>
         <label className="mb-5 block max-w-xs space-y-1.5"><span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Date recorded</span><Input type="date" data-testid="measurement-date" disabled={editingId !== null} value={draft.date} onChange={(e)=>setDraft({...draft,date:e.target.value})} className="h-11"/>{editingId !== null && <span className="block text-xs text-muted-foreground">Dates are fixed after an entry is created.</span>}</label>
-        {["Scale & estimate","Torso","Arms","Legs"].map((group,index)=><div key={group} className="mb-5"><h3 className="mb-3 border-b pb-2 text-sm font-black uppercase tracking-wider">{group}</h3><div className="grid gap-3 sm:grid-cols-3">{fields.filter((f)=>index===0?["weight","bodyFat"].includes(f[0]):index===1?["neck","chest","waist","hips","shoulders"].includes(f[0]):index===2?f[0].toLowerCase().includes("bicep")||f[0].toLowerCase().includes("tricep")||f[0].toLowerCase().includes("forearm")||["leftArm","rightArm"].includes(f[0]):f[0].toLowerCase().includes("thigh")||f[0].toLowerCase().includes("calf")).map((field)=><FieldInput key={field[0]} field={field} value={draft[field[0]]} unitSystem={unitSystem} onChange={(v)=>setDraft({...draft,[field[0]]:v})}/>)}</div></div>)}
+        {["Scale & estimate","Torso","Arms","Legs"].map((group,index)=><div key={group} className="mb-5"><h3 className="mb-3 border-b pb-2 text-sm font-black uppercase tracking-wider">{group}</h3><div className="grid gap-3 sm:grid-cols-3">{fields.filter((f)=>index===0?["weight","bodyFat"].includes(f[0]):index===1?["neck","chest","waist","hips","shoulders"].includes(f[0]):index===2?f[0].toLowerCase().includes("bicep")||f[0].toLowerCase().includes("tricep")||f[0].toLowerCase().includes("forearm"):f[0].toLowerCase().includes("thigh")||f[0].toLowerCase().includes("calf")).map((field)=><FieldInput key={field[0]} field={field} value={draft[field[0]]} unitSystem={unitSystem} onChange={(v)=>setDraft({...draft,[field[0]]:v})}/>)}</div></div>)}
         {saveError && <p role="alert" className="mb-3 text-sm text-destructive">{saveError}</p>}
         <div className="flex justify-end gap-2 border-t pt-4"><Button variant="outline" onClick={closeDialog} data-testid="cancel-measurement">Cancel</Button><Button onClick={saveMetric} disabled={createMetric.isPending||updateMetric.isPending} data-testid="save-measurement">{createMetric.isPending||updateMetric.isPending?"Saving…":editingId?"Save changes":"Save log"}</Button></div>
       </div>

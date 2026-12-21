@@ -42,7 +42,7 @@ export interface PriorPersonalRecord {
   maxWorkoutVolume: number;
 }
 
-const WEIGHTED_MODALITIES = new Set<ExerciseModality>(["strength", "power", "hypertrophy", "ladders"]);
+const WEIGHTED_MODALITIES = new Set<ExerciseModality>(["strength", "power", "hypertrophy"]);
 
 function mondayForDate(date: string): string {
   const day = new Date(`${date}T00:00:00.000Z`);

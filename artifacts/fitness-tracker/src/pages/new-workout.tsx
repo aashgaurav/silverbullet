@@ -41,27 +41,25 @@ function getIntervalPosition(groups: ExerciseGroup[], position: number) {
 }
 
 const modalityLabel = (value: Exercise["modality"]) => ({
-  "for-time": "For Time",
   timed: "Timed Hold",
   hiit: "HIIT",
-  amrap: "AMRAP",
-  emom: "EMOM",
   yoga: "Yoga",
   stretching: "Stretching",
   hypertrophy: "Hypertrophy",
-  ladders: "Ladders",
   strength: "Strength",
   power: "Power",
   cardio: "Cardio",
 }[value] ?? value);
 const isWeightedModality = (modality: Exercise["modality"]) =>
-  modality === "strength" || modality === "power" || modality === "hypertrophy" || modality === "ladders";
+  modality === "strength" || modality === "power" || modality === "hypertrophy";
 const isDurationOnlyModality = (modality: Exercise["modality"]) =>
   !isWeightedModality(modality) && modality !== "cardio";
 const isBarbellEquipment = (...values: Array<string | null | undefined>) =>
   values.some((value) => value?.trim().toLowerCase() === "barbell");
 
 type LadderDirection = "ascending" | "descending" | "both";
+const workoutSetupLabel = (type: WorkoutSetup["type"]) =>
+  ({ strength: "Strength", emom: "EMOM", amrap: "AMRAP", ladders: "Ladders", "for-time": "For Time" })[type];
 function buildLadderRungs(direction: LadderDirection, startRaw: string | number, stepRaw: string | number, stopRaw: string | number): number[] {
   const start = Math.max(1, Math.min(100, Math.floor(Number(startRaw) || 1)));
   const step = Math.max(1, Math.min(100, Math.floor(Number(stepRaw) || 1)));
@@ -1559,7 +1557,7 @@ export default function NewWorkout() {
           {archivedSegments.map((segment) => (
             <Card key={segment.id} className="border-border/50 bg-muted/30" data-testid={`workout-segment-${segment.id}`}>
               <CardContent className="space-y-2 p-4">
-                <p className="text-xs font-black uppercase tracking-widest text-primary">{segment.setup.type === "amrap" ? `AMRAP ${segment.setup.amrapMode === "rounds" ? "Rounds" : "Reps"}` : modalityLabel(segment.setup.type)} · Previous segment</p>
+                <p className="text-xs font-black uppercase tracking-widest text-primary">{segment.setup.type === "amrap" ? `AMRAP ${segment.setup.amrapMode === "rounds" ? "Rounds" : "Reps"}` : workoutSetupLabel(segment.setup.type)} · Previous segment</p>
                 {segment.groups.map((group, groupIndex) => (
                   <p key={`${group.exerciseId}-${groupIndex}`} className="text-sm font-semibold">
                     {group.exerciseName} · {group.sets.filter((set) => set.completed).length} completed

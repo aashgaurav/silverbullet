@@ -12,6 +12,7 @@ import {
   GetExerciseResponse,
   UpdateExerciseResponse,
 } from "@workspace/api-zod";
+import { normalizeExerciseModality } from "./types";
 
 const router: IRouter = Router();
 
@@ -24,7 +25,7 @@ function serializeExercise(e: typeof exercisesTable.$inferSelect) {
     category: e.category,
     primaryExerciseClassification: e.primaryExerciseClassification ?? null,
     difficultyLevel: e.difficultyLevel ?? null,
-    modality: e.category.toLowerCase() === "cardio" && e.modality === "strength" ? "cardio" : e.modality,
+    modality: e.category.toLowerCase() === "cardio" && e.modality === "strength" ? "cardio" : normalizeExerciseModality(e.modality),
     secondaryMuscles: e.secondaryMuscles ?? [],
     equipment: e.equipment ?? null,
     primaryEquipment: e.primaryEquipment ?? null,
@@ -72,9 +73,7 @@ router.get("/exercises", async (req, res): Promise<void> => {
   if (query.data.modality) {
     conditions.push(query.data.modality === "cardio"
       ? or(eq(exercisesTable.modality, "cardio"), eq(exercisesTable.category, "cardio"))!
-      : query.data.modality === "for-time"
-        ? or(eq(exercisesTable.modality, "for-time"), eq(exercisesTable.modality, "timed"))!
-        : eq(exercisesTable.modality, query.data.modality));
+      : eq(exercisesTable.modality, query.data.modality));
   }
   if (conditions.length > 0) {
     q = q.where(and(...conditions));

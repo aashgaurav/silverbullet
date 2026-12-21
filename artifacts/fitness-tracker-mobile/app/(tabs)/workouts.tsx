@@ -18,7 +18,7 @@ import type { ExerciseModality } from "@/components/CustomExerciseModal";
 import type { WorkoutSetup } from "@workspace/api-client-react";
 
 const isWeightedModality = (modality?: ExerciseModality) =>
-  modality == null || modality === "strength" || modality === "power" || modality === "hypertrophy" || modality === "ladders";
+  modality == null || modality === "strength" || modality === "power" || modality === "hypertrophy";
 
 function workoutSetupSummary(setup?: WorkoutSetup | null) {
   if (!setup) return null;

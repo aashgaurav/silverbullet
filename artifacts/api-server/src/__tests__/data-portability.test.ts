@@ -211,7 +211,7 @@ async function runTests() {
       name: "User A Macebell 360",
       muscleGroup: "shoulders",
       category: "compound",
-      modality: "strength",
+      modality: "emom",
       secondaryMuscles: ["core", "forearms"],
       equipment: "macebell",
       notes: "Keep ribs down",
@@ -281,7 +281,7 @@ async function runTests() {
       ],
       sets: [
         { exerciseId: exA.id, exerciseName: exA.name, setNumber: 1, reps: 12, weight: 12.5, rpe: 8, completed: true, modality: "strength", durationSeconds: null, distanceKm: null, setupSegmentId: "segment-strength" },
-        { exerciseId: exA.id, exerciseName: exA.name, setNumber: 2, reps: 14, weight: null, rpe: null, completed: true, modality: "strength", setupSegmentId: "segment-amrap" },
+        { exerciseId: exA.id, exerciseName: exA.name, setNumber: 2, reps: 14, weight: null, rpe: null, completed: true, modality: "amrap", setupSegmentId: "segment-amrap" },
         { exerciseId: holdExercise.id, exerciseName: holdExercise.name, setNumber: 1, reps: null, weight: null, completed: true, modality: "timed", durationSeconds: 37 },
         { exerciseId: holdExercise.id, exerciseName: holdExercise.name, setNumber: 2, reps: null, weight: 7.5, completed: true, modality: "timed", durationSeconds: 42 },
       ],
@@ -354,6 +354,7 @@ async function runTests() {
     assert.equal(parsedListWorkoutsA.length, 1);
     assert.equal(parsedListWorkoutsA[0].sets[0].durationSeconds, null);
     assert.equal(parsedListWorkoutsA[0].sets[0].distanceKm, null);
+    assert.equal(parsedListWorkoutsA[0].sets[1].modality, "timed", "legacy set modality values are normalized when exported");
     assert.equal(parsedListWorkoutsA[0].setup?.results?.[0].reps, 14);
     assert.deepEqual(parsedListWorkoutsA[0].setupSegments?.map((segment) => segment.id), ["segment-strength", "segment-amrap"]);
     assert.equal(parsedListWorkoutsA[0].sets[1].setupSegmentId, "segment-amrap");
@@ -415,10 +416,13 @@ async function runTests() {
     assert.equal(exportedBody[0].weight, 76.4);
     assert.equal(exportedBody[0].leftBiceps, 36.2);
     assert.equal(exportedBody[0].rightBiceps, null);
+    assert.equal("leftArm" in exportedBody[0], false);
+    assert.equal("rightArm" in exportedBody[0], false);
 
     const exportedExercises = allExportA.payload.exercises as any[];
     const customExExport = exportedExercises.find((e) => e.id === exA.id);
     assert.ok(customExExport);
+    assert.equal(customExExport.modality, "timed", "legacy exercise modalities are normalized in exports");
     assert.deepEqual(customExExport.secondaryMuscles, ["core", "forearms"]);
     assert.equal(customExExport.isCustom, true);
 

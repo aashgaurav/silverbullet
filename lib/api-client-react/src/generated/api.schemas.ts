@@ -145,10 +145,6 @@ export const ExerciseModality = {
   yoga: 'yoga',
   stretching: 'stretching',
   hiit: 'hiit',
-  amrap: 'amrap',
-  emom: 'emom',
-  ladders: 'ladders',
-  'for-time': 'for-time',
   timed: 'timed',
 } as const;
 
@@ -187,10 +183,6 @@ export const ExerciseInputModality = {
   yoga: 'yoga',
   stretching: 'stretching',
   hiit: 'hiit',
-  amrap: 'amrap',
-  emom: 'emom',
-  ladders: 'ladders',
-  'for-time': 'for-time',
   timed: 'timed',
 } as const;
 
@@ -225,10 +217,6 @@ export const ExerciseUpdateModality = {
   yoga: 'yoga',
   stretching: 'stretching',
   hiit: 'hiit',
-  amrap: 'amrap',
-  emom: 'emom',
-  ladders: 'ladders',
-  'for-time': 'for-time',
   timed: 'timed',
 } as const;
 
@@ -467,10 +455,6 @@ export const WorkoutSetModality = {
   yoga: 'yoga',
   stretching: 'stretching',
   hiit: 'hiit',
-  amrap: 'amrap',
-  emom: 'emom',
-  ladders: 'ladders',
-  'for-time': 'for-time',
   timed: 'timed',
 } as const;
 
@@ -577,10 +561,6 @@ export const WorkoutSetInputModality = {
   yoga: 'yoga',
   stretching: 'stretching',
   hiit: 'hiit',
-  amrap: 'amrap',
-  emom: 'emom',
-  ladders: 'ladders',
-  'for-time': 'for-time',
   timed: 'timed',
 } as const;
 
@@ -795,10 +775,6 @@ export interface BodyMetric {
   /** @nullable */
   rightForearm?: number | null;
   /** @nullable */
-  leftArm?: number | null;
-  /** @nullable */
-  rightArm?: number | null;
-  /** @nullable */
   leftThigh?: number | null;
   /** @nullable */
   rightThigh?: number | null;
@@ -828,8 +804,6 @@ export interface BodyMetricInput {
   rightTriceps?: number;
   leftForearm?: number;
   rightForearm?: number;
-  leftArm?: number;
-  rightArm?: number;
   leftThigh?: number;
   rightThigh?: number;
   leftCalf?: number;
@@ -853,8 +827,6 @@ export interface BodyMetricUpdate {
   rightTriceps?: number;
   leftForearm?: number;
   rightForearm?: number;
-  leftArm?: number;
-  rightArm?: number;
   leftThigh?: number;
   rightThigh?: number;
   leftCalf?: number;
@@ -1157,10 +1129,6 @@ export const ImportExerciseCandidateModality = {
   yoga: 'yoga',
   stretching: 'stretching',
   hiit: 'hiit',
-  amrap: 'amrap',
-  emom: 'emom',
-  ladders: 'ladders',
-  'for-time': 'for-time',
   timed: 'timed',
 } as const;
 
@@ -1203,10 +1171,6 @@ export const ImportExerciseMatchInferredModality = {
   yoga: 'yoga',
   stretching: 'stretching',
   hiit: 'hiit',
-  amrap: 'amrap',
-  emom: 'emom',
-  ladders: 'ladders',
-  'for-time': 'for-time',
   timed: 'timed',
 } as const;
 
@@ -1398,10 +1362,6 @@ export interface ExportBodyMetric {
   /** @nullable */
   rightForearm?: number | null;
   /** @nullable */
-  leftArm?: number | null;
-  /** @nullable */
-  rightArm?: number | null;
-  /** @nullable */
   leftThigh?: number | null;
   /** @nullable */
   rightThigh?: number | null;
@@ -1480,10 +1440,6 @@ export const ListExercisesModality = {
   yoga: 'yoga',
   stretching: 'stretching',
   hiit: 'hiit',
-  amrap: 'amrap',
-  emom: 'emom',
-  ladders: 'ladders',
-  'for-time': 'for-time',
   timed: 'timed',
 } as const;
 

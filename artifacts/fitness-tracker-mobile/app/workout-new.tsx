@@ -94,7 +94,7 @@ function buildLadderRungs(direction: LadderDirection, startRaw: string | number,
 }
 
 const isWeightedModality = (modality: ExerciseModality) =>
-  modality === "strength" || modality === "power" || modality === "hypertrophy" || modality === "ladders";
+  modality === "strength" || modality === "power" || modality === "hypertrophy";
 
 function isBarbellEquipment(...values: Array<string | null | undefined>) {
   return values.some((value) => value?.trim().toLowerCase() === "barbell");

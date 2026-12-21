@@ -6,3 +6,4 @@
 - [Workout plate setup](workout-plate-setup.md) — keep plate calculations beside each barbell exercise and base them on the workout's set loads and selected gym.
 - [GitHub Wiki availability](github-wiki-availability.md) — Check the active separate Wiki repository before falling back to the checked-in docs/wiki copies.
 - [Static-hold classification](static-hold-classification.md) — Require explicit hold semantics before converting ambiguous Superman movements from reps to timed.
+- [Exercise modality compatibility](exercise-modality-compatibility.md) — Normalize historical setup-format values at API boundaries, but keep workout setup records unchanged.

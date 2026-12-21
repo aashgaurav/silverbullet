@@ -34,7 +34,7 @@ type RoutineExercise = {
   distance: string;
 };
 const isWeightedModality = (modality: ExerciseModality) =>
-  modality === "strength" || modality === "power" || modality === "hypertrophy" || modality === "ladders";
+  modality === "strength" || modality === "power" || modality === "hypertrophy";
 
 type RoutineRecord = {
   id: number;
