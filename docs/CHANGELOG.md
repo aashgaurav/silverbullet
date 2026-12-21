@@ -19,7 +19,7 @@
 
 ### Fixed
 
-- T95 Catch Profile password form regressions before release — Existing-password accounts can leave the current-password field blank and let Clerk determine whether verification succeeds; the form handles verification and password-policy errors without exposing raw exceptions.
+- T95 Catch Profile password form regressions before release — Existing-password accounts can leave the current-password field blank for Clerk verification; password guidance recommends a unique 12+ character password, known-breach rejections explain the cause, and other provider details remain sanitized.
 - T99 Confirm gym plate setups stay accurate in kilograms and pounds — Editing an unchanged rounded display value no longer alters the exact saved kilogram value; equivalent kilogram and pound plate setups retain matching results.
 
 ### Regression coverage
@@ -35,13 +35,13 @@
 
 ### Testing and sign-off
 
-- `pnpm --filter @workspace/fitness-tracker run test:profile-password` passed (10 tests).
+- `pnpm --filter @workspace/fitness-tracker run test:profile-password` passed (11 tests).
 - `pnpm --filter @workspace/fitness-tracker run test:body-history` passed (6 tests), including body-fat-only measurement summaries.
 - `pnpm --filter @workspace/body-composition test` passed (10 tests).
 - `pnpm --filter @workspace/scripts run test:profile-age` passed (4 tests).
 - `pnpm --filter @workspace/scripts run test:profile-unit-preferences` exited successfully.
 - The account-scoped exercise-progress API test passed.
-- The user validated T14, T78, T82, T94, and T95. T88, T97, T98, T99, T106, and T109 are still being tested; the T97 body-fat-summary fix awaits retest.
+- The user validated T14, T78, T82, T88, T94, T97, T98, T99, T106, and T109. The T95 password-guidance fix awaits retest.
 - Sprint sign-off is pending.
 
 ## S-20261220-2 - Released 2026-12-20 (tag S-20261220-2)
