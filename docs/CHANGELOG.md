@@ -1,5 +1,48 @@
 # Changelog
 
+## S-20261221 - Draft (testing and sign-off pending)
+
+**Summary:** This sprint expands Profile progress and password controls, lets users choose units independently, improves recent-history access, and removes obsolete body-measurement and exercise-modality fields.
+
+### Added
+
+- T78 Show exercise PR progress on Profile — Profile shows chronological strength progress from the signed-in user's completed weighted sets, with the all-time best highlighted.
+- T94 Add Profile Password Management — Signed-in web users can set or change a password in Profile through Clerk without sending password values to the SilverBullet API.
+- T97 Add paginated recent-entry dialogs to Dashboard and Body — Both pages show five recent entries with paginated dialogs for older workouts or measurements.
+
+### Changed
+
+- T14 Set Independent Unit Preferences — Weight, distance, and body-measurement units can be selected separately on web and mobile; height follows the body-measurement preference and saved quantities remain canonical.
+- T82 Remove Obsolete Legacy Items — Removed retired left/right arm measurements and exercise-level workout-format modalities, while retaining EMOM, AMRAP, Ladders, and For Time as workout setup formats. Profiles without a date of birth now receive a neutral prompt rather than an age-on-file fallback.
+- T106 Replace Profile unit buttons with dropdowns — Replaced the web Profile's visible unit-option buttons with aligned dropdowns without changing preference choices or save behavior.
+- T109 Make Measurement History More Visible — Made the conditional Body Logbook “View More” action easier to notice while retaining its existing paging and edit/delete behavior.
+
+### Fixed
+
+- T95 Catch Profile password form regressions before release — Existing-password accounts can leave the current-password field blank and let Clerk determine whether verification succeeds; the form handles verification and password-policy errors without exposing raw exceptions.
+- T99 Confirm gym plate setups stay accurate in kilograms and pounds — Editing an unchanged rounded display value no longer alters the exact saved kilogram value; equivalent kilogram and pound plate setups retain matching results.
+
+### Regression coverage
+
+- T88 Catch missing-date-of-birth prompts regressing on web and mobile — Added checks for the neutral prompt and date-of-birth-derived age on both platforms.
+- T98 Catch mixed-unit body-fat estimate errors before release — Added metric and US-customary cases to confirm equivalent estimates and composition results.
+
+### Technical notes
+
+- Profile unit preferences stay independent while stored workout, distance, and body measurements remain in canonical kg, km, and cm values. The Navy body-fat equation receives centimeter inputs.
+- The Profile strength-history response is account-scoped and includes only eligible performed strength exercises. Existing workout setup formats remain distinct from exercise modality.
+- Password updates use Clerk; profile-save payloads do not include password or confirmation fields.
+
+### Testing and sign-off
+
+- `pnpm --filter @workspace/fitness-tracker run test:profile-password` passed (10 tests).
+- `pnpm --filter @workspace/fitness-tracker run test:body-history` passed (4 tests).
+- `pnpm --filter @workspace/body-composition test` passed (10 tests).
+- `pnpm --filter @workspace/scripts run test:profile-age` passed (4 tests).
+- `pnpm --filter @workspace/scripts run test:profile-unit-preferences` exited successfully.
+- The account-scoped exercise-progress API test passed.
+- Manual web/mobile acceptance testing and sprint sign-off are pending.
+
 ## S-20261220-2 - Released 2026-12-20 (tag S-20261220-2)
 
 **Summary:** This sprint added workout milestone and personal-record feedback, timed static-hold logging, clearer exercise-picker labels, and a clean archived dependency snapshot.
