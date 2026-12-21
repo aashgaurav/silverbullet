@@ -526,6 +526,21 @@ paths:
               schema:
                 $ref: "#/components/schemas/Workout"
 
+  /workouts/exercise-progress:
+    get:
+      operationId: getExerciseProgress
+      tags: [workouts]
+      summary: Get the signed-in user's historical strength exercise progress
+      responses:
+        "200":
+          description: Chronological best completed set weight for each eligible exercise and workout
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ExerciseProgress"
+
   /workouts/{id}:
     get:
       operationId: getWorkout
@@ -1508,6 +1523,30 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/RoutineExerciseInput"
+
+    ExerciseProgress:
+      type: object
+      properties:
+        exerciseId:
+          type: integer
+        exerciseName:
+          type: string
+        workouts:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExerciseProgressWorkout"
+      required: [exerciseId, exerciseName, workouts]
+
+    ExerciseProgressWorkout:
+      type: object
+      properties:
+        workoutId:
+          type: integer
+        date:
+          type: string
+        bestWeightKg:
+          type: number
+      required: [workoutId, date, bestWeightKg]
 
     Workout:
       type: object

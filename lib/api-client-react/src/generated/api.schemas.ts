@@ -325,6 +325,18 @@ export interface RoutineUpdate {
   exercises?: RoutineExerciseInput[];
 }
 
+export interface ExerciseProgressWorkout {
+  workoutId: number;
+  date: string;
+  bestWeightKg: number;
+}
+
+export interface ExerciseProgress {
+  exerciseId: number;
+  exerciseName: string;
+  workouts: ExerciseProgressWorkout[];
+}
+
 export type WorkoutSetupType = typeof WorkoutSetupType[keyof typeof WorkoutSetupType];
 
 

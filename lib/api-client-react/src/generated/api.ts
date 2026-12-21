@@ -41,6 +41,7 @@ import type {
   Error,
   Exercise,
   ExerciseInput,
+  ExerciseProgress,
   ExerciseUpdate,
   ExportFitnessDataParams,
   FitnessDataExport,
@@ -2539,6 +2540,108 @@ export const useCreateWorkout = <TError = ErrorType<unknown>,
       > => {
       return useMutation(getCreateWorkoutMutationOptions(options), queryClient);
     }
+
+export const getGetExerciseProgressUrl = () => {
+
+
+
+
+  return `/api/workouts/exercise-progress`
+}
+
+/**
+ * @summary Get the signed-in user's historical strength exercise progress
+ */
+export const getExerciseProgress = async ( options?: Parameters<typeof customFetch>[1]): Promise<ExerciseProgress[]> => {
+
+  return customFetch<ExerciseProgress[]>(getGetExerciseProgressUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetExerciseProgressQueryKey = () => {
+    const queryKey = [
+    `/api/workouts/exercise-progress`
+    ] as const;
+    return queryKey as DataTag<typeof queryKey, Awaited<ReturnType<typeof getExerciseProgress>>, ErrorType<unknown>>;
+    }
+
+
+export const getGetExerciseProgressQueryOptions = <TData = Awaited<ReturnType<typeof getExerciseProgress>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getExerciseProgress>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetExerciseProgressQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getExerciseProgress>>> = ({ signal }) => getExerciseProgress({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getExerciseProgress>>, TError, TData> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getExerciseProgress>>, TError> }
+}
+
+export type GetExerciseProgressQueryResult = NonNullable<Awaited<ReturnType<typeof getExerciseProgress>>>
+export type GetExerciseProgressQueryError = ErrorType<unknown>
+
+
+/** @summary Get the signed-in user's historical strength exercise progress */
+export function useGetExerciseProgress<TData = Awaited<ReturnType<typeof getExerciseProgress>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getExerciseProgress>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getExerciseProgress>>,
+          TError,
+          Awaited<ReturnType<typeof getExerciseProgress>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getExerciseProgress>>, TError> }
+/** @summary Get the signed-in user's historical strength exercise progress */
+export function useGetExerciseProgress<TData = Awaited<ReturnType<typeof getExerciseProgress>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getExerciseProgress>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getExerciseProgress>>,
+          TError,
+          Awaited<ReturnType<typeof getExerciseProgress>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getExerciseProgress>>, TError> }
+/** @summary Get the signed-in user's historical strength exercise progress */
+export function useGetExerciseProgress<TData = Awaited<ReturnType<typeof getExerciseProgress>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getExerciseProgress>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getExerciseProgress>>, TError> }
+/** @summary Get the signed-in user's historical strength exercise progress */
+export function useGetExerciseProgress<TData = Awaited<ReturnType<typeof getExerciseProgress>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getExerciseProgress>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getExerciseProgress>>, TError> } {
+
+  const queryOptions = getGetExerciseProgressQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, Awaited<ReturnType<typeof getExerciseProgress>>, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getGetWorkoutUrl = (id: number,) => {
 

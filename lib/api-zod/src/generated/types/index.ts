@@ -29,6 +29,8 @@ export * from './exercise';
 export * from './exerciseInput';
 export * from './exerciseInputModality';
 export * from './exerciseModality';
+export * from './exerciseProgress';
+export * from './exerciseProgressWorkout';
 export * from './exerciseUpdate';
 export * from './exerciseUpdateModality';
 export * from './exportBodyMetric';

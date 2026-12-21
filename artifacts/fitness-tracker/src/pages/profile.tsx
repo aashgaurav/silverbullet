@@ -5,10 +5,11 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { getGetCurrentAccountQueryKey, useGetProfile, useUpdateProfile } from "@workspace/api-client-react";
+import { getGetCurrentAccountQueryKey, useGetExerciseProgress, useGetProfile, useUpdateProfile } from "@workspace/api-client-react";
 import { getProfileAgeDisplay, fromMetricLength, fromMetricWeight, toMetricLength, toMetricWeight } from "@workspace/body-composition";
 import { useQueryClient } from "@tanstack/react-query";
-import { Activity, ArrowLeftRight, Camera, Globe, ImagePlus, Ruler, SunMoon, Target, UserRound, Dumbbell, Trash2 } from "lucide-react";
+import { Activity, ArrowLeftRight, Camera, Globe, ImagePlus, Ruler, SunMoon, Target, UserRound, Dumbbell, Trash2, Trophy } from "lucide-react";
+import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import {
   getGetProfileQueryKey,
   useCompleteProfilePhotoUpload,
@@ -46,6 +47,7 @@ function getAvailableTimezones(currentTz: string): string[] {
 export default function Profile() {
   const { theme, setTheme } = useTheme();
   const { data: profile, isLoading, isError, isFetching, error, refetch } = useGetProfile();
+  const exerciseProgressQuery = useGetExerciseProgress();
   const updateProfile = useUpdateProfile();
   const queryClient = useQueryClient();
   const requestPhotoUpload = useRequestProfilePhotoUpload();
@@ -54,6 +56,7 @@ export default function Profile() {
   const [form, setForm] = useState({ name: "", dob: "", height: "", sex: "none", units: "metric", timezone: "UTC", weightGoal: "", dailyCalorieGoal: "", proteinGoal: "", carbsGoal: "", fatGoal: "", defaultSets: "3", defaultReps: "10", defaultRestSeconds: "90" });
   const [saved, setSaved] = useState(false);
   const [formError, setFormError] = useState("");
+  const [selectedProgressExerciseId, setSelectedProgressExerciseId] = useState("");
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [photoError, setPhotoError] = useState("");
   const [photoMessage, setPhotoMessage] = useState("");
@@ -96,6 +99,16 @@ export default function Profile() {
       defaultReps: String(profile.defaultReps ?? 10), defaultRestSeconds: String(profile.defaultRestSeconds ?? 90),
     });
   }, [profile]);
+  useEffect(() => {
+    const exercises = exerciseProgressQuery.data ?? [];
+    if (!exercises.length) {
+      setSelectedProgressExerciseId("");
+      return;
+    }
+    if (!exercises.some((exercise) => String(exercise.exerciseId) === selectedProgressExerciseId)) {
+      setSelectedProgressExerciseId(String(exercises[0].exerciseId));
+    }
+  }, [exerciseProgressQuery.data, selectedProgressExerciseId]);
   useEffect(() => {
     if (!photoFile) {
       setSelectedPhotoPreview("");
@@ -203,6 +216,33 @@ export default function Profile() {
   };
   const photoBusy = requestPhotoUpload.isPending || uploadingBytes || completePhotoUpload.isPending || removePhoto.isPending;
   const fieldClass = "bg-secondary/45";
+  const progressExercises = exerciseProgressQuery.data ?? [];
+  const selectedProgressExercise = progressExercises.find((exercise) => String(exercise.exerciseId) === selectedProgressExerciseId);
+  const progressChartData = (selectedProgressExercise?.workouts ?? []).map((workout) => ({
+    ...workout,
+    weight: fromMetricWeight(workout.bestWeightKg, form.units as "metric" | "imperial"),
+  }));
+  const personalBest = progressChartData.reduce<(typeof progressChartData)[number] | null>(
+    (best, point) => !best || point.bestWeightKg > best.bestWeightKg ? point : best,
+    null,
+  );
+  const progressWeightLabel = form.units === "imperial" ? "lb" : "kg";
+  const formatProgressDate = (date: string) => new Date(`${date}T12:00:00`).toLocaleDateString(undefined, {
+    year: "numeric", month: "short", day: "numeric",
+  });
+  const formatProgressTick = (date: string) => new Date(`${date}T12:00:00`).toLocaleDateString(undefined, {
+    month: "short", day: "numeric",
+  });
+  const renderProgressDot = (props: { cx?: number; cy?: number; payload?: (typeof progressChartData)[number] }) => {
+    const { cx = 0, cy = 0, payload } = props;
+    const isPersonalBest = payload?.workoutId === personalBest?.workoutId;
+    if (!isPersonalBest) return <circle cx={cx} cy={cy} r={4} fill="hsl(var(--card))" stroke="hsl(var(--primary))" strokeWidth={2}/>;
+    return <g transform={`translate(${cx} ${cy})`} aria-label="All-time best">
+      <circle cx={0} cy={0} r={13} fill="#d4a017" fillOpacity={0.18}/>
+      <path d="M-6 -8H6L5 0C4.5 3-4.5 3-5 0z M-6 -6H-9V-4C-9-1-7-1-5-1 M6 -6H9V-4C9-1 7-1 5-1 M-1 3H1V6H-1z M-4 6H4V8H-4z"
+        fill="#b8860b" stroke="#8a6508" strokeWidth={0.8} strokeLinejoin="round"/>
+    </g>;
+  };
 
   if (isLoading) return <div className="mx-auto max-w-4xl space-y-5 p-6"><div className="h-12 w-48 animate-pulse rounded-xl bg-muted"/><div className="h-52 animate-pulse rounded-2xl bg-muted"/><div className="h-64 animate-pulse rounded-2xl bg-muted"/></div>;
   if (isError) return <div className="mx-auto max-w-3xl rounded-2xl border bg-card p-8"><h1 className="text-2xl font-black">Profile unavailable</h1><p role="alert" className="mt-2 text-muted-foreground">{profileErrorMessage}</p><Button className="mt-5" onClick={retryProfile} disabled={isFetching} data-testid="profile-retry">{isFetching ? "Retrying…" : recheckAccess ? "Recheck access and retry" : "Retry"}</Button></div>;
@@ -292,6 +332,61 @@ export default function Profile() {
           <p className="text-xs text-muted-foreground">Used to interpret imported timestamps that have no explicit timezone offset. SilverBullet stores workout calendar dates rather than time-of-day timestamps.</p>
         </div>
       </CardContent></Card>
+    <Card className="overflow-hidden border-border/70 shadow-sm" data-testid="section-exercise-progress">
+      <CardHeader className="border-b bg-secondary/35">
+        <CardTitle className="flex items-center gap-2 text-xl font-black"><Dumbbell className="h-5 w-5 text-primary"/>Exercise progress</CardTitle>
+        <CardDescription>Track your best completed strength set in each workout. Loads are stored in kilograms and shown in your selected units.</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-5 p-5 sm:p-7">
+        {exerciseProgressQuery.isLoading ? <div className="space-y-4" role="status" aria-label="Loading exercise progress">
+          <div className="h-11 animate-pulse rounded-xl bg-muted"/>
+          <div className="h-72 animate-pulse rounded-xl bg-muted"/>
+        </div> : exerciseProgressQuery.isError ? <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-5">
+          <p role="alert" className="text-sm text-destructive">Exercise progress could not load. Your workout history is safe; retry the request.</p>
+          <Button type="button" variant="outline" className="mt-4" onClick={() => exerciseProgressQuery.refetch()} disabled={exerciseProgressQuery.isFetching} data-testid="exercise-progress-retry">
+            {exerciseProgressQuery.isFetching ? "Retrying…" : "Retry"}
+          </Button>
+        </div> : !progressExercises.length ? <div className="rounded-xl bg-secondary/50 p-6 text-center">
+          <Dumbbell className="mx-auto mb-3 h-8 w-8 text-primary"/>
+          <p className="font-semibold">No strength progress yet</p>
+          <p className="mt-1 text-sm text-muted-foreground">Complete a weighted strength set in a workout to start your history.</p>
+        </div> : selectedProgressExercise ? <>
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+            <label className="w-full space-y-1.5 text-xs font-bold uppercase tracking-wider text-muted-foreground sm:max-w-sm">
+              Exercise
+              <Select value={selectedProgressExerciseId} onValueChange={setSelectedProgressExerciseId}>
+                <SelectTrigger data-testid="exercise-progress-select" className={`mt-1.5 h-11 text-sm font-normal normal-case tracking-normal ${fieldClass}`} aria-label="Select exercise progress">
+                  <SelectValue placeholder="Select an exercise"/>
+                </SelectTrigger>
+                <SelectContent>{progressExercises.map((exercise) => <SelectItem key={exercise.exerciseId} value={String(exercise.exerciseId)}>{exercise.exerciseName}</SelectItem>)}</SelectContent>
+              </Select>
+            </label>
+            {personalBest && <div className="flex items-center gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3" data-testid="exercise-progress-pr">
+              <Trophy className="h-6 w-6 shrink-0 text-amber-600" aria-hidden="true"/>
+              <div><p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">All-time best</p>
+                <p className="text-xl font-black">{personalBest.weight.toFixed(1)} {progressWeightLabel}</p>
+                <p className="text-xs text-muted-foreground">{formatProgressDate(personalBest.date)}</p>
+              </div>
+            </div>}
+          </div>
+          {progressChartData.length ? <div className="h-72 w-full" data-testid="exercise-progress-chart">
+            <ResponsiveContainer>
+              <LineChart data={progressChartData} margin={{ top: 14, right: 12, left: -12, bottom: 4 }}>
+                <CartesianGrid vertical={false} stroke="hsl(var(--border))" strokeDasharray="3 5"/>
+                <XAxis dataKey="date" tickFormatter={formatProgressTick} tickLine={false} axisLine={false} fontSize={11}/>
+                <YAxis domain={["auto", "auto"]} tickLine={false} axisLine={false} fontSize={11} tickFormatter={(value: number) => `${value} ${progressWeightLabel}`}/>
+                <Tooltip labelFormatter={(value) => formatProgressDate(String(value))} formatter={(value: number) => [`${value.toFixed(1)} ${progressWeightLabel}`, "Best set"]} contentStyle={{ borderRadius: 12, borderColor: "hsl(var(--border))", background: "hsl(var(--card))" }}/>
+                <Line dataKey="weight" type="monotone" stroke="hsl(var(--primary))" strokeWidth={3} dot={renderProgressDot} activeDot={{ r: 6 }}/>
+              </LineChart>
+            </ResponsiveContainer>
+          </div> : <div className="rounded-xl bg-secondary/50 p-6 text-center">
+            <p className="font-semibold">No eligible set history for this exercise</p>
+            <p className="mt-1 text-sm text-muted-foreground">Complete a weighted strength set to add a point.</p>
+          </div>}
+          {personalBest && <p className="text-xs text-muted-foreground">The gold trophy marks this exercise’s highest completed set weight across all recorded workouts.</p>}
+        </> : null}
+      </CardContent>
+    </Card>
     <Card className="border-border/70 shadow-sm"><CardHeader className="border-b bg-secondary/35"><CardTitle className="flex items-center gap-2 text-xl font-black"><Target className="h-5 w-5 text-primary"/>Goals & defaults</CardTitle><CardDescription>Keep your existing targets; tune them when your training week changes.</CardDescription></CardHeader><CardContent className="space-y-6 p-5 sm:p-7">
       <div className="grid gap-4 sm:grid-cols-2"><label className="space-y-1.5 text-xs font-bold uppercase tracking-wider text-muted-foreground">Target weight ({form.units==="imperial"?"lb":"kg"})<Input data-testid="profile-weight-goal" type="number" value={form.weightGoal} onChange={(e)=>setForm({...form,weightGoal:e.target.value})} className={`mt-1.5 h-11 ${fieldClass}`}/></label><label className="space-y-1.5 text-xs font-bold uppercase tracking-wider text-muted-foreground">Daily calories<Input data-testid="profile-calorie-goal" type="number" value={form.dailyCalorieGoal} onChange={(e)=>setForm({...form,dailyCalorieGoal:e.target.value})} className={`mt-1.5 h-11 ${fieldClass}`}/></label></div>
       <div><p className="mb-3 text-xs font-bold uppercase tracking-wider text-muted-foreground">Daily macro targets · grams</p><div className="grid grid-cols-3 gap-3">{[["Protein","proteinGoal"],["Carbs","carbsGoal"],["Fat","fatGoal"]].map(([label,key])=><label key={key} className="space-y-1.5 text-xs font-semibold text-muted-foreground">{label}<Input data-testid={`profile-${key}`} type="number" value={(form as any)[key]} onChange={(e)=>setForm({...form,[key]:e.target.value})} className={`h-11 ${fieldClass}`}/></label>)}</div></div>

@@ -1069,6 +1069,21 @@ export const CreateWorkoutResponse = zod.object({
 })
 
 
+/**
+ * @summary Get the signed-in user's historical strength exercise progress
+ */
+export const GetExerciseProgressResponseItem = zod.object({
+  "exerciseId": zod.int(),
+  "exerciseName": zod.string(),
+  "workouts": zod.array(zod.object({
+  "workoutId": zod.int(),
+  "date": zod.string(),
+  "bestWeightKg": zod.number()
+}))
+})
+export const GetExerciseProgressResponse = zod.array(GetExerciseProgressResponseItem)
+
+
 export const GetWorkoutParams = zod.object({
   "id": zod.coerce.number().int()
 })
