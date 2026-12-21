@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   clampMeasurementHistoryPage,
+  getMeasuredMeasurementFields,
   getMeasurementHistoryPageCount,
   getNextMeasurementHistoryPage,
   getPreviousMeasurementHistoryPage,
@@ -11,6 +12,27 @@ import {
   MEASUREMENT_HISTORY_PREVIEW_SIZE,
   openMeasurementHistory,
 } from "./body-history.ts";
+
+const summaryFields = [
+  ["weight", "Weight", "weight"],
+  ["bodyFat", "Body fat", "percent"],
+  ["neck", "Neck", "length"],
+  ["waist", "Waist", "length"],
+];
+
+test("measurement summaries include the actual recorded fields, including body fat alone", () => {
+  assert.deepEqual(getMeasuredMeasurementFields({ bodyFat: 25, waist: null }, summaryFields), [
+    ["bodyFat", "Body fat", "percent"],
+  ]);
+  assert.deepEqual(getMeasuredMeasurementFields({ weight: 79, bodyFat: null, waist: 82.5 }, summaryFields), [
+    ["weight", "Weight", "weight"],
+    ["waist", "Waist", "length"],
+  ]);
+});
+
+test("measurement summaries do not invent entries for blank logs", () => {
+  assert.deepEqual(getMeasuredMeasurementFields({ weight: null, bodyFat: null, waist: undefined }, summaryFields), []);
+});
 
 test("View More appears only when history extends beyond the five-entry preview", () => {
   assert.equal(MEASUREMENT_HISTORY_PREVIEW_SIZE, 5);

@@ -15,6 +15,7 @@ import { useLocation, useSearch } from "wouter";
 import BodyPhotos from "@/pages/body-photos";
 import {
   clampMeasurementHistoryPage,
+  getMeasuredMeasurementFields,
   getMeasurementHistoryPageCount,
   getNextMeasurementHistoryPage,
   getPreviousMeasurementHistoryPage,
@@ -326,7 +327,16 @@ export default function Body() {
       ...(calc.sex ? { biologicalSex: calc.sex as "male" | "female" } : {}),
     } }, { onSuccess: () => queryClient.invalidateQueries({ queryKey: ["/api/profile"] }) });
   };
-  const display = (value: number | null | undefined, kind: string) => value == null ? "—" : `${(kind === "weight" ? fromMetricWeight(value, weightUnit) : kind === "length" ? fromMetricLength(value, bodyMeasurementUnit) : value).toFixed(1)} ${kind === "weight" ? weightLabel(weightUnit) : kind === "length" ? unitLabel(bodyMeasurementUnit) : "%"}`;
+  const display = (value: number | null | undefined, kind: string) => value == null ? "—" : `${(kind === "weight" ? fromMetricWeight(value, weightUnit) : kind === "length" ? fromMetricLength(value, bodyMeasurementUnit) : value).toFixed(1)}${kind === "percent" ? "%" : ` ${kind === "weight" ? weightLabel(weightUnit) : unitLabel(bodyMeasurementUnit)}`}`;
+  const renderMeasurementSummary = (measurement: object) => {
+    const measuredFields = getMeasuredMeasurementFields(measurement, fields);
+    if (!measuredFields.length) return "No measurements recorded";
+    return measuredFields.map(([key, label, kind], index) => <span key={key}>
+      {index > 0 && <span className="px-1 text-muted-foreground">·</span>}
+      {display(Reflect.get(measurement, key) as number | null | undefined, kind)}
+      {key !== "weight" && <span className="ml-1 font-normal text-muted-foreground">{label.toLowerCase()}</span>}
+    </span>);
+  };
   const muscleStatuses: MuscleStatuses = {
     chest: metricStatus("chest", comparisonFirst, comparisonLatest),
     shoulders: metricStatus("shoulders", comparisonFirst, comparisonLatest),
@@ -392,7 +402,7 @@ export default function Body() {
         </div>
         {!recentMetrics.length ? <div className="rounded-xl bg-secondary/50 p-6 text-center"><p className="font-semibold">A clean page.</p><p className="mt-1 text-sm text-muted-foreground">Your first entry will start the trend.</p></div> : <div className="space-y-2">
           {recentMetrics.map((m) => <div key={m.id} className="flex items-center justify-between gap-3 rounded-xl border border-transparent bg-secondary/45 p-3 transition-colors hover:border-border">
-            <button onClick={() => openEdit(m)} className="min-w-0 flex-1 text-left" data-testid={`edit-measurement-${m.id}`}><p className="font-bold">{display(m.weight,"weight")} <span className="font-normal text-muted-foreground">· {display(m.waist,"length")} waist</span></p><p className="text-xs text-muted-foreground">{new Date(`${m.date}T12:00:00`).toLocaleDateString()}</p></button>
+            <button onClick={() => openEdit(m)} className="min-w-0 flex-1 text-left" data-testid={`edit-measurement-${m.id}`}><p className="font-bold">{renderMeasurementSummary(m)}</p><p className="text-xs text-muted-foreground">{new Date(`${m.date}T12:00:00`).toLocaleDateString()}</p></button>
             <Button variant="ghost" size="icon" aria-label="Delete measurement" data-testid={`delete-measurement-${m.id}`} onClick={() => { if (window.confirm("Delete this measurement log?")) deleteMetric.mutate({ id: m.id }, { onSuccess: invalidateMetrics }); }}><Trash2 className="h-4 w-4"/></Button>
           </div>)}
         </div>}
@@ -417,7 +427,7 @@ export default function Body() {
               <p className="py-8 text-center text-muted-foreground">No measurement entries yet.</p>
             ) : visibleHistoryEntries.map((m) => <div key={m.id} className="flex items-center justify-between gap-3 rounded-xl border border-transparent bg-secondary/45 p-3 transition-colors hover:border-border">
               <button onClick={() => { setHistoryOpen(false); openEdit(m); }} className="min-w-0 flex-1 text-left" data-testid={`edit-measurement-history-${m.id}`}>
-                <p className="font-bold">{display(m.weight,"weight")} <span className="font-normal text-muted-foreground">· {display(m.waist,"length")} waist</span></p>
+                <p className="font-bold">{renderMeasurementSummary(m)}</p>
                 <p className="text-xs text-muted-foreground">{new Date(`${m.date}T12:00:00`).toLocaleDateString()}</p>
               </button>
               <Button variant="ghost" size="icon" aria-label={`Delete measurement from ${new Date(`${m.date}T12:00:00`).toLocaleDateString()}`} data-testid={`delete-measurement-history-${m.id}`} onClick={() => { if (window.confirm("Delete this measurement log?")) deleteMetric.mutate({ id: m.id }, { onSuccess: invalidateMetrics }); }}><Trash2 className="h-4 w-4"/></Button>
