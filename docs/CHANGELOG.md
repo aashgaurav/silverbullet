@@ -41,7 +41,8 @@
 - `pnpm --filter @workspace/scripts run test:profile-age` passed (4 tests).
 - `pnpm --filter @workspace/scripts run test:profile-unit-preferences` exited successfully.
 - The account-scoped exercise-progress API test passed.
-- Manual web/mobile acceptance testing and sprint sign-off are pending.
+- The user validated T14, T78, T82, T94, and T95. T88, T97, T98, T99, T106, and T109 are still being tested; the T97 body-fat-summary fix awaits retest.
+- Sprint sign-off is pending.
 
 ## S-20261220-2 - Released 2026-12-20 (tag S-20261220-2)
 
