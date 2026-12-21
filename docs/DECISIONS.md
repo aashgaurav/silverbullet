@@ -13,9 +13,9 @@
 
 - **Context:** Signed-in users need to set or change a password from Profile, including users who signed in with an email code and cannot recall an old password.
 - **Options considered:** Send password fields through the SilverBullet profile API, or use the configured Clerk account flow and keep credential handling outside profile updates.
-- **Decision:** Use Clerk for password updates. Allow a blank current-password field to enter Clerk's configured verification flow, and handle Clerk failures without exposing raw exception details.
+- **Decision:** Use Clerk for password updates. Allow a blank current-password field to enter Clerk's configured verification flow. For password-policy failures, show Clerk's bounded plain-text guidance when available, suppress it if it echoes the submitted password, and use a neutral fallback otherwise.
 - **Reasoning:** The task requires password values never to reach the SilverBullet API. The user specifically requested a recovery path for email-code sign-ins and for forgotten-password flows that did not reset the old password.
-- **Consequences:** Clerk decides whether reverification succeeds; the app reports recoverable failures separately from profile-save errors. Password changes remain web Profile functionality.
+- **Consequences:** Clerk decides whether reverification succeeds and enforces its configured password rules; the app avoids guessing those rules and reports recoverable failures separately from profile-save errors. Password changes remain web Profile functionality.
 - **Status:** Draft pending sprint testing and sign-off.
 
 ## D-010 - Paginate older history behind a short preview (S-20261221, T97, T109)
