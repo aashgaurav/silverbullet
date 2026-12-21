@@ -19,44 +19,20 @@ import {
   useDeleteProfilePhoto,
   useRequestProfilePhotoUpload,
 } from "@workspace/api-client-react";
+import {
+  getPasswordMode,
+  getPasswordUpdateFailure,
+  submitPasswordUpdate,
+  validatePasswordConfirmation,
+  type PasswordFormValues,
+} from "@/pages/profile-password";
+import { buildProfileUpdateData, type ProfileForm } from "@/pages/profile-update";
 
 const PROFILE_PHOTO_MAX_BYTES = 5 * 1024 * 1024;
 const PROFILE_PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
 
 type ClerkUser = NonNullable<ReturnType<typeof useUser>["user"]>;
 type UpdatePasswordParams = Parameters<ClerkUser["updatePassword"]>[0];
-type PasswordFormValues = {
-  currentPassword: string;
-  newPassword: string;
-  confirmPassword: string;
-};
-type ProfileForm = {
-  name: string;
-  dob: string;
-  height: string;
-  sex: string;
-  weightUnit: WeightUnit;
-  distanceUnit: "km" | "mi";
-  bodyMeasurementUnit: BodyMeasurementUnit;
-  timezone: string;
-  weightGoal: string;
-  dailyCalorieGoal: string;
-  proteinGoal: string;
-  carbsGoal: string;
-  fatGoal: string;
-  defaultSets: string;
-  defaultReps: string;
-  defaultRestSeconds: string;
-};
-
-function getPasswordErrorField(error: unknown): "currentPassword" | "newPassword" | undefined {
-  if (typeof error !== "object" || error === null || !("errors" in error) || !Array.isArray(error.errors)) return undefined;
-  const errorDetails = error.errors as Array<{ code?: string; meta?: { paramName?: string } }>;
-  const details = errorDetails.map((item) => `${item.code ?? ""} ${item.meta?.paramName ?? ""}`.toLowerCase()).join(" ");
-  if (/current.?password|incorrect.?password|form_password_incorrect/.test(details)) return "currentPassword";
-  if (/password/.test(details)) return "newPassword";
-  return undefined;
-}
 
 function PasswordManagement() {
   const { isLoaded, user } = useUser();
@@ -88,20 +64,20 @@ function PasswordManagement() {
     setMessage("");
     form.clearErrors(["currentPassword", "newPassword", "confirmPassword"]);
     try {
-      await updatePasswordWithReverification(user, {
-        ...(user.passwordEnabled ? { currentPassword } : {}),
-        newPassword,
-      });
+      await submitPasswordUpdate(
+        updatePasswordWithReverification as (currentUser: ClerkUser, params: UpdatePasswordParams) => Promise<unknown>,
+        user,
+        user.passwordEnabled,
+        { currentPassword, newPassword },
+      );
       form.reset();
       setMessage("Your password was updated.");
     } catch (error) {
-      const field = getPasswordErrorField(error);
-      if (field === "currentPassword") {
-        form.setError(field, { type: "server", message: "That current password could not be verified. Check it and try again." });
-      } else if (field === "newPassword") {
-        form.setError(field, { type: "server", message: "Clerk did not accept this password. Review its password requirements and try again." });
+      const failure = getPasswordUpdateFailure(error, currentPassword.length > 0);
+      if (failure.field) {
+        form.setError(failure.field, { type: "server", message: failure.message });
       } else {
-        setMessage("Clerk could not update your password. Check your connection and account password settings, then try again. This account or its sign-in settings may not allow password management. Your profile details are unchanged.");
+        setMessage(failure.message);
       }
     }
   });
@@ -111,8 +87,8 @@ function PasswordManagement() {
       <CardTitle className="text-lg font-black">Password</CardTitle>
       <CardDescription>
         {isLoaded && user?.passwordEnabled
-          ? "Change the password for your SilverBullet sign-in. Clerk checks its configured password requirements."
-          : "Add a password to your account for signing in. Clerk checks its configured password requirements."}
+          ? <>Change the password for your SilverBullet sign-in. Clerk checks its configured password requirements. {getPasswordMode(true).description}</>
+          : getPasswordMode(false).description}
       </CardDescription>
     </CardHeader>
     <CardContent className="p-5">
@@ -120,8 +96,8 @@ function PasswordManagement() {
         : !user ? <p role="alert" className="text-sm text-destructive">Password settings are unavailable. Refresh the page and try again.</p>
           : <Form {...form}>
             <form onSubmit={submitPassword} className="space-y-3" noValidate>
-              {user.passwordEnabled && <FormField control={form.control} name="currentPassword" rules={{ required: "Enter your current password." }} render={({ field }) => <FormItem>
-                <FormLabel>Current password</FormLabel>
+              {getPasswordMode(user.passwordEnabled).showCurrentPassword && <FormField control={form.control} name="currentPassword" render={({ field }) => <FormItem>
+                <FormLabel>Current password (optional)</FormLabel>
                 <FormControl><Input {...field} type="password" autoComplete="current-password" className="h-10" data-testid="input-current-password"/></FormControl>
                 <FormMessage/>
               </FormItem>}/>}
@@ -135,14 +111,14 @@ function PasswordManagement() {
               </FormItem>}/>
               <FormField control={form.control} name="confirmPassword" rules={{
                 required: "Confirm your new password.",
-                validate: (value) => value === form.getValues("newPassword") || "Passwords do not match.",
+                validate: (value) => validatePasswordConfirmation(value, form.getValues("newPassword")),
               }} render={({ field }) => <FormItem>
                 <FormLabel>Confirm new password</FormLabel>
                 <FormControl><Input {...field} type="password" autoComplete="new-password" className="h-10" data-testid="input-confirm-password"/></FormControl>
                 <FormMessage/>
               </FormItem>}/>
               <Button type="submit" className="w-full rounded-full font-bold" disabled={form.formState.isSubmitting} data-testid="button-update-password">
-                {form.formState.isSubmitting ? "Updating…" : user.passwordEnabled ? "Change password" : "Set password"}
+                {form.formState.isSubmitting ? "Updating…" : getPasswordMode(user.passwordEnabled).submitLabel}
               </Button>
               {message && <p role={message === "Your password was updated." ? "status" : "alert"} className={`text-sm ${message === "Your password was updated." ? "font-semibold text-primary" : "text-destructive"}`} data-testid="status-profile-password">{message}</p>}
             </form>
@@ -255,24 +231,10 @@ export default function Profile() {
     if (form.dob && age == null) { setFormError("Enter a valid date of birth that is not in the future."); return; }
     setFormError("");
     setSaved(false);
-    updateProfile.mutate({ data: {
-      name: form.name,
-      ...(form.dob ? { dateOfBirth: form.dob, age: age ?? undefined } : profile?.dateOfBirth ? { dateOfBirth: null } : {}),
-      ...(form.height ? { heightCm: toMetricLength(Number(form.height), form.bodyMeasurementUnit) } : {}),
-      biologicalSex: form.sex === "none" ? null : form.sex as "male" | "female",
-      weightUnit: form.weightUnit,
-      distanceUnit: form.distanceUnit,
-      bodyMeasurementUnit: form.bodyMeasurementUnit,
-      timezone: form.timezone || "UTC",
-      ...(form.weightGoal ? { weightGoal: toMetricWeight(Number(form.weightGoal), form.weightUnit) } : {}),
-      dailyCalorieGoal: Number(form.dailyCalorieGoal) || profile?.dailyCalorieGoal || 2000,
-      proteinGoal: Number(form.proteinGoal) || profile?.proteinGoal || 150,
-      carbsGoal: Number(form.carbsGoal) || profile?.carbsGoal || 200,
-      fatGoal: Number(form.fatGoal) || profile?.fatGoal || 65,
-      defaultSets: Math.max(1, Math.min(20, Number(form.defaultSets) || 3)),
-      defaultReps: Math.max(1, Math.min(100, Number(form.defaultReps) || 10)),
-      defaultRestSeconds: Math.max(15, Math.min(900, Number(form.defaultRestSeconds) || 90)),
-    } }, { onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["/api/profile"] }); setSaved(true); }, onError: () => setSaved(false) });
+    updateProfile.mutate({ data: buildProfileUpdateData(form, profile, age) }, {
+      onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["/api/profile"] }); setSaved(true); },
+      onError: () => setSaved(false),
+    });
   };
   const handlePhotoSelection = (file: File | null) => {
     setPhotoError("");
