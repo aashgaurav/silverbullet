@@ -17,9 +17,5 @@ export const ListExercisesModality = {
   yoga: 'yoga',
   stretching: 'stretching',
   hiit: 'hiit',
-  amrap: 'amrap',
-  emom: 'emom',
-  ladders: 'ladders',
-  'for-time': 'for-time',
   timed: 'timed',
 } as const;

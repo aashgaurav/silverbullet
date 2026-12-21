@@ -31,8 +31,6 @@ function mapMetric(m: typeof bodyMetricsTable.$inferSelect) {
     rightTriceps: m.rightTriceps ?? null,
     leftForearm: m.leftForearm ?? null,
     rightForearm: m.rightForearm ?? null,
-    leftArm: m.leftArm ?? null,
-    rightArm: m.rightArm ?? null,
     leftThigh: m.leftThigh ?? null,
     rightThigh: m.rightThigh ?? null,
     leftCalf: m.leftCalf ?? null,
@@ -125,8 +123,6 @@ router.post("/body-metrics", async (req, res): Promise<void> => {
     rightTriceps: parsed.data.rightTriceps ?? null,
     leftForearm: parsed.data.leftForearm ?? null,
     rightForearm: parsed.data.rightForearm ?? null,
-    leftArm: parsed.data.leftArm ?? null,
-    rightArm: parsed.data.rightArm ?? null,
     leftThigh: parsed.data.leftThigh ?? null,
     rightThigh: parsed.data.rightThigh ?? null,
     leftCalf: parsed.data.leftCalf ?? null,
@@ -162,7 +158,7 @@ router.patch("/body-metrics/:id", async (req, res): Promise<void> => {
   }
 
   const updateData: Record<string, unknown> = {};
-  const fields = ["programId", "weight", "bodyFat", "chest", "neck", "waist", "hips", "shoulders", "leftBiceps", "rightBiceps", "leftTriceps", "rightTriceps", "leftForearm", "rightForearm", "leftArm", "rightArm", "leftThigh", "rightThigh", "leftCalf", "rightCalf", "notes"] as const;
+  const fields = ["programId", "weight", "bodyFat", "chest", "neck", "waist", "hips", "shoulders", "leftBiceps", "rightBiceps", "leftTriceps", "rightTriceps", "leftForearm", "rightForearm", "leftThigh", "rightThigh", "leftCalf", "rightCalf", "notes"] as const;
   for (const field of fields) {
     if ((parsed.data as Record<string, unknown>)[field] !== undefined) {
       updateData[field] = (parsed.data as Record<string, unknown>)[field];

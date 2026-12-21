@@ -22,8 +22,6 @@ export interface BodyMetricUpdate {
   rightTriceps?: number;
   leftForearm?: number;
   rightForearm?: number;
-  leftArm?: number;
-  rightArm?: number;
   leftThigh?: number;
   rightThigh?: number;
   leftCalf?: number;

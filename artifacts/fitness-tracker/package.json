@@ -7,7 +7,9 @@
     "dev": "vite --config vite.config.ts --host 0.0.0.0",
     "build": "vite build --config vite.config.ts",
     "serve": "vite preview --config vite.config.ts --host 0.0.0.0",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test:profile-password": "node --experimental-strip-types --test src/pages/profile-password.test.mjs",
+    "test:body-history": "node --experimental-strip-types --test src/pages/body-history.test.mjs"
   },
   "devDependencies": {
     "@clerk/react": "^6.22.2",

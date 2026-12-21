@@ -19,11 +19,21 @@ export type ExerciseModality =
   | "yoga"
   | "stretching"
   | "hiit"
-  | "amrap"
-  | "emom"
-  | "ladders"
-  | "for-time"
   | "timed";
+
+const exerciseModalities = new Set<ExerciseModality>([
+  "strength", "power", "cardio", "hypertrophy", "yoga", "stretching", "hiit", "timed",
+]);
+const workoutSetupModalities = new Set(["amrap", "emom", "ladders", "for-time"]);
+
+export function normalizeExerciseModality(value: unknown): ExerciseModality {
+  if (value == null) return "strength";
+  if (typeof value === "string" && exerciseModalities.has(value as ExerciseModality)) {
+    return value as ExerciseModality;
+  }
+  if (typeof value === "string" && workoutSetupModalities.has(value)) return "timed";
+  throw new Error(`Unsupported stored exercise modality: ${String(value)}`);
+}
 
 export interface WorkoutSet {
   exerciseId: number;

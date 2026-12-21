@@ -1,23 +1,129 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "wouter";
+import { useReverification, useUser } from "@clerk/react";
 import { useTheme } from "@/components/theme-provider";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { getGetCurrentAccountQueryKey, useGetProfile, useUpdateProfile } from "@workspace/api-client-react";
-import { calculateAge, fromMetricLength, fromMetricWeight, toMetricLength, toMetricWeight } from "@workspace/body-composition";
+import { getGetCurrentAccountQueryKey, useGetExerciseProgress, useGetProfile, useUpdateProfile } from "@workspace/api-client-react";
+import { getBodyMeasurementUnit, getDistanceUnit, getWeightUnit, getProfileAgeDisplay, fromMetricLength, fromMetricWeight, toMetricLength, toMetricWeight, type BodyMeasurementUnit, type WeightUnit } from "@workspace/body-composition";
 import { useQueryClient } from "@tanstack/react-query";
-import { Activity, ArrowLeftRight, Camera, Globe, ImagePlus, Ruler, SunMoon, Target, UserRound, Dumbbell, Trash2 } from "lucide-react";
+import { Activity, ArrowLeftRight, Camera, Globe, ImagePlus, Ruler, SunMoon, Target, UserRound, Dumbbell, Trash2, Trophy } from "lucide-react";
+import { useForm } from "react-hook-form";
+import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import {
   getGetProfileQueryKey,
   useCompleteProfilePhotoUpload,
   useDeleteProfilePhoto,
   useRequestProfilePhotoUpload,
 } from "@workspace/api-client-react";
+import {
+  getPasswordMode,
+  getPasswordUpdateFailure,
+  submitPasswordUpdate,
+  validatePasswordConfirmation,
+  type PasswordFormValues,
+} from "@/pages/profile-password";
+import { buildProfileUpdateData, type ProfileForm } from "@/pages/profile-update";
 
 const PROFILE_PHOTO_MAX_BYTES = 5 * 1024 * 1024;
 const PROFILE_PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
+
+type ClerkUser = NonNullable<ReturnType<typeof useUser>["user"]>;
+type UpdatePasswordParams = Parameters<ClerkUser["updatePassword"]>[0];
+
+function PasswordManagement() {
+  const { isLoaded, user } = useUser();
+  const form = useForm<PasswordFormValues>({
+    defaultValues: { currentPassword: "", newPassword: "", confirmPassword: "" },
+    mode: "onBlur",
+    reValidateMode: "onChange",
+  });
+  const [message, setMessage] = useState("");
+  const updatePasswordWithReverification = useReverification(
+    (reverification, currentUser: ClerkUser, params: UpdatePasswordParams) =>
+      reverification?.passwordReset ? currentUser.reload() : currentUser.updatePassword(params),
+    {
+      passReverificationResult: true,
+      prefill: (_currentUser, params) => ({
+        passwordReset: {
+          newPassword: params.newPassword,
+          signOutOfOtherSessions: !!params.signOutOfOtherSessions,
+        },
+      }),
+    },
+  );
+
+  const submitPassword = form.handleSubmit(async ({ currentPassword, newPassword }) => {
+    if (!user) {
+      setMessage("Your signed-in account is unavailable. Refresh the page and try again.");
+      return;
+    }
+    setMessage("");
+    form.clearErrors(["currentPassword", "newPassword", "confirmPassword"]);
+    try {
+      await submitPasswordUpdate(
+        updatePasswordWithReverification as (currentUser: ClerkUser, params: UpdatePasswordParams) => Promise<unknown>,
+        user,
+        user.passwordEnabled,
+        { currentPassword, newPassword },
+      );
+      form.reset();
+      setMessage("Your password was updated.");
+    } catch (error) {
+      const failure = getPasswordUpdateFailure(error, currentPassword.length > 0, newPassword);
+      if (failure.field) {
+        form.setError(failure.field, { type: "server", message: failure.message });
+      } else {
+        setMessage(failure.message);
+      }
+    }
+  });
+
+  return <Card className="border-border/70 shadow-sm" data-testid="section-profile-password">
+    <CardHeader className="border-b bg-secondary/35 p-5">
+      <CardTitle className="text-lg font-black">Password</CardTitle>
+      <CardDescription>
+        {getPasswordMode(Boolean(isLoaded && user?.passwordEnabled)).description}
+      </CardDescription>
+    </CardHeader>
+    <CardContent className="p-5">
+      {!isLoaded ? <p role="status" className="text-sm text-muted-foreground">Loading account password settings…</p>
+        : !user ? <p role="alert" className="text-sm text-destructive">Password settings are unavailable. Refresh the page and try again.</p>
+          : <Form {...form}>
+            <form onSubmit={submitPassword} className="space-y-3" noValidate>
+              {getPasswordMode(user.passwordEnabled).showCurrentPassword && <FormField control={form.control} name="currentPassword" render={({ field }) => <FormItem>
+                <FormLabel>Current password (optional)</FormLabel>
+                <FormControl><Input {...field} type="password" autoComplete="current-password" className="h-10" data-testid="input-current-password"/></FormControl>
+                <FormMessage/>
+              </FormItem>}/>}
+              <FormField control={form.control} name="newPassword" rules={{ required: "Enter a new password." }} render={({ field }) => <FormItem>
+                <FormLabel>New password</FormLabel>
+                <FormControl><Input {...field} type="password" autoComplete="new-password" className="h-10" data-testid="input-new-password" onChange={(event) => {
+                  field.onChange(event);
+                  if (form.getValues("confirmPassword")) void form.trigger("confirmPassword");
+                }}/></FormControl>
+                <FormMessage/>
+              </FormItem>}/>
+              <FormField control={form.control} name="confirmPassword" rules={{
+                required: "Confirm your new password.",
+                validate: (value) => validatePasswordConfirmation(value, form.getValues("newPassword")),
+              }} render={({ field }) => <FormItem>
+                <FormLabel>Confirm new password</FormLabel>
+                <FormControl><Input {...field} type="password" autoComplete="new-password" className="h-10" data-testid="input-confirm-password"/></FormControl>
+                <FormMessage/>
+              </FormItem>}/>
+              <Button type="submit" className="w-full rounded-full font-bold" disabled={form.formState.isSubmitting} data-testid="button-update-password">
+                {form.formState.isSubmitting ? "Updating…" : getPasswordMode(user.passwordEnabled).submitLabel}
+              </Button>
+              {message && <p role={message === "Your password was updated." ? "status" : "alert"} className={`text-sm ${message === "Your password was updated." ? "font-semibold text-primary" : "text-destructive"}`} data-testid="status-profile-password">{message}</p>}
+            </form>
+          </Form>}
+    </CardContent>
+  </Card>;
+}
 
 const COMMON_TIMEZONES = [
   "UTC",
@@ -46,14 +152,16 @@ function getAvailableTimezones(currentTz: string): string[] {
 export default function Profile() {
   const { theme, setTheme } = useTheme();
   const { data: profile, isLoading, isError, isFetching, error, refetch } = useGetProfile();
+  const exerciseProgressQuery = useGetExerciseProgress();
   const updateProfile = useUpdateProfile();
   const queryClient = useQueryClient();
   const requestPhotoUpload = useRequestProfilePhotoUpload();
   const completePhotoUpload = useCompleteProfilePhotoUpload();
   const removePhoto = useDeleteProfilePhoto();
-  const [form, setForm] = useState({ name: "", dob: "", height: "", sex: "none", units: "metric", timezone: "UTC", weightGoal: "", dailyCalorieGoal: "", proteinGoal: "", carbsGoal: "", fatGoal: "", defaultSets: "3", defaultReps: "10", defaultRestSeconds: "90" });
+  const [form, setForm] = useState<ProfileForm>({ name: "", dob: "", height: "", sex: "none", weightUnit: "kg", distanceUnit: "km", bodyMeasurementUnit: "cm", timezone: "UTC", weightGoal: "", dailyCalorieGoal: "", proteinGoal: "", carbsGoal: "", fatGoal: "", defaultSets: "3", defaultReps: "10", defaultRestSeconds: "90" });
   const [saved, setSaved] = useState(false);
   const [formError, setFormError] = useState("");
+  const [selectedProgressExerciseId, setSelectedProgressExerciseId] = useState("");
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [photoError, setPhotoError] = useState("");
   const [photoMessage, setPhotoMessage] = useState("");
@@ -87,15 +195,26 @@ export default function Profile() {
     if (!profile) return;
     setForm({
       name: profile.name || "", dob: profile.dateOfBirth?.slice(0, 10) || "",
-      height: profile.heightCm == null ? "" : String(fromMetricLength(profile.heightCm, profile.unitSystem)),
-      sex: profile.biologicalSex ?? "none", units: profile.unitSystem,
+      height: profile.heightCm == null ? "" : String(fromMetricLength(profile.heightCm, getBodyMeasurementUnit(profile))),
+      sex: profile.biologicalSex ?? "none", weightUnit: getWeightUnit(profile), distanceUnit: getDistanceUnit(profile),
+      bodyMeasurementUnit: getBodyMeasurementUnit(profile),
       timezone: profile.timezone || "UTC",
-      weightGoal: profile.weightGoal?.toString() || "", dailyCalorieGoal: profile.dailyCalorieGoal?.toString() || "",
+      weightGoal: profile.weightGoal == null ? "" : String(fromMetricWeight(profile.weightGoal, getWeightUnit(profile))), dailyCalorieGoal: profile.dailyCalorieGoal?.toString() || "",
       proteinGoal: profile.proteinGoal?.toString() || "", carbsGoal: profile.carbsGoal?.toString() || "",
       fatGoal: profile.fatGoal?.toString() || "", defaultSets: String(profile.defaultSets ?? 3),
       defaultReps: String(profile.defaultReps ?? 10), defaultRestSeconds: String(profile.defaultRestSeconds ?? 90),
     });
   }, [profile]);
+  useEffect(() => {
+    const exercises = exerciseProgressQuery.data ?? [];
+    if (!exercises.length) {
+      setSelectedProgressExerciseId("");
+      return;
+    }
+    if (!exercises.some((exercise) => String(exercise.exerciseId) === selectedProgressExerciseId)) {
+      setSelectedProgressExerciseId(String(exercises[0].exerciseId));
+    }
+  }, [exerciseProgressQuery.data, selectedProgressExerciseId]);
   useEffect(() => {
     if (!photoFile) {
       setSelectedPhotoPreview("");
@@ -105,37 +224,15 @@ export default function Profile() {
     setSelectedPhotoPreview(previewUrl);
     return () => URL.revokeObjectURL(previewUrl);
   }, [photoFile]);
-  const age = form.dob ? calculateAge(form.dob) : null;
-  const legacyAge = profile?.age ?? null;
-  const switchUnits = (next: "metric" | "imperial") => {
-    if (next === form.units) return;
-    setForm((current) => ({
-      ...current,
-      units: next,
-      height: current.height ? String(fromMetricLength(toMetricLength(Number(current.height), current.units as "metric" | "imperial"), next)) : "",
-      weightGoal: current.weightGoal ? String(fromMetricWeight(toMetricWeight(Number(current.weightGoal), current.units as "metric" | "imperial"), next)) : "",
-    }));
-  };
+  const { age, label: ageLabel } = getProfileAgeDisplay(profile, form.dob, new Date(), "Add your date of birth to calculate age.");
   const save = () => {
     if (form.dob && age == null) { setFormError("Enter a valid date of birth that is not in the future."); return; }
     setFormError("");
     setSaved(false);
-    updateProfile.mutate({ data: {
-      name: form.name,
-      ...(form.dob ? { dateOfBirth: form.dob, age: age ?? undefined } : profile?.dateOfBirth ? { dateOfBirth: null } : {}),
-      ...(form.height ? { heightCm: toMetricLength(Number(form.height), form.units as "metric" | "imperial") } : {}),
-      biologicalSex: form.sex === "none" ? null : form.sex as "male" | "female",
-      unitSystem: form.units as "metric" | "imperial",
-      timezone: form.timezone || "UTC",
-      ...(form.weightGoal ? { weightGoal: Number(form.weightGoal) } : {}),
-      dailyCalorieGoal: Number(form.dailyCalorieGoal) || profile?.dailyCalorieGoal || 2000,
-      proteinGoal: Number(form.proteinGoal) || profile?.proteinGoal || 150,
-      carbsGoal: Number(form.carbsGoal) || profile?.carbsGoal || 200,
-      fatGoal: Number(form.fatGoal) || profile?.fatGoal || 65,
-      defaultSets: Math.max(1, Math.min(20, Number(form.defaultSets) || 3)),
-      defaultReps: Math.max(1, Math.min(100, Number(form.defaultReps) || 10)),
-      defaultRestSeconds: Math.max(15, Math.min(900, Number(form.defaultRestSeconds) || 90)),
-    } }, { onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["/api/profile"] }); setSaved(true); }, onError: () => setSaved(false) });
+    updateProfile.mutate({ data: buildProfileUpdateData(form, profile, age) }, {
+      onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["/api/profile"] }); setSaved(true); },
+      onError: () => setSaved(false),
+    });
   };
   const handlePhotoSelection = (file: File | null) => {
     setPhotoError("");
@@ -204,6 +301,33 @@ export default function Profile() {
   };
   const photoBusy = requestPhotoUpload.isPending || uploadingBytes || completePhotoUpload.isPending || removePhoto.isPending;
   const fieldClass = "bg-secondary/45";
+  const progressExercises = exerciseProgressQuery.data ?? [];
+  const selectedProgressExercise = progressExercises.find((exercise) => String(exercise.exerciseId) === selectedProgressExerciseId);
+  const progressChartData = (selectedProgressExercise?.workouts ?? []).map((workout) => ({
+    ...workout,
+    weight: fromMetricWeight(workout.bestWeightKg, form.weightUnit),
+  }));
+  const personalBest = progressChartData.reduce<(typeof progressChartData)[number] | null>(
+    (best, point) => !best || point.bestWeightKg > best.bestWeightKg ? point : best,
+    null,
+  );
+  const progressWeightLabel = form.weightUnit;
+  const formatProgressDate = (date: string) => new Date(`${date}T12:00:00`).toLocaleDateString(undefined, {
+    year: "numeric", month: "short", day: "numeric",
+  });
+  const formatProgressTick = (date: string) => new Date(`${date}T12:00:00`).toLocaleDateString(undefined, {
+    month: "short", day: "numeric",
+  });
+  const renderProgressDot = (props: { cx?: number; cy?: number; payload?: (typeof progressChartData)[number] }) => {
+    const { cx = 0, cy = 0, payload } = props;
+    const isPersonalBest = payload?.workoutId === personalBest?.workoutId;
+    if (!isPersonalBest) return <circle cx={cx} cy={cy} r={4} fill="hsl(var(--card))" stroke="hsl(var(--primary))" strokeWidth={2}/>;
+    return <g transform={`translate(${cx} ${cy})`} aria-label="All-time best">
+      <circle cx={0} cy={0} r={13} fill="#d4a017" fillOpacity={0.18}/>
+      <path d="M-6 -8H6L5 0C4.5 3-4.5 3-5 0z M-6 -6H-9V-4C-9-1-7-1-5-1 M6 -6H9V-4C9-1 7-1 5-1 M-1 3H1V6H-1z M-4 6H4V8H-4z"
+        fill="#b8860b" stroke="#8a6508" strokeWidth={0.8} strokeLinejoin="round"/>
+    </g>;
+  };
 
   if (isLoading) return <div className="mx-auto max-w-4xl space-y-5 p-6"><div className="h-12 w-48 animate-pulse rounded-xl bg-muted"/><div className="h-52 animate-pulse rounded-2xl bg-muted"/><div className="h-64 animate-pulse rounded-2xl bg-muted"/></div>;
   if (isError) return <div className="mx-auto max-w-3xl rounded-2xl border bg-card p-8"><h1 className="text-2xl font-black">Profile unavailable</h1><p role="alert" className="mt-2 text-muted-foreground">{profileErrorMessage}</p><Button className="mt-5" onClick={retryProfile} disabled={isFetching} data-testid="profile-retry">{isFetching ? "Retrying…" : recheckAccess ? "Recheck access and retry" : "Retry"}</Button></div>;
@@ -212,7 +336,8 @@ export default function Profile() {
     <header className="flex flex-wrap items-end justify-between gap-4"><div><p className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-[.2em] text-primary"><Activity size={15}/>Your training setup</p><h1 className="text-4xl font-black tracking-tight sm:text-5xl">Profile</h1><p className="mt-2 text-muted-foreground">Keep the details behind your progress accurate.</p></div>
       <Button onClick={save} disabled={updateProfile.isPending} className="h-11 rounded-full px-6 font-bold" data-testid="save-profile">{updateProfile.isPending?"Saving…":saved?"Saved":"Save changes"}</Button>
     </header>
-     <Card className="border-border/70 shadow-sm" data-testid="section-profile-picture">
+      <div className="grid gap-4" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 26rem), 1fr))" }}>
+      <Card className="border-border/70 shadow-sm" data-testid="section-profile-picture">
        <CardHeader className="border-b bg-secondary/35">
          <CardTitle className="flex items-center gap-2 text-xl font-black"><Camera className="h-5 w-5 text-primary"/>Profile picture</CardTitle>
          <CardDescription>Choose a private JPEG, PNG, or WebP image up to 5 MB. Only your signed-in account can view it.</CardDescription>
@@ -256,13 +381,55 @@ export default function Profile() {
          </div>
        </CardContent>
      </Card>
+      <PasswordManagement/>
+      </div>
     <Card className="overflow-hidden border-border/70 shadow-sm"><CardHeader className="border-b bg-secondary/35"><CardTitle className="flex items-center gap-2 text-xl font-black"><UserRound className="h-5 w-5 text-primary"/>Personal details</CardTitle><CardDescription>Used for body-composition estimates and your personal record. Log current weight and body measurements on the <a href="/body" className="font-semibold text-primary underline-offset-4 hover:underline">Body page</a>.</CardDescription></CardHeader>
       <CardContent className="grid gap-5 p-5 sm:grid-cols-2 sm:p-7">
         <label className="space-y-1.5 text-xs font-bold uppercase tracking-wider text-muted-foreground">Name<Input data-testid="profile-name" value={form.name} onChange={(e)=>setForm({...form,name:e.target.value})} className={`mt-1.5 h-11 text-sm font-normal normal-case tracking-normal ${fieldClass}`}/></label>
-        <label className="space-y-1.5 text-xs font-bold uppercase tracking-wider text-muted-foreground">Date of birth<Input data-testid="profile-dob" type="date" value={form.dob} max={new Date().toISOString().slice(0,10)} onChange={(e)=>setForm({...form,dob:e.target.value})} className={`mt-1.5 h-11 text-sm font-normal normal-case tracking-normal ${fieldClass}`}/><span className="block pt-1 text-xs font-normal normal-case tracking-normal text-muted-foreground">{age != null ? `Derived age: ${age}` : legacyAge != null && !profile?.dateOfBirth ? `Legacy age on file: ${legacyAge}. Add date of birth to calculate age accurately.` : "Age is calculated from your date of birth."}</span></label>
-        <label className="space-y-1.5 text-xs font-bold uppercase tracking-wider text-muted-foreground">Height ({form.units==="imperial"?"in":"cm"})<Input data-testid="profile-height" type="number" inputMode="decimal" value={form.height} onChange={(e)=>setForm({...form,height:e.target.value})} className={`mt-1.5 h-11 text-sm font-normal normal-case tracking-normal ${fieldClass}`}/></label>
+        <label className="space-y-1.5 text-xs font-bold uppercase tracking-wider text-muted-foreground">Date of birth<Input data-testid="profile-dob" type="date" value={form.dob} max={new Date().toISOString().slice(0,10)} onChange={(e)=>setForm({...form,dob:e.target.value})} className={`mt-1.5 h-11 text-sm font-normal normal-case tracking-normal ${fieldClass}`}/><span className="block pt-1 text-xs font-normal normal-case tracking-normal text-muted-foreground">{age != null ? `Derived age: ${age}` : ageLabel}</span></label>
+        <label className="space-y-1.5 text-xs font-bold uppercase tracking-wider text-muted-foreground">Height ({form.bodyMeasurementUnit})<Input data-testid="profile-height" type="number" inputMode="decimal" value={form.height} onChange={(e)=>setForm({...form,height:e.target.value})} className={`mt-1.5 h-11 text-sm font-normal normal-case tracking-normal ${fieldClass}`}/></label>
         <label className="space-y-1.5 text-xs font-bold uppercase tracking-wider text-muted-foreground">Biological sex for estimates<Select value={form.sex} onValueChange={(sex)=>setForm({...form,sex})}><SelectTrigger data-testid="profile-sex" className={`mt-1.5 h-11 text-sm font-normal normal-case tracking-normal ${fieldClass}`}><SelectValue/></SelectTrigger><SelectContent><SelectItem value="none">Not set</SelectItem><SelectItem value="male">Male</SelectItem><SelectItem value="female">Female</SelectItem></SelectContent></Select></label>
-        <div className="space-y-2 sm:col-span-2"><p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Measurement units</p><div className="grid grid-cols-2 gap-2">{(["metric","imperial"] as const).map((u)=><button key={u} data-testid={`profile-units-${u}`} aria-pressed={form.units===u} onClick={()=>switchUnits(u)} className={`rounded-xl border px-4 py-3 text-left transition-colors ${form.units===u?"border-primary bg-primary/10":"bg-background hover:bg-secondary"}`}><span className="block font-bold">{u==="metric"?"Metric":"US customary"}</span><span className="mt-0.5 block text-xs text-muted-foreground">{u==="metric"?"kg · cm":"lb · in"}</span></button>)}</div></div>
+        <div className="space-y-3 sm:col-span-2">
+          <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Unit preferences</p>
+          <div className="grid gap-3 sm:grid-cols-3">
+            {([
+              { key: "weightUnit", label: "Weight", testId: "profile-weight-unit", options: [{ value: "kg", label: "Kilograms (kg)" }, { value: "lb", label: "Pounds (lb)" }] },
+              { key: "distanceUnit", label: "Distance", testId: "profile-distance-unit", options: [{ value: "km", label: "Kilometers (km)" }, { value: "mi", label: "Miles (mi)" }] },
+              { key: "bodyMeasurementUnit", label: "Body measurements", testId: "profile-body-measurement-unit", options: [{ value: "cm", label: "Centimeters (cm)" }, { value: "in", label: "Inches (in)" }] },
+            ] as const).map(({ key, label, testId, options }) => (
+              <label key={key} className="space-y-2 text-sm font-semibold">
+                <span className="block">{label}</span>
+                <Select value={form[key]} onValueChange={(unit) => setForm((current) => {
+                  if (key === "weightUnit") return {
+                    ...current,
+                    weightUnit: unit as WeightUnit,
+                    weightGoal: current.weightGoal ? String(fromMetricWeight(toMetricWeight(Number(current.weightGoal), current.weightUnit), unit as WeightUnit)) : "",
+                  };
+                  if (key === "bodyMeasurementUnit") return {
+                    ...current,
+                    bodyMeasurementUnit: unit as BodyMeasurementUnit,
+                    height: current.height ? String(fromMetricLength(toMetricLength(Number(current.height), current.bodyMeasurementUnit), unit as BodyMeasurementUnit)) : "",
+                  };
+                  return { ...current, distanceUnit: unit as "km" | "mi" };
+                })}>
+                  <SelectTrigger
+                    data-testid={testId}
+                    aria-label={`${label} unit`}
+                    className={`h-11 text-sm font-normal ${fieldClass}`}
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {options.map(({ value, label: optionLabel }) => (
+                      <SelectItem key={value} value={value} data-testid={`option-${key}-${value}`}>{optionLabel}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </label>
+            ))}
+          </div>
+          <p className="text-xs text-muted-foreground">Each category is independent. Saved measurements stay normalized.</p>
+        </div>
         <div className="space-y-2 sm:col-span-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <label htmlFor="profile-timezone" className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-muted-foreground"><Globe size={13}/>IANA Timezone</label>
@@ -293,8 +460,63 @@ export default function Profile() {
           <p className="text-xs text-muted-foreground">Used to interpret imported timestamps that have no explicit timezone offset. SilverBullet stores workout calendar dates rather than time-of-day timestamps.</p>
         </div>
       </CardContent></Card>
+    <Card className="overflow-hidden border-border/70 shadow-sm" data-testid="section-exercise-progress">
+      <CardHeader className="border-b bg-secondary/35">
+        <CardTitle className="flex items-center gap-2 text-xl font-black"><Dumbbell className="h-5 w-5 text-primary"/>Exercise progress</CardTitle>
+        <CardDescription>Track your best completed strength set in each workout. Loads are stored in kilograms and shown in your selected units.</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-5 p-5 sm:p-7">
+        {exerciseProgressQuery.isLoading ? <div className="space-y-4" role="status" aria-label="Loading exercise progress">
+          <div className="h-11 animate-pulse rounded-xl bg-muted"/>
+          <div className="h-72 animate-pulse rounded-xl bg-muted"/>
+        </div> : exerciseProgressQuery.isError ? <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-5">
+          <p role="alert" className="text-sm text-destructive">Exercise progress could not load. Your workout history is safe; retry the request.</p>
+          <Button type="button" variant="outline" className="mt-4" onClick={() => exerciseProgressQuery.refetch()} disabled={exerciseProgressQuery.isFetching} data-testid="exercise-progress-retry">
+            {exerciseProgressQuery.isFetching ? "Retrying…" : "Retry"}
+          </Button>
+        </div> : !progressExercises.length ? <div className="rounded-xl bg-secondary/50 p-6 text-center">
+          <Dumbbell className="mx-auto mb-3 h-8 w-8 text-primary"/>
+          <p className="font-semibold">No strength progress yet</p>
+          <p className="mt-1 text-sm text-muted-foreground">Complete a weighted strength set in a workout to start your history.</p>
+        </div> : selectedProgressExercise ? <>
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+            <label className="w-full space-y-1.5 text-xs font-bold uppercase tracking-wider text-muted-foreground sm:max-w-sm">
+              Exercise
+              <Select value={selectedProgressExerciseId} onValueChange={setSelectedProgressExerciseId}>
+                <SelectTrigger data-testid="exercise-progress-select" className={`mt-1.5 h-11 text-sm font-normal normal-case tracking-normal ${fieldClass}`} aria-label="Select exercise progress">
+                  <SelectValue placeholder="Select an exercise"/>
+                </SelectTrigger>
+                <SelectContent>{progressExercises.map((exercise) => <SelectItem key={exercise.exerciseId} value={String(exercise.exerciseId)}>{exercise.exerciseName}</SelectItem>)}</SelectContent>
+              </Select>
+            </label>
+            {personalBest && <div className="flex items-center gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3" data-testid="exercise-progress-pr">
+              <Trophy className="h-6 w-6 shrink-0 text-amber-600" aria-hidden="true"/>
+              <div><p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">All-time best</p>
+                <p className="text-xl font-black">{personalBest.weight.toFixed(1)} {progressWeightLabel}</p>
+                <p className="text-xs text-muted-foreground">{formatProgressDate(personalBest.date)}</p>
+              </div>
+            </div>}
+          </div>
+          {progressChartData.length ? <div className="h-72 w-full" data-testid="exercise-progress-chart">
+            <ResponsiveContainer>
+              <LineChart data={progressChartData} margin={{ top: 14, right: 12, left: -12, bottom: 4 }}>
+                <CartesianGrid vertical={false} stroke="hsl(var(--border))" strokeDasharray="3 5"/>
+                <XAxis dataKey="date" tickFormatter={formatProgressTick} tickLine={false} axisLine={false} fontSize={11}/>
+                <YAxis domain={["auto", "auto"]} tickLine={false} axisLine={false} fontSize={11} tickFormatter={(value: number) => `${value} ${progressWeightLabel}`}/>
+                <Tooltip labelFormatter={(value) => formatProgressDate(String(value))} formatter={(value: number) => [`${value.toFixed(1)} ${progressWeightLabel}`, "Best set"]} contentStyle={{ borderRadius: 12, borderColor: "hsl(var(--border))", background: "hsl(var(--card))" }}/>
+                <Line dataKey="weight" type="monotone" stroke="hsl(var(--primary))" strokeWidth={3} dot={renderProgressDot} activeDot={{ r: 6 }}/>
+              </LineChart>
+            </ResponsiveContainer>
+          </div> : <div className="rounded-xl bg-secondary/50 p-6 text-center">
+            <p className="font-semibold">No eligible set history for this exercise</p>
+            <p className="mt-1 text-sm text-muted-foreground">Complete a weighted strength set to add a point.</p>
+          </div>}
+          {personalBest && <p className="text-xs text-muted-foreground">The gold trophy marks this exercise’s highest completed set weight across all recorded workouts.</p>}
+        </> : null}
+      </CardContent>
+    </Card>
     <Card className="border-border/70 shadow-sm"><CardHeader className="border-b bg-secondary/35"><CardTitle className="flex items-center gap-2 text-xl font-black"><Target className="h-5 w-5 text-primary"/>Goals & defaults</CardTitle><CardDescription>Keep your existing targets; tune them when your training week changes.</CardDescription></CardHeader><CardContent className="space-y-6 p-5 sm:p-7">
-      <div className="grid gap-4 sm:grid-cols-2"><label className="space-y-1.5 text-xs font-bold uppercase tracking-wider text-muted-foreground">Target weight ({form.units==="imperial"?"lb":"kg"})<Input data-testid="profile-weight-goal" type="number" value={form.weightGoal} onChange={(e)=>setForm({...form,weightGoal:e.target.value})} className={`mt-1.5 h-11 ${fieldClass}`}/></label><label className="space-y-1.5 text-xs font-bold uppercase tracking-wider text-muted-foreground">Daily calories<Input data-testid="profile-calorie-goal" type="number" value={form.dailyCalorieGoal} onChange={(e)=>setForm({...form,dailyCalorieGoal:e.target.value})} className={`mt-1.5 h-11 ${fieldClass}`}/></label></div>
+      <div className="grid gap-4 sm:grid-cols-2"><label className="space-y-1.5 text-xs font-bold uppercase tracking-wider text-muted-foreground">Target weight ({form.weightUnit})<Input data-testid="profile-weight-goal" type="number" value={form.weightGoal} onChange={(e)=>setForm({...form,weightGoal:e.target.value})} className={`mt-1.5 h-11 ${fieldClass}`}/></label><label className="space-y-1.5 text-xs font-bold uppercase tracking-wider text-muted-foreground">Daily calories<Input data-testid="profile-calorie-goal" type="number" value={form.dailyCalorieGoal} onChange={(e)=>setForm({...form,dailyCalorieGoal:e.target.value})} className={`mt-1.5 h-11 ${fieldClass}`}/></label></div>
       <div><p className="mb-3 text-xs font-bold uppercase tracking-wider text-muted-foreground">Daily macro targets · grams</p><div className="grid grid-cols-3 gap-3">{[["Protein","proteinGoal"],["Carbs","carbsGoal"],["Fat","fatGoal"]].map(([label,key])=><label key={key} className="space-y-1.5 text-xs font-semibold text-muted-foreground">{label}<Input data-testid={`profile-${key}`} type="number" value={(form as any)[key]} onChange={(e)=>setForm({...form,[key]:e.target.value})} className={`h-11 ${fieldClass}`}/></label>)}</div></div>
       <div className="border-t pt-5"><div className="mb-3"><h3 className="font-black">Workout defaults</h3><p className="text-sm text-muted-foreground">Starting values for a new exercise.</p></div><div className="grid grid-cols-3 gap-3">{[["Sets","defaultSets"],["Reps","defaultReps"],["Rest · sec","defaultRestSeconds"]].map(([label,key])=><label key={key} className="space-y-1.5 text-xs font-semibold text-muted-foreground">{label}<Input data-testid={`profile-${key}`} type="number" value={(form as any)[key]} onChange={(e)=>setForm({...form,[key]:e.target.value})} className={`h-11 ${fieldClass}`}/></label>)}</div></div>
     </CardContent></Card>

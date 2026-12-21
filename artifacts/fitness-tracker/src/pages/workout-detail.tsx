@@ -7,10 +7,12 @@ import {
   getGetWeeklyWorkoutStatsQueryKey,
   getGetWorkoutQueryKey,
   getListWorkoutsQueryKey,
+  useGetProfile,
   useGetWorkout,
   useUpdateWorkout,
 } from "@workspace/api-client-react";
 import type { WorkoutSet, WorkoutSetInput } from "@workspace/api-client-react";
+import { fromMetricDistance, fromMetricWeight, getDistanceUnit, getWeightUnit } from "@workspace/body-composition";
 import { ArrowLeft, CalendarDays, Clock3, Dumbbell, LockKeyhole, MapPin, Minus, Plus, Save, Star } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -46,6 +48,9 @@ function formatDuration(seconds?: number | null): string | null {
 }
 
 export default function WorkoutDetail() {
+  const { data: profile } = useGetProfile();
+  const weightUnit = getWeightUnit(profile);
+  const distanceUnit = getDistanceUnit(profile);
   const params = useParams<{ id: string }>();
   const id = Number(params.id);
   const validId = Number.isInteger(id) && id > 0;
@@ -197,7 +202,7 @@ export default function WorkoutDetail() {
           </div>
           <div className="mt-7 grid grid-cols-2 gap-3 sm:max-w-lg">
             <div className="rounded-2xl bg-secondary/70 px-4 py-3"><p className="text-[10px] font-bold uppercase tracking-[.15em] text-muted-foreground">Logged sets</p><p className="mt-1 font-serif text-2xl font-bold" data-testid={`text-set-total-${id}`}>{setCount}</p></div>
-            <div className="rounded-2xl bg-secondary/70 px-4 py-3"><p className="text-[10px] font-bold uppercase tracking-[.15em] text-muted-foreground">Volume</p><p className="mt-1 font-serif text-2xl font-bold">{Math.round(workout.totalVolume).toLocaleString()} <span className="font-sans text-sm font-medium text-muted-foreground">kg</span></p></div>
+            <div className="rounded-2xl bg-secondary/70 px-4 py-3"><p className="text-[10px] font-bold uppercase tracking-[.15em] text-muted-foreground">Volume</p><p className="mt-1 font-serif text-2xl font-bold">{Math.round(fromMetricWeight(workout.totalVolume, weightUnit)).toLocaleString()} <span className="font-sans text-sm font-medium text-muted-foreground">{weightUnit}</span></p></div>
           </div>
         </div>
       </section>
@@ -259,14 +264,14 @@ export default function WorkoutDetail() {
                   {set.modality === "timed"
                     ? <span className="text-sm font-bold tabular-nums" data-testid={`text-timed-duration-${groupIndex}-${setIndex}`}>{formatDuration(set.durationSeconds) || "—"}</span>
                     : editable ? <Input type="number" min="0" step="1" inputMode="numeric" disabled={updateWorkout.isPending} aria-label={`${group.label} set ${set.setNumber} reps`} value={set.reps ?? ""} onChange={(event) => updateSet(index, event.target.value)} className="h-9 w-full bg-background px-2 text-sm font-bold tabular-nums" data-testid={`input-reps-${groupIndex}-${setIndex}`}/> : <span className="text-sm font-bold tabular-nums">{set.reps ?? "—"}</span>}
-                  <span className="text-sm font-semibold tabular-nums">{set.weight == null ? "—" : `${set.weight} kg`}</span>
+                  <span className="text-sm font-semibold tabular-nums">{set.weight == null ? "—" : `${fromMetricWeight(set.weight, weightUnit)} ${weightUnit}`}</span>
                   <span className="text-right text-sm font-semibold tabular-nums">{set.rpe == null ? "—" : set.rpe}</span>
                 </div>
               ))}
               {group.sets.some(({ set }) => set.modality === "cardio" || (set.modality !== "timed" && set.durationSeconds != null) || set.distanceKm != null) && (
                 <div className="flex flex-wrap gap-x-5 gap-y-2 border-t border-border/50 bg-background/60 px-5 py-3 text-xs text-muted-foreground sm:px-6">
                   {group.sets.some(({ set }) => set.modality !== "timed" && set.durationSeconds != null) && <span>Duration · {group.sets.map(({ set }) => set.modality === "timed" ? null : formatDuration(set.durationSeconds)).filter(Boolean).join(" / ")}</span>}
-                  {group.sets.some(({ set }) => set.distanceKm != null) && <span>Distance · {group.sets.map(({ set }) => set.distanceKm == null ? null : `${set.distanceKm} km`).filter(Boolean).join(" / ")}</span>}
+                  {group.sets.some(({ set }) => set.distanceKm != null) && <span>Distance · {group.sets.map(({ set }) => set.distanceKm == null ? null : `${fromMetricDistance(set.distanceKm, distanceUnit)} ${distanceUnit}`).filter(Boolean).join(" / ")}</span>}
                 </div>
               )}
             </CardContent>

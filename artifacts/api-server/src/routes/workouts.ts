@@ -12,8 +12,9 @@ import {
   GetWorkoutResponse,
   UpdateWorkoutResponse,
   GetWeeklyWorkoutStatsResponse,
+  GetExerciseProgressResponse,
 } from "@workspace/api-zod";
-import type { ExerciseModality, WorkoutSet, WorkoutSetup, WorkoutSetupSegment } from "./types";
+import { normalizeExerciseModality, type ExerciseModality, type WorkoutSet, type WorkoutSetup, type WorkoutSetupSegment } from "./types";
 import { getOwnedWorkoutGym } from "../lib/workout-gym";
 import { validateWorkoutSetup } from "../lib/workout-setup";
 import {
@@ -23,6 +24,7 @@ import {
 } from "../lib/workout-set-corrections";
 import { calculateWorkoutCompletion } from "../lib/workout-completion";
 import { resolveWorkoutSetModality } from "../lib/workout-set-modality";
+import { getExerciseProgressForUser } from "../lib/exercise-progress";
 
 const router: IRouter = Router();
 
@@ -52,7 +54,7 @@ async function enrichWorkoutSetGroups(groups: WorkoutSet[][], userId: string): P
       category: exercise.category,
       modality: exercise.category.toLowerCase() === "cardio" && exercise.modality === "strength"
         ? "cardio" as ExerciseModality
-        : exercise.modality as ExerciseModality,
+        : normalizeExerciseModality(exercise.modality),
     },
   ]));
 
@@ -97,6 +99,11 @@ router.get("/workouts/stats/weekly", async (req, res): Promise<void> => {
     .map(([week, data]) => ({ week, count: data.count, totalVolume: data.totalVolume }));
 
   res.json(GetWeeklyWorkoutStatsResponse.parse(stats));
+});
+
+router.get("/workouts/exercise-progress", async (req, res): Promise<void> => {
+  const progress = await getExerciseProgressForUser(req.appUser!.clerkUserId);
+  res.json(GetExerciseProgressResponse.parse(progress));
 });
 
 router.get("/workouts", async (req, res): Promise<void> => {

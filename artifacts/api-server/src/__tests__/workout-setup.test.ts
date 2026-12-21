@@ -1,27 +1,44 @@
 import assert from "node:assert/strict";
 import {
   CreateExerciseBody,
+  CreateBodyMetricBody,
   CreateWorkoutBody,
   GetWorkoutResponse,
+  ListExercisesQueryParams,
+  UpdateBodyMetricBody,
   ListWorkoutsResponse,
   UpdateExerciseBody,
   UpdateWorkoutBody,
 } from "@workspace/api-zod";
 import { assembleWorkoutSetupSegments } from "@workspace/api-zod";
 import { validateWorkoutSetup } from "../lib/workout-setup";
+import { normalizeExerciseModality } from "../routes/types";
 
 const base = { date: "2026-12-19", sets: [] };
 const exercise = { exerciseId: 7, exerciseName: "Air Squat" };
 
 assert.equal(CreateWorkoutBody.safeParse(base).success, true, "legacy workout requests remain valid");
-assert.equal(
-  CreateWorkoutBody.safeParse({ ...base, sets: [{ exerciseId: 7, setNumber: 1, completed: true, modality: "amrap" }] }).success,
-  true,
-  "legacy set modality values remain valid",
-);
-assert.equal(CreateExerciseBody.safeParse({ name: "New Move", muscleGroup: "legs", category: "compound", modality: "emom" }).success, false);
-assert.equal(UpdateExerciseBody.safeParse({ modality: "for-time" }).success, false);
+for (const modality of ["amrap", "emom", "ladders", "for-time"]) {
+  assert.equal(CreateExerciseBody.safeParse({ name: "New Move", muscleGroup: "legs", category: "compound", modality }).success, false, `${modality} is a workout setup format, not an exercise modality`);
+  assert.equal(UpdateExerciseBody.safeParse({ modality }).success, false, `${modality} cannot update an exercise modality`);
+  assert.equal(ListExercisesQueryParams.safeParse({ modality }).success, false, `${modality} cannot be used as an exercise modality filter`);
+  assert.equal(CreateWorkoutBody.safeParse({ ...base, sets: [{ exerciseId: 7, setNumber: 1, completed: true, modality }] }).success, false, `${modality} cannot be stored as a set modality`);
+}
 assert.equal(UpdateWorkoutBody.safeParse({ setup: null }).success, true, "workout setups can be cleared");
+for (const legacyModality of ["amrap", "emom", "ladders", "for-time"]) {
+  assert.equal(normalizeExerciseModality(legacyModality), "timed", "stored legacy exercise modalities no longer escape API boundaries");
+}
+assert.throws(() => normalizeExerciseModality("unexpected"), /Unsupported stored exercise modality/);
+const createdMetric = CreateBodyMetricBody.parse({ date: "2026-12-19", leftArm: 31, rightArm: 32 });
+assert.equal("leftArm" in createdMetric, false, "body metric input no longer includes legacy arm fields");
+assert.equal("rightArm" in createdMetric, false, "body metric input no longer includes legacy arm fields");
+const updatedMetric = UpdateBodyMetricBody.parse({ leftArm: 31, rightArm: 32 });
+assert.equal("leftArm" in updatedMetric, false, "body metric updates no longer include legacy arm fields");
+assert.equal("rightArm" in updatedMetric, false, "body metric updates no longer include legacy arm fields");
+assert.equal(CreateWorkoutBody.safeParse({ ...base, setup: { type: "emom", intervalSeconds: 60, exercises: [exercise] } }).success, true, "EMOM remains a workout setup format");
+assert.equal(CreateWorkoutBody.safeParse({ ...base, setup: { type: "amrap", amrapMode: "reps", intervalSeconds: 60, exercises: [exercise] } }).success, true, "AMRAP remains a workout setup format");
+assert.equal(CreateWorkoutBody.safeParse({ ...base, setup: { type: "ladders", ladderStartReps: 1, ladderIncrement: 1, ladderStopAt: 5, exercises: [exercise] } }).success, true, "Ladders remain a workout setup format");
+assert.equal(CreateWorkoutBody.safeParse({ ...base, setup: { type: "for-time", exercises: [exercise] } }).success, true, "For Time remains a workout setup format");
 
 const emom = { type: "emom" as const, intervalSeconds: 60, exercises: [exercise], results: [{ kind: "interval" as const, index: 1, exerciseId: 7, reps: 12, completed: true }] };
 assert.equal(validateWorkoutSetup(emom), null);
@@ -180,4 +197,4 @@ const createdWorkoutResponse = GetWorkoutResponse.parse({
 assert.deepEqual(createdWorkoutResponse.setupSegments?.map((segment) => segment.id), ["segment-1", "segment-2"]);
 assert.equal(createdWorkoutResponse.sets[1].setupSegmentId, "segment-2", "create/read response keeps setup-to-set association");
 
-console.log("Workout setup validation and legacy compatibility passed.");
+console.log("Exercise modality and workout setup validation passed.");

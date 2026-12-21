@@ -3,6 +3,7 @@ import {
   matchesExerciseSearch,
   formatExercisePickerName,
   useCreateRoutine,
+  useGetProfile,
   useListExercises,
   useUpdateRoutine,
 } from "@workspace/api-client-react";
@@ -20,6 +21,7 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 
 import { CustomExerciseModal, modalityLabel, type ExerciseModality } from "@/components/CustomExerciseModal";
+import { fromMetricDistance, fromMetricWeight, getDistanceUnit, getWeightUnit, toMetricDistance, toMetricWeight } from "@workspace/body-composition";
 import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
 import { useColors } from "@/hooks/useColors";
 
@@ -34,7 +36,7 @@ type RoutineExercise = {
   distance: string;
 };
 const isWeightedModality = (modality: ExerciseModality) =>
-  modality === "strength" || modality === "power" || modality === "hypertrophy" || modality === "ladders";
+  modality === "strength" || modality === "power" || modality === "hypertrophy";
 
 type RoutineRecord = {
   id: number;
@@ -68,6 +70,9 @@ export function RoutineEditorModal({
   const createRoutine = useCreateRoutine();
   const updateRoutine = useUpdateRoutine();
   const { data: exercises } = useListExercises({});
+  const { data: profile } = useGetProfile();
+  const weightUnit = getWeightUnit(profile);
+  const distanceUnit = getDistanceUnit(profile);
   const [name, setName] = useState("");
   const [dayOfWeek, setDayOfWeek] = useState("");
   const [routineExercises, setRoutineExercises] = useState<RoutineExercise[]>([]);
@@ -91,12 +96,12 @@ export function RoutineEditorModal({
         modality,
         sets: String(isWeightedModality(modality) ? item.sets ?? 3 : 1),
         reps: item.reps ?? "10",
-        weight: item.weight == null ? "" : String(item.weight),
+        weight: item.weight == null ? "" : String(fromMetricWeight(item.weight, weightUnit)),
         duration: item.durationSeconds == null ? "" : String(item.durationSeconds / 60),
-        distance: item.distanceKm == null ? "" : String(item.distanceKm),
+        distance: item.distanceKm == null ? "" : String(fromMetricDistance(item.distanceKm, distanceUnit)),
       };
     }));
-  }, [visible, routine, exercises]);
+  }, [visible, routine, exercises, weightUnit, distanceUnit]);
 
   const filteredExercises = useMemo(() => {
     const query = search.trim();
@@ -142,14 +147,14 @@ export function RoutineEditorModal({
       ...(isWeightedModality(item.modality)
         ? {
             reps: item.reps || "10",
-            ...(item.weight.trim() ? { weight: Number(item.weight) } : {}),
+            ...(item.weight.trim() ? { weight: toMetricWeight(Number(item.weight), weightUnit) } : {}),
           }
         : {
             ...(item.duration.trim()
               ? { durationSeconds: Math.max(0, Math.round(Number(item.duration) * 60)) }
               : {}),
             ...(item.modality === "cardio" && item.distance.trim()
-              ? { distanceKm: Math.max(0, Number(item.distance)) }
+              ? { distanceKm: toMetricDistance(Math.max(0, Number(item.distance)), distanceUnit) }
               : {}),
           }),
     }));
@@ -315,7 +320,7 @@ export function RoutineEditorModal({
                         value={exercise.weight}
                         onChangeText={(value) => updateExercise(index, "weight", value)}
                         keyboardType="decimal-pad"
-                        placeholder="kg"
+                        placeholder={weightUnit}
                         placeholderTextColor={colors.mutedForeground}
                         style={[styles.smallInput, { backgroundColor: colors.input, borderColor: colors.border, color: colors.foreground }]}
                       />
@@ -337,7 +342,7 @@ export function RoutineEditorModal({
                     </View>
                     {exercise.modality === "cardio" && (
                       <View style={styles.targetField}>
-                        <Text style={[styles.targetLabel, { color: colors.mutedForeground }]}>Distance (km)</Text>
+                        <Text style={[styles.targetLabel, { color: colors.mutedForeground }]}>Distance ({distanceUnit})</Text>
                         <TextInput
                           testID={`routine-exercise-${index}-distance`}
                           value={exercise.distance}

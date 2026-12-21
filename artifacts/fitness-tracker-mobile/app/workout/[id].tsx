@@ -4,10 +4,12 @@ import {
   getGetWeeklyWorkoutStatsQueryKey,
   getGetWorkoutQueryKey,
   getListWorkoutsQueryKey,
+  useGetProfile,
   useGetWorkout,
   useUpdateWorkout,
 } from "@workspace/api-client-react";
 import type { WorkoutSet } from "@workspace/api-client-react";
+import { fromMetricDistance, fromMetricWeight, getDistanceUnit, getWeightUnit } from "@workspace/body-composition";
 import { Feather } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useEffect, useMemo, useState } from "react";
@@ -41,6 +43,9 @@ export default function WorkoutDetailScreen() {
       queryKey: getGetWorkoutQueryKey(workoutId),
     },
   });
+  const { data: profile } = useGetProfile();
+  const weightUnit = getWeightUnit(profile);
+  const distanceUnit = getDistanceUnit(profile);
   const updateWorkout = useUpdateWorkout();
   const [sets, setSets] = useState<WorkoutSet[]>([]);
   const [now, setNow] = useState(Date.now());
@@ -201,7 +206,7 @@ export default function WorkoutDetailScreen() {
           <View style={[styles.setHeader, { borderBottomColor: colors.border }]}>
             <Text style={[styles.columnLabel, { color: colors.mutedForeground }]}>SET</Text>
             <Text style={[styles.columnLabel, { color: colors.mutedForeground }]}>REPS</Text>
-            <Text style={[styles.columnLabel, { color: colors.mutedForeground }]}>LOAD</Text>
+            <Text style={[styles.columnLabel, { color: colors.mutedForeground }]}>LOAD / DISTANCE</Text>
           </View>
           {exerciseSets.slice().sort((a, b) => a.setNumber - b.setNumber).map((set) => (
             <View key={`${set.exerciseId}-${set.setNumber}`} style={styles.setRow}>
@@ -236,7 +241,7 @@ export default function WorkoutDetailScreen() {
                 <Text style={[styles.setValue, { color: colors.foreground }]}>{set.reps ?? "—"}</Text>
               )}
               <Text style={[styles.setValue, { color: colors.mutedForeground }]}>
-                {set.weight == null ? (set.durationSeconds ? `${set.durationSeconds}s` : "—") : `${set.weight} kg`}
+                {set.weight != null ? `${fromMetricWeight(set.weight, weightUnit)} ${weightUnit}` : set.distanceKm != null ? `${fromMetricDistance(set.distanceKm, distanceUnit)} ${distanceUnit}` : set.durationSeconds ? `${set.durationSeconds}s` : "—"}
               </Text>
             </View>
           ))}

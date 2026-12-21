@@ -145,10 +145,6 @@ export const ExerciseModality = {
   yoga: 'yoga',
   stretching: 'stretching',
   hiit: 'hiit',
-  amrap: 'amrap',
-  emom: 'emom',
-  ladders: 'ladders',
-  'for-time': 'for-time',
   timed: 'timed',
 } as const;
 
@@ -187,10 +183,6 @@ export const ExerciseInputModality = {
   yoga: 'yoga',
   stretching: 'stretching',
   hiit: 'hiit',
-  amrap: 'amrap',
-  emom: 'emom',
-  ladders: 'ladders',
-  'for-time': 'for-time',
   timed: 'timed',
 } as const;
 
@@ -225,10 +217,6 @@ export const ExerciseUpdateModality = {
   yoga: 'yoga',
   stretching: 'stretching',
   hiit: 'hiit',
-  amrap: 'amrap',
-  emom: 'emom',
-  ladders: 'ladders',
-  'for-time': 'for-time',
   timed: 'timed',
 } as const;
 
@@ -335,6 +323,18 @@ export interface RoutineUpdate {
   name?: string;
   dayOfWeek?: string;
   exercises?: RoutineExerciseInput[];
+}
+
+export interface ExerciseProgressWorkout {
+  workoutId: number;
+  date: string;
+  bestWeightKg: number;
+}
+
+export interface ExerciseProgress {
+  exerciseId: number;
+  exerciseName: string;
+  workouts: ExerciseProgressWorkout[];
 }
 
 export type WorkoutSetupType = typeof WorkoutSetupType[keyof typeof WorkoutSetupType];
@@ -467,10 +467,6 @@ export const WorkoutSetModality = {
   yoga: 'yoga',
   stretching: 'stretching',
   hiit: 'hiit',
-  amrap: 'amrap',
-  emom: 'emom',
-  ladders: 'ladders',
-  'for-time': 'for-time',
   timed: 'timed',
 } as const;
 
@@ -577,10 +573,6 @@ export const WorkoutSetInputModality = {
   yoga: 'yoga',
   stretching: 'stretching',
   hiit: 'hiit',
-  amrap: 'amrap',
-  emom: 'emom',
-  ladders: 'ladders',
-  'for-time': 'for-time',
   timed: 'timed',
 } as const;
 
@@ -795,10 +787,6 @@ export interface BodyMetric {
   /** @nullable */
   rightForearm?: number | null;
   /** @nullable */
-  leftArm?: number | null;
-  /** @nullable */
-  rightArm?: number | null;
-  /** @nullable */
   leftThigh?: number | null;
   /** @nullable */
   rightThigh?: number | null;
@@ -828,8 +816,6 @@ export interface BodyMetricInput {
   rightTriceps?: number;
   leftForearm?: number;
   rightForearm?: number;
-  leftArm?: number;
-  rightArm?: number;
   leftThigh?: number;
   rightThigh?: number;
   leftCalf?: number;
@@ -853,8 +839,6 @@ export interface BodyMetricUpdate {
   rightTriceps?: number;
   leftForearm?: number;
   rightForearm?: number;
-  leftArm?: number;
-  rightArm?: number;
   leftThigh?: number;
   rightThigh?: number;
   leftCalf?: number;
@@ -902,12 +886,39 @@ export const ProfileBiologicalSex = {
   female: 'female',
 } as const;
 
+/**
+ * Legacy unit setting retained for older clients; reflects the weight preference.
+ */
 export type ProfileUnitSystem = typeof ProfileUnitSystem[keyof typeof ProfileUnitSystem];
 
 
 export const ProfileUnitSystem = {
   metric: 'metric',
   imperial: 'imperial',
+} as const;
+
+export type ProfileWeightUnit = typeof ProfileWeightUnit[keyof typeof ProfileWeightUnit];
+
+
+export const ProfileWeightUnit = {
+  kg: 'kg',
+  lb: 'lb',
+} as const;
+
+export type ProfileDistanceUnit = typeof ProfileDistanceUnit[keyof typeof ProfileDistanceUnit];
+
+
+export const ProfileDistanceUnit = {
+  km: 'km',
+  mi: 'mi',
+} as const;
+
+export type ProfileBodyMeasurementUnit = typeof ProfileBodyMeasurementUnit[keyof typeof ProfileBodyMeasurementUnit];
+
+
+export const ProfileBodyMeasurementUnit = {
+  cm: 'cm',
+  in: 'in',
 } as const;
 
 export type ProfileTheme = typeof ProfileTheme[keyof typeof ProfileTheme];
@@ -938,7 +949,11 @@ export interface Profile {
   proteinGoal: number;
   carbsGoal: number;
   fatGoal: number;
+  /** Legacy unit setting retained for older clients; reflects the weight preference. */
   unitSystem: ProfileUnitSystem;
+  weightUnit: ProfileWeightUnit;
+  distanceUnit: ProfileDistanceUnit;
+  bodyMeasurementUnit: ProfileBodyMeasurementUnit;
   timezone: string;
   theme: ProfileTheme;
   defaultSets: number;
@@ -1080,12 +1095,39 @@ export const ProfileUpdateBiologicalSex = {
   female: 'female',
 } as const;
 
+/**
+ * Legacy unit setting retained for older clients; updates all categories unless overridden below.
+ */
 export type ProfileUpdateUnitSystem = typeof ProfileUpdateUnitSystem[keyof typeof ProfileUpdateUnitSystem];
 
 
 export const ProfileUpdateUnitSystem = {
   metric: 'metric',
   imperial: 'imperial',
+} as const;
+
+export type ProfileUpdateWeightUnit = typeof ProfileUpdateWeightUnit[keyof typeof ProfileUpdateWeightUnit];
+
+
+export const ProfileUpdateWeightUnit = {
+  kg: 'kg',
+  lb: 'lb',
+} as const;
+
+export type ProfileUpdateDistanceUnit = typeof ProfileUpdateDistanceUnit[keyof typeof ProfileUpdateDistanceUnit];
+
+
+export const ProfileUpdateDistanceUnit = {
+  km: 'km',
+  mi: 'mi',
+} as const;
+
+export type ProfileUpdateBodyMeasurementUnit = typeof ProfileUpdateBodyMeasurementUnit[keyof typeof ProfileUpdateBodyMeasurementUnit];
+
+
+export const ProfileUpdateBodyMeasurementUnit = {
+  cm: 'cm',
+  in: 'in',
 } as const;
 
 export type ProfileUpdateTheme = typeof ProfileUpdateTheme[keyof typeof ProfileUpdateTheme];
@@ -1111,7 +1153,11 @@ export interface ProfileUpdate {
   proteinGoal?: number;
   carbsGoal?: number;
   fatGoal?: number;
+  /** Legacy unit setting retained for older clients; updates all categories unless overridden below. */
   unitSystem?: ProfileUpdateUnitSystem;
+  weightUnit?: ProfileUpdateWeightUnit;
+  distanceUnit?: ProfileUpdateDistanceUnit;
+  bodyMeasurementUnit?: ProfileUpdateBodyMeasurementUnit;
   timezone?: string;
   theme?: ProfileUpdateTheme;
   defaultSets?: number;
@@ -1157,10 +1203,6 @@ export const ImportExerciseCandidateModality = {
   yoga: 'yoga',
   stretching: 'stretching',
   hiit: 'hiit',
-  amrap: 'amrap',
-  emom: 'emom',
-  ladders: 'ladders',
-  'for-time': 'for-time',
   timed: 'timed',
 } as const;
 
@@ -1203,10 +1245,6 @@ export const ImportExerciseMatchInferredModality = {
   yoga: 'yoga',
   stretching: 'stretching',
   hiit: 'hiit',
-  amrap: 'amrap',
-  emom: 'emom',
-  ladders: 'ladders',
-  'for-time': 'for-time',
   timed: 'timed',
 } as const;
 
@@ -1398,10 +1436,6 @@ export interface ExportBodyMetric {
   /** @nullable */
   rightForearm?: number | null;
   /** @nullable */
-  leftArm?: number | null;
-  /** @nullable */
-  rightArm?: number | null;
-  /** @nullable */
   leftThigh?: number | null;
   /** @nullable */
   rightThigh?: number | null;
@@ -1480,10 +1514,6 @@ export const ListExercisesModality = {
   yoga: 'yoga',
   stretching: 'stretching',
   hiit: 'hiit',
-  amrap: 'amrap',
-  emom: 'emom',
-  ladders: 'ladders',
-  'for-time': 'for-time',
   timed: 'timed',
 } as const;
 

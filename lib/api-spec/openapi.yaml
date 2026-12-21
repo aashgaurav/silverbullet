@@ -229,7 +229,7 @@ paths:
           name: modality
           schema:
             type: string
-            enum: [strength, power, cardio, hypertrophy, yoga, stretching, hiit, amrap, emom, ladders, for-time, timed]
+            enum: [strength, power, cardio, hypertrophy, yoga, stretching, hiit, timed]
         - in: query
           name: search
           schema:
@@ -525,6 +525,21 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Workout"
+
+  /workouts/exercise-progress:
+    get:
+      operationId: getExerciseProgress
+      tags: [workouts]
+      summary: Get the signed-in user's historical strength exercise progress
+      responses:
+        "200":
+          description: Chronological best completed set weight for each eligible exercise and workout
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ExerciseProgress"
 
   /workouts/{id}:
     get:
@@ -1286,7 +1301,7 @@ components:
           type: ["string", "null"]
         modality:
           type: string
-          enum: [strength, power, cardio, hypertrophy, yoga, stretching, hiit, amrap, emom, ladders, for-time, timed]
+          enum: [strength, power, cardio, hypertrophy, yoga, stretching, hiit, timed]
         secondaryMuscles:
           type: array
           items:
@@ -1321,7 +1336,7 @@ components:
           type: ["string", "null"]
         modality:
           type: string
-          enum: [strength, power, cardio, hypertrophy, yoga, stretching, hiit, amrap, emom, ladders, for-time, timed]
+          enum: [strength, power, cardio, hypertrophy, yoga, stretching, hiit, timed]
         secondaryMuscles:
           type: array
           items:
@@ -1353,7 +1368,7 @@ components:
           type: ["string", "null"]
         modality:
           type: string
-          enum: [strength, power, cardio, hypertrophy, yoga, stretching, hiit, amrap, emom, ladders, for-time, timed]
+          enum: [strength, power, cardio, hypertrophy, yoga, stretching, hiit, timed]
         secondaryMuscles:
           type: array
           items:
@@ -1509,6 +1524,30 @@ components:
           items:
             $ref: "#/components/schemas/RoutineExerciseInput"
 
+    ExerciseProgress:
+      type: object
+      properties:
+        exerciseId:
+          type: integer
+        exerciseName:
+          type: string
+        workouts:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExerciseProgressWorkout"
+      required: [exerciseId, exerciseName, workouts]
+
+    ExerciseProgressWorkout:
+      type: object
+      properties:
+        workoutId:
+          type: integer
+        date:
+          type: string
+        bestWeightKg:
+          type: number
+      required: [workoutId, date, bestWeightKg]
+
     Workout:
       type: object
       properties:
@@ -1614,7 +1653,7 @@ components:
           type: boolean
         modality:
           type: string
-          enum: [strength, power, cardio, hypertrophy, yoga, stretching, hiit, amrap, emom, ladders, for-time, timed]
+          enum: [strength, power, cardio, hypertrophy, yoga, stretching, hiit, timed]
         durationSeconds:
           type: ["integer", "null"]
         distanceKm:
@@ -1672,7 +1711,7 @@ components:
           type: boolean
         modality:
           type: string
-          enum: [strength, power, cardio, hypertrophy, yoga, stretching, hiit, amrap, emom, ladders, for-time, timed]
+          enum: [strength, power, cardio, hypertrophy, yoga, stretching, hiit, timed]
         durationSeconds:
           type: integer
         distanceKm:
@@ -2048,10 +2087,6 @@ components:
           type: ["number", "null"]
         rightForearm:
           type: ["number", "null"]
-        leftArm:
-          type: ["number", "null"]
-        rightArm:
-          type: ["number", "null"]
         leftThigh:
           type: ["number", "null"]
         rightThigh:
@@ -2099,10 +2134,6 @@ components:
           type: number
         rightForearm:
           type: number
-        leftArm:
-          type: number
-        rightArm:
-          type: number
         leftThigh:
           type: number
         rightThigh:
@@ -2145,10 +2176,6 @@ components:
         leftForearm:
           type: number
         rightForearm:
-          type: number
-        leftArm:
-          type: number
-        rightArm:
           type: number
         leftThigh:
           type: number
@@ -2277,6 +2304,16 @@ components:
         unitSystem:
           type: string
           enum: [metric, imperial]
+          description: Legacy unit setting retained for older clients; reflects the weight preference.
+        weightUnit:
+          type: string
+          enum: [kg, lb]
+        distanceUnit:
+          type: string
+          enum: [km, mi]
+        bodyMeasurementUnit:
+          type: string
+          enum: [cm, in]
         timezone:
           type: string
         theme:
@@ -2292,7 +2329,7 @@ components:
           maximum: 900
         profileImageUrl:
           type: ["string", "null"]
-      required: [id, name, dailyCalorieGoal, proteinGoal, carbsGoal, fatGoal, unitSystem, timezone, theme, defaultSets, defaultReps, defaultRestSeconds, profileImageUrl]
+      required: [id, name, dailyCalorieGoal, proteinGoal, carbsGoal, fatGoal, unitSystem, weightUnit, distanceUnit, bodyMeasurementUnit, timezone, theme, defaultSets, defaultReps, defaultRestSeconds, profileImageUrl]
 
     ProfilePhotoUploadRequest:
       type: object
@@ -2462,6 +2499,16 @@ components:
         unitSystem:
           type: string
           enum: [metric, imperial]
+          description: Legacy unit setting retained for older clients; updates all categories unless overridden below.
+        weightUnit:
+          type: string
+          enum: [kg, lb]
+        distanceUnit:
+          type: string
+          enum: [km, mi]
+        bodyMeasurementUnit:
+          type: string
+          enum: [cm, in]
         timezone:
           type: string
         theme:
@@ -2511,7 +2558,7 @@ components:
           type: string
         modality:
           type: string
-          enum: [strength, power, cardio, hypertrophy, yoga, stretching, hiit, amrap, emom, ladders, for-time, timed]
+          enum: [strength, power, cardio, hypertrophy, yoga, stretching, hiit, timed]
         equipment:
           type: ["string", "null"]
       required: [id, name, muscleGroup, modality]
@@ -2539,7 +2586,7 @@ components:
             $ref: "#/components/schemas/ImportExerciseCandidate"
         inferredModality:
           type: string
-          enum: [strength, power, cardio, hypertrophy, yoga, stretching, hiit, amrap, emom, ladders, for-time, timed]
+          enum: [strength, power, cardio, hypertrophy, yoga, stretching, hiit, timed]
         occurrenceCount:
           type: integer
       required: [sourceName, normalizedName, status, confidence, candidates, inferredModality, occurrenceCount]
@@ -2785,10 +2832,6 @@ components:
         leftForearm:
           type: ["number", "null"]
         rightForearm:
-          type: ["number", "null"]
-        leftArm:
-          type: ["number", "null"]
-        rightArm:
           type: ["number", "null"]
         leftThigh:
           type: ["number", "null"]

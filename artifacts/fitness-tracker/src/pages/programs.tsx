@@ -17,6 +17,7 @@ import {
   getListExercisesQueryKey,
 } from "@workspace/api-client-react";
 import type { Exercise } from "@workspace/api-client-react";
+import { fromMetricDistance, fromMetricWeight, getDistanceUnit, getWeightUnit, toMetricDistance, toMetricWeight } from "@workspace/body-composition";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -39,17 +40,13 @@ type RoutineExerciseDraft = {
 };
 
 const isWeightedModality = (modality: Exercise["modality"]) =>
-  modality === "strength" || modality === "power" || modality === "hypertrophy" || modality === "ladders";
+  modality === "strength" || modality === "power" || modality === "hypertrophy";
 const modalityLabel = (value: Exercise["modality"]) => ({
-  "for-time": "For Time",
-  timed: "For Time",
+  timed: "Timed Hold",
   hiit: "HIIT",
-  amrap: "AMRAP",
-  emom: "EMOM",
   yoga: "Yoga",
   stretching: "Stretching",
   hypertrophy: "Hypertrophy",
-  ladders: "Ladders",
   strength: "Strength",
   power: "Power",
   cardio: "Cardio",
@@ -74,6 +71,8 @@ export default function Programs() {
   const { data: routines, isLoading: routinesLoading, isError: routinesError } = useListRoutines({});
   const { data: exercises } = useListExercises({});
   const { data: profile } = useGetProfile();
+  const weightUnit = getWeightUnit(profile);
+  const distanceUnit = getDistanceUnit(profile);
   const queryClient = useQueryClient();
   const [, setLocation] = useLocation();
 
@@ -158,10 +157,10 @@ export default function Programs() {
         exerciseName: exercise.exerciseName,
         sets: exercise.sets ?? profile?.defaultSets ?? 3,
         reps: exercise.reps ?? String(profile?.defaultReps ?? 10),
-        weight: exercise.weight ?? null,
+        weight: exercise.weight == null ? null : fromMetricWeight(exercise.weight, weightUnit),
         modality: exercises?.find((item) => item.id === exercise.exerciseId)?.modality ?? "strength",
         durationSeconds: exercise.durationSeconds ?? null,
-        distanceKm: exercise.distanceKm ?? null,
+        distanceKm: exercise.distanceKm == null ? null : fromMetricDistance(exercise.distanceKm, distanceUnit),
       })),
     });
   };
@@ -203,10 +202,10 @@ export default function Programs() {
         sets: isWeightedModality(exercise.modality) ? Math.max(1, Math.min(20, exercise.sets || 3)) : 1,
         ...(isWeightedModality(exercise.modality) ? {
           reps: exercise.reps || String(profile?.defaultReps ?? 10),
-          ...(exercise.weight === null ? {} : { weight: exercise.weight }),
+          ...(exercise.weight === null ? {} : { weight: toMetricWeight(exercise.weight, weightUnit) }),
         } : {
           ...(exercise.durationSeconds === null ? {} : { durationSeconds: exercise.durationSeconds }),
-          ...(exercise.modality === "cardio" && exercise.distanceKm !== null ? { distanceKm: exercise.distanceKm } : {}),
+          ...(exercise.modality === "cardio" && exercise.distanceKm !== null ? { distanceKm: toMetricDistance(exercise.distanceKm, distanceUnit) } : {}),
         }),
         order,
       })),
@@ -423,10 +422,10 @@ export default function Programs() {
                     {isWeightedModality(exercise.modality) ? <>
                       <Input data-testid={`input-routine-sets-${exercise.exerciseId}`} type="number" min="1" max="20" aria-label={`${exercise.exerciseName} sets`} value={exercise.sets} onChange={e => updateRoutineExercise(index, { sets: parseInt(e.target.value, 10) || 1 })} placeholder="sets" className="h-9 w-[60px] px-1 text-center" />
                       <Input data-testid={`input-routine-reps-${exercise.exerciseId}`} type="number" min="1" max="100" aria-label={`${exercise.exerciseName} reps`} value={exercise.reps} onChange={e => updateRoutineExercise(index, { reps: e.target.value })} placeholder="reps" className="h-9 w-[66px] px-1 text-center" />
-                      <Input data-testid={`input-routine-weight-${exercise.exerciseId}`} type="number" min="0" step="0.5" aria-label={`${exercise.exerciseName} weight`} value={exercise.weight ?? ""} onChange={e => updateRoutineExercise(index, { weight: e.target.value ? Number(e.target.value) : null })} placeholder="kg" className="h-9 w-[66px] px-1 text-center" />
+                      <Input data-testid={`input-routine-weight-${exercise.exerciseId}`} type="number" min="0" step="0.5" aria-label={`${exercise.exerciseName} weight ${weightUnit}`} value={exercise.weight ?? ""} onChange={e => updateRoutineExercise(index, { weight: e.target.value ? Number(e.target.value) : null })} placeholder={weightUnit} className="h-9 w-[66px] px-1 text-center" />
                     </> : <>
                       <Input data-testid={`input-routine-duration-${exercise.exerciseId}`} type="number" min="1" aria-label={`${exercise.exerciseName} duration minutes`} value={exercise.durationSeconds === null ? "" : Math.round(exercise.durationSeconds / 60)} placeholder="minutes" onChange={e => updateRoutineExercise(index, { durationSeconds: e.target.value ? Number(e.target.value) * 60 : null })} className="h-9 w-[84px] px-1 text-center" />
-                      {exercise.modality === "cardio" && <Input data-testid={`input-routine-distance-${exercise.exerciseId}`} type="number" min="0" step="0.1" aria-label={`${exercise.exerciseName} distance km`} value={exercise.distanceKm ?? ""} placeholder="km" onChange={e => updateRoutineExercise(index, { distanceKm: e.target.value ? Number(e.target.value) : null })} className="h-9 w-[70px] px-1 text-center" />}
+                      {exercise.modality === "cardio" && <Input data-testid={`input-routine-distance-${exercise.exerciseId}`} type="number" min="0" step="0.1" aria-label={`${exercise.exerciseName} distance ${distanceUnit}`} value={exercise.distanceKm ?? ""} placeholder={distanceUnit} onChange={e => updateRoutineExercise(index, { distanceKm: e.target.value ? Number(e.target.value) : null })} className="h-9 w-[70px] px-1 text-center" />}
                     </>}
                     <Button data-testid={`button-remove-routine-exercise-${exercise.exerciseId}`} variant="ghost" size="icon" aria-label={`Remove ${exercise.exerciseName}`} onClick={() => setRoutineForm({ ...routineForm, exercises: routineForm.exercises.filter((_, i) => i !== index) })}>
                       <X className="h-4 w-4 text-muted-foreground" />

@@ -40,10 +40,6 @@ export interface ExportBodyMetric {
   /** @nullable */
   rightForearm?: number | null;
   /** @nullable */
-  leftArm?: number | null;
-  /** @nullable */
-  rightArm?: number | null;
-  /** @nullable */
   leftThigh?: number | null;
   /** @nullable */
   rightThigh?: number | null;

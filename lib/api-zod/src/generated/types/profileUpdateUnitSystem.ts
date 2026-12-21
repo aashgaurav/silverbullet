@@ -6,6 +6,9 @@
  * OpenAPI spec version: 0.1.0
  */
 
+/**
+ * Legacy unit setting retained for older clients; updates all categories unless overridden below.
+ */
 export type ProfileUpdateUnitSystem = typeof ProfileUpdateUnitSystem[keyof typeof ProfileUpdateUnitSystem];
 
 

@@ -14,7 +14,7 @@ const categories = ["compound", "isolation", "cardio", "mobility", "timed/effort
 const defaultCategoryForModality = (value: string) => {
   if (value === "cardio") return "cardio";
   if (value === "yoga" || value === "stretching") return "mobility";
-  if (["hiit", "amrap", "emom", "for-time", "timed"].includes(value)) return "timed/effort";
+  if (["hiit", "timed"].includes(value)) return "timed/effort";
   return "compound";
 };
 const modalityOptions = [
