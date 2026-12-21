@@ -13,6 +13,16 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Line, LineChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { useLocation, useSearch } from "wouter";
 import BodyPhotos from "@/pages/body-photos";
+import {
+  clampMeasurementHistoryPage,
+  getMeasurementHistoryPageCount,
+  getNextMeasurementHistoryPage,
+  getPreviousMeasurementHistoryPage,
+  hasMoreMeasurementHistory,
+  MEASUREMENT_HISTORY_DEFAULT_PAGE_SIZE,
+  MEASUREMENT_HISTORY_PAGE_SIZES,
+  openMeasurementHistory,
+} from "@/pages/body-history";
 
 const fields = [
   ["weight", "Weight", "weight"], ["bodyFat", "Body fat", "percent"], ["neck", "Neck", "length"],
@@ -194,7 +204,7 @@ export default function Body() {
   const [dialog, setDialog] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [historyPage, setHistoryPage] = useState(0);
-  const [historyPageSize, setHistoryPageSize] = useState(10);
+  const [historyPageSize, setHistoryPageSize] = useState(MEASUREMENT_HISTORY_DEFAULT_PAGE_SIZE);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [baselineProgramId, setBaselineProgramId] = useState<number | null>(null);
   const [entryProgramId, setEntryProgramId] = useState("unset");
@@ -233,12 +243,12 @@ export default function Body() {
 
   const selected = chartOptions.find((item) => item.value === selectedMetric) ?? chartOptions[0];
   const historyEntries = [...metrics].reverse();
-  const historyPageCount = Math.ceil(historyEntries.length / historyPageSize);
-  const currentHistoryPage = Math.min(historyPage, Math.max(0, historyPageCount - 1));
+  const historyPageCount = getMeasurementHistoryPageCount(historyEntries.length, historyPageSize);
+  const currentHistoryPage = clampMeasurementHistoryPage(historyPage, historyPageCount);
   const visibleHistoryEntries = historyEntries.slice(currentHistoryPage * historyPageSize, (currentHistoryPage + 1) * historyPageSize);
   const recentMetrics = historyEntries.slice(0, 5);
   useEffect(() => {
-    setHistoryPage((page) => Math.min(page, Math.max(0, historyPageCount - 1)));
+    setHistoryPage((page) => clampMeasurementHistoryPage(page, historyPageCount));
   }, [historyPageCount]);
   const chartData = useMemo(() => metrics.flatMap((m) => {
     const value = (m as any)[selectedMetric];
@@ -376,7 +386,7 @@ export default function Body() {
         <div className="mb-4 flex items-center justify-between gap-3">
           <div><p className="text-xs font-bold uppercase tracking-[.16em] text-primary">Recent entries</p><h2 className="mt-1 text-xl font-black">Logbook</h2></div>
           <div className="flex items-center gap-2">
-            {historyEntries.length > 5 && <Button variant="ghost" size="sm" onClick={() => { setHistoryPage(0); setHistoryOpen(true); }} data-testid="button-view-more-measurements">View more</Button>}
+            {hasMoreMeasurementHistory(historyEntries.length) && <Button variant="link" size="sm" className="h-auto px-2 py-1 text-sm font-bold text-primary underline underline-offset-4" onClick={() => openMeasurementHistory(setHistoryPage, setHistoryOpen)} data-testid="button-view-more-measurements">View More <ChevronRight className="h-4 w-4"/></Button>}
             <Scale className="shrink-0 text-primary"/>
           </div>
         </div>
@@ -399,7 +409,7 @@ export default function Body() {
             <span className="text-sm text-muted-foreground">Entries per page</span>
             <Select value={String(historyPageSize)} onValueChange={(value) => { setHistoryPageSize(Number(value)); setHistoryPage(0); }}>
               <SelectTrigger className="w-24" aria-label="Measurements per page" data-testid="select-measurement-page-size"><SelectValue /></SelectTrigger>
-              <SelectContent>{[10, 25, 50].map((size) => <SelectItem key={size} value={String(size)}>{size}</SelectItem>)}</SelectContent>
+              <SelectContent>{MEASUREMENT_HISTORY_PAGE_SIZES.map((size) => <SelectItem key={size} value={String(size)}>{size}</SelectItem>)}</SelectContent>
             </Select>
           </div>
           <div className="min-h-0 flex-1 space-y-2 overflow-y-auto pr-1" aria-live="polite">
@@ -416,8 +426,8 @@ export default function Body() {
           <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-3">
             <span className="text-sm text-muted-foreground">Page {historyPageCount ? currentHistoryPage + 1 : 0} of {historyPageCount}</span>
             <div className="flex gap-2">
-              <Button variant="outline" size="sm" disabled={currentHistoryPage === 0} onClick={() => setHistoryPage((page) => Math.max(0, page - 1))} data-testid="button-newer-measurements"><ChevronLeft className="h-4 w-4"/> Newer</Button>
-              <Button variant="outline" size="sm" disabled={currentHistoryPage >= historyPageCount - 1} onClick={() => setHistoryPage((page) => Math.min(historyPageCount - 1, page + 1))} data-testid="button-older-measurements">Older <ChevronRight className="h-4 w-4"/></Button>
+              <Button variant="outline" size="sm" disabled={currentHistoryPage === 0} onClick={() => setHistoryPage((page) => getPreviousMeasurementHistoryPage(page))} data-testid="button-newer-measurements"><ChevronLeft className="h-4 w-4"/> Newer</Button>
+              <Button variant="outline" size="sm" disabled={currentHistoryPage >= historyPageCount - 1} onClick={() => setHistoryPage((page) => getNextMeasurementHistoryPage(page, historyPageCount))} data-testid="button-older-measurements">Older <ChevronRight className="h-4 w-4"/></Button>
             </div>
           </div>
         </div>
