@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useListExercises, useCreateExercise, useDeleteExercise, useUpdateExercise, getListExercisesQueryKey } from "@workspace/api-client-react";
+import { useListExercises, useListGymProfiles, useCreateExercise, useDeleteExercise, useUpdateExercise, getListExercisesQueryKey, matchesGymEquipment } from "@workspace/api-client-react";
 import type { Exercise as ApiExercise, ExerciseInput } from "@workspace/api-client-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -346,6 +346,7 @@ export default function Exercises() {
   const [search, setSearch] = useState("");
   const [muscleGroup, setMuscleGroup] = useState("all");
   const [equipment, setEquipment] = useState("all");
+  const [gymProfileId, setGymProfileId] = useState("all");
   const [modalityFilter, setModalityFilter] = useState("all");
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [selectedExercise, setSelectedExercise] = useState<Exercise | null>(null);
@@ -370,6 +371,12 @@ export default function Exercises() {
   if (modalityFilter !== "all") params.modality = modalityFilter;
 
   const { data: exercises, isLoading, isError, refetch } = useListExercises(params as any);
+  const { data: gymProfiles } = useListGymProfiles();
+  const selectedGymProfile = gymProfiles?.find((gym) => String(gym.id) === gymProfileId);
+  const filteredExercises = useMemo(
+    () => (exercises ?? []).filter((exercise) => matchesGymEquipment(exercise, selectedGymProfile)),
+    [exercises, selectedGymProfile],
+  );
   const equipmentFilterOptions = useMemo(() => {
     const options = new Map(
       EQUIPMENT_OPTIONS
@@ -395,7 +402,7 @@ export default function Exercises() {
 
   useEffect(() => {
     setVisibleCount(60);
-  }, [search, muscleGroup, equipment, modalityFilter]);
+  }, [search, muscleGroup, equipment, modalityFilter, gymProfileId]);
 
   const createExercise = useCreateExercise();
   const deleteExercise = useDeleteExercise();
@@ -575,6 +582,19 @@ export default function Exercises() {
             </SelectContent>
           </Select>
         </div>
+        <Select value={gymProfileId} onValueChange={setGymProfileId}>
+          <SelectTrigger data-testid="select-exercise-gym-filter" className="bg-secondary/50 border-0">
+            <SelectValue placeholder="All equipment" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All equipment · full library</SelectItem>
+            {(gymProfiles ?? []).map((gym) => (
+              <SelectItem key={gym.id} value={String(gym.id)}>
+                {gym.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </div>
 
       <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
@@ -588,15 +608,24 @@ export default function Exercises() {
             <p className="mt-1 text-sm text-muted-foreground">Your saved exercises are still safe. Try loading the library again.</p>
             <Button className="mt-4" variant="outline" onClick={() => refetch()}>Retry</Button>
           </div>
-        ) : exercises?.length === 0 ? (
+        ) : filteredExercises.length === 0 ? (
           <div className="col-span-full text-center py-20 bg-card rounded-2xl border border-dashed border-border">
             <Activity className="h-12 w-12 mx-auto text-muted-foreground mb-4 opacity-50" />
             <h3 className="text-lg font-bold">No exercises found</h3>
-            <p className="text-muted-foreground mt-1">Try a different filter or save this movement to your library.</p>
+            <p className="text-muted-foreground mt-1">
+              {selectedGymProfile
+                ? `No exercises match the equipment at ${selectedGymProfile.name}. Try another gym or show the full library.`
+                : "Try a different filter or save this movement to your library."}
+            </p>
+            {selectedGymProfile && (
+              <Button className="mt-4" variant="outline" onClick={() => setGymProfileId("all")} data-testid="button-clear-exercise-gym-filter">
+                Show full library
+              </Button>
+            )}
             <Button className="mt-4" variant="outline" onClick={() => { setNewEx({ ...newEx, name: search.trim() }); setIsCreateOpen(true); }}>Create “{search.trim() || "custom exercise"}”</Button>
           </div>
         ) : (
-          exercises?.slice(0, visibleCount).map(exercise => (
+          filteredExercises.slice(0, visibleCount).map(exercise => (
             <Card
               key={exercise.id}
               className="border-border/50 hover:border-primary/40 transition-all bg-card group cursor-pointer hover:shadow-md"

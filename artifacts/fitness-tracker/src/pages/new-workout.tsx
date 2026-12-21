@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { calculatePlateLoad, fromMetricDistance, fromMetricWeight, getDistanceUnit, getWeightUnit, toMetricDistance, toMetricWeight, type DistanceUnit, type WeightUnit } from "@workspace/body-composition";
-import { correctTimedHoldDuration, formatExercisePickerName, formatTimedHoldDuration, getTimedHoldCountdownCue, getTimedHoldElapsedSeconds, getTimedHoldStopCue, matchesExerciseSearch, useCreateWorkout, useListExercises, useGetProfile, useGetRoutine, useListGymProfiles, getGetRoutineQueryKey, getListExercisesQueryKey, getListWorkoutsQueryKey, getGetDashboardSummaryQueryKey, getGetRecentActivityQueryKey } from "@workspace/api-client-react";
+import { correctTimedHoldDuration, formatExercisePickerName, formatTimedHoldDuration, getTimedHoldCountdownCue, getTimedHoldElapsedSeconds, getTimedHoldStopCue, matchesExerciseSearch, matchesGymEquipment, useCreateWorkout, useListExercises, useGetProfile, useGetRoutine, useListGymProfiles, getGetRoutineQueryKey, getListExercisesQueryKey, getListWorkoutsQueryKey, getGetDashboardSummaryQueryKey, getGetRecentActivityQueryKey } from "@workspace/api-client-react";
 import type { Exercise, GymProfile, Workout } from "@workspace/api-client-react";
 import type { WorkoutSetup, WorkoutSetupSegment, WorkoutSetInput } from "@workspace/api-client-react";
 import { assembleWorkoutSetupSegments } from "@workspace/api-zod";
@@ -460,11 +460,15 @@ function SetTable({
 
 function ExercisePicker({
   exercises,
+  gymProfile,
+  onClearGym,
   onAdd,
   onCreate,
   searchInputRef,
 }: {
   exercises: Exercise[];
+  gymProfile?: GymProfile;
+  onClearGym: () => void;
   onAdd: (ex: Exercise) => void;
   onCreate: (name: string) => void;
   searchInputRef: { current: HTMLInputElement | null };
@@ -472,7 +476,10 @@ function ExercisePicker({
   const [search, setSearch] = useState("");
   const [open, setOpen] = useState(false);
 
-  const filtered = exercises.filter(e => matchesExerciseSearch(e, search)).slice(0, 12);
+  const filtered = exercises
+    .filter((exercise) => matchesGymEquipment(exercise, gymProfile))
+    .filter(e => matchesExerciseSearch(e, search))
+    .slice(0, 12);
 
   const handleAdd = (ex: Exercise) => {
     onAdd(ex);
@@ -520,7 +527,16 @@ function ExercisePicker({
           )}
           {open && search.length > 0 && filtered.length === 0 && (
             <div className="mt-2 rounded-lg border border-dashed border-border p-4 text-center">
-              <p className="text-sm text-muted-foreground">No exercise matches “{search}”.</p>
+              <p className="text-sm text-muted-foreground">
+                {gymProfile
+                  ? `No exercise matches “${search}” with equipment at ${gymProfile.name}. Try another gym or clear the gym selection.`
+                  : `No exercise matches “${search}”.`}
+              </p>
+              {gymProfile && (
+                <Button data-testid="button-clear-workout-gym-filter" type="button" size="sm" variant="outline" className="mt-2" onMouseDown={(event) => event.preventDefault()} onClick={onClearGym}>
+                  Clear gym selection
+                </Button>
+              )}
               <Button data-testid="button-create-from-workout-search" type="button" size="sm" className="mt-2" onMouseDown={e => e.preventDefault()} onClick={() => { onCreate(search.trim()); setOpen(false); }}>Create custom exercise</Button>
             </div>
           )}
@@ -1623,6 +1639,8 @@ export default function NewWorkout() {
       {/* Exercise picker */}
       {!(isAmrapRounds && amrapExercisesConfirmed) && <ExercisePicker
           exercises={exercises ?? []}
+          gymProfile={selectedGymProfile}
+          onClearGym={() => setGymProfileId(null)}
           onAdd={addExercise}
           onCreate={(name) => { setCustomExerciseName(name); setCreateExerciseOpen(true); }}
           searchInputRef={exerciseSearchRef}

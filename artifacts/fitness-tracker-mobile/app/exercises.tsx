@@ -1,4 +1,4 @@
-import { matchesExerciseSearch, useListExercises } from "@workspace/api-client-react";
+import { matchesExerciseSearch, matchesGymEquipment, useListExercises, useListGymProfiles } from "@workspace/api-client-react";
 import { Feather } from "@expo/vector-icons";
 import React, { useMemo, useState } from "react";
 import {
@@ -80,7 +80,10 @@ export default function ExercisesScreen() {
   const colors = useColors();
   const [search, setSearch] = useState("");
   const [selectedMuscle, setSelectedMuscle] = useState("All");
+  const [gymProfileId, setGymProfileId] = useState<number | null>(null);
   const [customExerciseOpen, setCustomExerciseOpen] = useState(false);
+  const { data: gymProfiles } = useListGymProfiles();
+  const selectedGymProfile = gymProfiles?.find((gym) => gym.id === gymProfileId);
 
   const { data: exercises, isLoading } = useListExercises(
     selectedMuscle !== "All" ? { muscleGroup: selectedMuscle } : {}
@@ -88,9 +91,10 @@ export default function ExercisesScreen() {
 
   const filtered = useMemo(() => {
     const list = (exercises as any[]) ?? [];
-    if (!search) return list;
-    return list.filter((exercise: any) => matchesExerciseSearch(exercise, search));
-  }, [exercises, search]);
+    return list
+      .filter((exercise: any) => matchesGymEquipment(exercise, selectedGymProfile))
+      .filter((exercise: any) => !search || matchesExerciseSearch(exercise, search));
+  }, [exercises, search, selectedGymProfile]);
 
   const bottomPad = Platform.OS === "web" ? 34 : 16;
 
@@ -150,6 +154,37 @@ export default function ExercisesScreen() {
         contentContainerStyle={styles.filterList}
         showsHorizontalScrollIndicator={false}
       />
+      {!!gymProfiles?.length && (
+        <FlatList
+          horizontal
+          data={[{ id: null, name: "All equipment" }, ...gymProfiles.map((gym) => ({ id: gym.id, name: gym.name }))]}
+          keyExtractor={(item) => item.id == null ? "all-equipment" : String(item.id)}
+          renderItem={({ item }) => {
+            const selected = item.id === gymProfileId;
+            return (
+              <Pressable
+                testID={item.id == null ? "select-exercise-gym-all" : `select-exercise-gym-${item.id}`}
+                accessibilityRole="button"
+                accessibilityState={{ selected }}
+                style={[
+                  styles.filterChip,
+                  {
+                    backgroundColor: selected ? colors.primary : colors.muted,
+                    borderColor: selected ? colors.primary : colors.border,
+                  },
+                ]}
+                onPress={() => setGymProfileId(item.id)}
+              >
+                <Text style={[styles.filterText, { color: selected ? "#fff" : colors.mutedForeground }]}>
+                  {item.name}
+                </Text>
+              </Pressable>
+            );
+          }}
+          contentContainerStyle={styles.filterList}
+          showsHorizontalScrollIndicator={false}
+        />
+      )}
 
       {isLoading ? (
         <ActivityIndicator
@@ -175,8 +210,20 @@ export default function ExercisesScreen() {
               <Text
                 style={[styles.emptyText, { color: colors.mutedForeground }]}
               >
-                No exercises found
+                {selectedGymProfile
+                  ? `No exercises match the equipment at ${selectedGymProfile.name}. Try another gym or show all equipment.`
+                  : "No exercises found"}
               </Text>
+              {selectedGymProfile && (
+                <Pressable
+                  testID="clear-exercise-gym-filter"
+                  accessibilityRole="button"
+                  onPress={() => setGymProfileId(null)}
+                  style={[styles.createButton, { backgroundColor: colors.muted, marginBottom: 8 }]}
+                >
+                  <Text style={[styles.createButtonText, { color: colors.foreground }]}>Show all equipment</Text>
+                </Pressable>
+              )}
               <Pressable
                 testID="add-custom-exercise-from-empty"
                 onPress={() => setCustomExerciseOpen(true)}
