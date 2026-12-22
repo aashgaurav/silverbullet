@@ -1,5 +1,14 @@
 # Decision Records
 
+## D-014 - Size generated routines to available session time (S-20261223, T129)
+
+- **Context:** Goal-based routines used fixed exercise counts and set prescriptions, so users with different available workout times received the same-sized plan.
+- **Options considered:** Keep fixed routines, or estimate a session time budget and adjust compatible exercises and sets while preserving a goal-appropriate minimum.
+- **Decision:** Use a five-minute warm-up allowance, four seconds per repetition, prescribed rest between sets, and one minute between exercises. Add a ten-minute dedicated cardio block only when the user opts in and compatible cardio equipment exists. Keep cardio-capacity plans focused on cardio. If the minimum goal-aligned plan exceeds the target, preserve it and show the overage instead of cutting below the minimum.
+- **Reasoning:** Task #129 asks the planner to size routines to available minutes, make 35- and 50-minute sessions meaningfully different, and let users choose whether dedicated cardio belongs in non-cardio plans.
+- **Consequences:** Estimates are approximate and shown with their assumptions. The selected time and cardio preference are not added to the saved-program schema; the existing exercise prescription contract remains unchanged.
+- **Status:** Draft — pending user validation.
+
 ## D-008 - Store unit preferences per category (S-20261221, T14, T98, T99)
 
 - **Context:** The all-or-nothing Metric/US setting did not let users choose familiar units independently for weight, distance, and body measurements.

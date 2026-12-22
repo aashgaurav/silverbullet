@@ -1,5 +1,26 @@
 # Changelog
 
+## S-20261223 - Draft
+
+**Summary:** Draft for the current CERT batch. It carries forward exercise filtering, release-process documentation, the pre-release docket, and the goal-based planner, with time-aware planning added in Task #129. The batch has not been released.
+
+### Added
+
+- T117 Document SilverBullet Release Workflow — Added a repository guide for task selection, CERT implementation, testing, documentation, approvals, and release.
+- T120 Maintain Pre-release Check Docket — Added a draft candidate list of verification tasks; the docket does not start or authorize those checks.
+- T125 Add a Goal-Based Workout Planner — Added guided web and mobile planning by training goal, weekly frequency, and compatible equipment. Awaiting user validation.
+- T129 Add Time-Aware Program Planning — Added a session-length input, estimated warm-up/work/rest/transitions, goal-aligned exercise and set scaling, and an opt-in compatible cardio block. Awaiting user validation.
+
+### Changed
+
+- T51 Filter exercises by gym equipment — Exercise search respects the selected gym equipment, with an option to clear the gym filter or create a custom exercise when no match exists. The user validated this task.
+
+### Testing and sign-off
+
+- The shared workout-planner tests passed (8 tests); shared-library, web, and mobile typechecks passed.
+- The full workspace typecheck still reports unrelated `scripts` package errors in the profile-age test imports.
+- Task #51 was user-validated. Tasks #117, #120, #125, and #129 still need sprint-level review and sign-off.
+
 ## S-20261221 - Released 2026-12-21 (tag S-20261221)
 
 **Summary:** This sprint expands Profile progress and password controls, lets users choose units independently, improves recent-history access, and removes obsolete body-measurement and exercise-modality fields.
