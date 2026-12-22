@@ -1,4 +1,4 @@
-import { useListPrograms, useListRoutines, useUpdateProgram } from "@workspace/api-client-react";
+import { goalLabel, useListPrograms, useListRoutines, useUpdateProgram } from "@workspace/api-client-react";
 import { Feather, MaterialCommunityIcons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import React, { useState } from "react";
@@ -17,6 +17,7 @@ import {
 
 import { useColors } from "@/hooks/useColors";
 import { RoutineEditorModal } from "@/components/RoutineEditorModal";
+import { ProgramPlannerModal } from "./ProgramPlannerModal";
 
 function ProgramCard({
   program,
@@ -80,6 +81,8 @@ function ProgramCard({
           )}
           <Text style={[styles.cardMeta, { color: colors.mutedForeground }]}>
             {program.daysPerWeek} days/week · {program.routineCount} routines
+            {program.goal ? ` · ${goalLabel(program.goal)}` : ""}
+            {program.mesocycleWeeks ? ` · ${program.mesocycleWeeks}-week block` : ""}
           </Text>
         </View>
         <Feather
@@ -236,6 +239,9 @@ export default function ProgramsScreen() {
 
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
+      <View style={{ paddingHorizontal: 12, paddingTop: 12 }}>
+        <ProgramPlannerModal />
+      </View>
       {isLoading ? (
         <ActivityIndicator
           color={colors.primary}
@@ -252,7 +258,7 @@ export default function ProgramsScreen() {
             No programs yet
           </Text>
           <Text style={[styles.emptyText, { color: colors.mutedForeground }]}>
-            Create a training program on the web app to see it here
+            Build a goal-based plan here, or create a manual program on the web app
           </Text>
         </View>
       ) : (

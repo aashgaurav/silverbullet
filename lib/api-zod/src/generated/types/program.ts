@@ -5,6 +5,8 @@
  * SilverBullet API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { ProgramEquipmentContext } from './programEquipmentContext';
+import type { ProgramGoal } from './programGoal';
 
 export interface Program {
   id: number;
@@ -13,6 +15,11 @@ export interface Program {
   description?: string | null;
   daysPerWeek: number;
   isActive: boolean;
+  /** @nullable */
+  goal?: ProgramGoal;
+  /** @nullable */
+  mesocycleWeeks?: number | null;
+  equipmentContext?: ProgramEquipmentContext | null;
   routineCount: number;
   createdAt: string;
 }

@@ -15,6 +15,7 @@ import {
   getListProgramsQueryKey,
   getListRoutinesQueryKey,
   getListExercisesQueryKey,
+  goalLabel,
 } from "@workspace/api-client-react";
 import type { Exercise } from "@workspace/api-client-react";
 import { fromMetricDistance, fromMetricWeight, getDistanceUnit, getWeightUnit, toMetricDistance, toMetricWeight } from "@workspace/body-composition";
@@ -27,6 +28,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogDescription } from "@/components/ui/dialog";
 import { useLocation } from "wouter";
 import { ExerciseCreator } from "@/components/exercise-creator";
+import ProgramPlannerDialog from "@/components/ProgramPlannerDialog";
 
 type RoutineExerciseDraft = {
   exerciseId: number;
@@ -247,6 +249,8 @@ export default function Programs() {
           <h2 className="text-3xl font-black tracking-tight uppercase">Programs</h2>
           <p className="text-muted-foreground mt-1">Manage your training blocks.</p>
         </div>
+        <div className="flex flex-wrap items-center gap-2">
+        <ProgramPlannerDialog />
         <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
           <DialogTrigger asChild>
             <Button className="rounded-full px-6 font-bold uppercase tracking-wider">
@@ -276,6 +280,7 @@ export default function Programs() {
             </div>
           </DialogContent>
         </Dialog>
+        </div>
       </div>
 
       {startError && <p role="alert" className="text-sm font-semibold text-destructive">{startError}</p>}
@@ -314,6 +319,19 @@ export default function Programs() {
                     <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest">Days</p>
                     <p className="font-black flex items-center gap-2"><CalendarDays className="h-4 w-4 text-primary" /> {program.daysPerWeek}/wk</p>
                   </div>
+                  {(program.goal || program.mesocycleWeeks || program.equipmentContext) && (
+                    <div className="mb-5 rounded-lg border border-primary/15 bg-primary/5 px-3 py-2 text-xs">
+                      <p className="font-bold uppercase tracking-wider text-primary">Plan details</p>
+                      <p className="mt-1 text-muted-foreground">
+                        {[
+                          program.goal ? goalLabel(program.goal) : null,
+                          program.mesocycleWeeks ? `${program.mesocycleWeeks}-week block` : null,
+                          program.equipmentContext?.profileName
+                            ?? program.equipmentContext?.setupType?.replaceAll("_", " "),
+                        ].filter(Boolean).join(" · ")}
+                      </p>
+                    </div>
+                  )}
                   <div className="space-y-1">
                     <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest">Routines</p>
                     <p className="font-black flex items-center gap-2"><Dumbbell className="h-4 w-4 text-primary" /> {program.routineCount}</p>
