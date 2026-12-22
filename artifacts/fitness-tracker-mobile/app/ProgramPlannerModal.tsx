@@ -7,7 +7,9 @@ import {
   PLANNER_CLEARANCE_WARNING,
   PLANNER_EQUIPMENT_OPTIONS,
   PLANNER_EQUIPMENT_PRESETS,
+  PLANNER_SESSION_MINUTES,
   PLANNER_SOURCES,
+  compatibleCardioExerciseCount,
   useCreatePlannedProgram,
   useListExercises,
   useListGymProfiles,
@@ -28,13 +30,13 @@ import {
   Linking,
   Modal,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from "react-native";
 import { useColors } from "@/hooks/useColors";
+import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
 
 const goals: { value: PlannerGoal; label: string }[] = [
   { value: "weight_loss", label: "Weight loss" },
@@ -97,6 +99,8 @@ export function ProgramPlannerModal({ onSaved }: { onSaved?: (programId: number)
   const [visible, setVisible] = useState(false);
   const [goal, setGoal] = useState<PlannerGoal>("muscle_gain");
   const [daysPerWeek, setDaysPerWeek] = useState(3);
+  const [sessionMinutes, setSessionMinutes] = useState("35");
+  const [includeCardio, setIncludeCardio] = useState(false);
   const [setupType, setSetupType] = useState<PlannerSetupType>("bodyweight");
   const [selectedProfileId, setSelectedProfileId] = useState<number | null>(null);
   const [availableEquipment, setAvailableEquipment] = useState<PlannerEquipment[]>(["bodyweight"]);
@@ -116,6 +120,8 @@ export function ProgramPlannerModal({ onSaved }: { onSaved?: (programId: number)
     return buildWorkoutPlan({
       goal,
       daysPerWeek,
+      sessionMinutes: Number(sessionMinutes),
+      includeCardio,
       equipmentContext: {
         setupType,
         gymProfileId: selectedProfile?.id ?? null,
@@ -124,7 +130,7 @@ export function ProgramPlannerModal({ onSaved }: { onSaved?: (programId: number)
       },
       exercises: exercisesQuery.data,
     });
-  }, [availableEquipment, daysPerWeek, exercisesQuery.data, goal, selectedProfile, setupType]);
+  }, [availableEquipment, daysPerWeek, exercisesQuery.data, goal, includeCardio, selectedProfile, sessionMinutes, setupType]);
 
   useEffect(() => {
     if (!profiles.length) return;
@@ -168,6 +174,8 @@ export function ProgramPlannerModal({ onSaved }: { onSaved?: (programId: number)
       ? equipmentContextFromProfile(selectedProfile, availableEquipment)
       : null
     : { setupType, gymProfileId: null, profileName: null, availableEquipment };
+  const hasCompatibleCardio = goal !== "cardio_capacity"
+    && compatibleCardioExerciseCount(availableEquipment, exercisesQuery.data ?? []) > 0;
 
   const save = () => {
     if (!planResult?.plan || !equipmentContext) return;
@@ -227,7 +235,13 @@ export function ProgramPlannerModal({ onSaved }: { onSaved?: (programId: number)
               <Text style={{ color: colors.destructive }}>Planner data could not be loaded. Check your connection and retry.</Text>
             </View>
           ) : (
-            <ScrollView contentContainerStyle={styles.modalContent} keyboardShouldPersistTaps="handled">
+            <KeyboardAwareScrollViewCompat
+              contentContainerStyle={styles.modalContent}
+              keyboardShouldPersistTaps="handled"
+              keyboardDismissMode="interactive"
+              bottomOffset={48}
+              showsVerticalScrollIndicator={false}
+            >
               {!preview ? (
                 <>
                   <Text style={[styles.sectionTitle, { color: colors.foreground }]}>What is your goal?</Text>
@@ -243,6 +257,26 @@ export function ProgramPlannerModal({ onSaved }: { onSaved?: (programId: number)
                       <Choice key={frequency} label={`${frequency}`} selected={daysPerWeek === frequency} onPress={() => { setDaysPerWeek(frequency); setPreview(false); }} colors={colors} />
                     ))}
                   </View>
+
+                  <Text style={[styles.sectionTitle, { color: colors.foreground }]}>Minutes per session</Text>
+                  <TextInput
+                    testID="planner-session-minutes"
+                    accessibilityLabel="Available workout minutes per session"
+                    keyboardType="number-pad"
+                    value={sessionMinutes}
+                    onChangeText={(value) => { setSessionMinutes(value); setPreview(false); }}
+                    placeholder={`${PLANNER_SESSION_MINUTES.min}–${PLANNER_SESSION_MINUTES.max}`}
+                    placeholderTextColor={colors.mutedForeground}
+                    style={[styles.nameInput, { backgroundColor: colors.card, borderColor: colors.border, color: colors.foreground }]}
+                  />
+                  <Text style={[styles.helper, { color: colors.mutedForeground }]}>
+                    Choose {PLANNER_SESSION_MINUTES.min}–{PLANNER_SESSION_MINUTES.max} whole minutes. Estimates include warm-up, work, rest, and transitions.
+                  </Text>
+                  {planResult?.reason === "duration" && (
+                    <Text testID="invalid-planner-session-minutes" accessibilityRole="alert" style={[styles.errorText, { color: colors.destructive }]}>
+                      Enter a whole number from {PLANNER_SESSION_MINUTES.min} to {PLANNER_SESSION_MINUTES.max}.
+                    </Text>
+                  )}
 
                   <Text style={[styles.sectionTitle, { color: colors.foreground }]}>Available equipment</Text>
                   <View style={styles.choiceWrap}>
@@ -305,6 +339,27 @@ export function ProgramPlannerModal({ onSaved }: { onSaved?: (programId: number)
                     </>
                   ) : null}
 
+                  {hasCompatibleCardio && (
+                    <View style={styles.cardioChoice}>
+                      <Text style={[styles.sectionTitle, { color: colors.foreground }]}>Dedicated cardio</Text>
+                      <Text style={[styles.helper, { color: colors.mutedForeground }]}>Choose whether a 10-minute cardio block belongs in these sessions.</Text>
+                      <View style={styles.choiceWrap}>
+                        <Choice
+                          label="Include it"
+                          selected={includeCardio}
+                          onPress={() => { setIncludeCardio(true); setPreview(false); }}
+                          colors={colors}
+                        />
+                        <Choice
+                          label="Plan separately"
+                          selected={!includeCardio}
+                          onPress={() => { setIncludeCardio(false); setPreview(false); }}
+                          colors={colors}
+                        />
+                      </View>
+                    </View>
+                  )}
+
                   <View style={[styles.healthBox, { borderColor: colors.border, backgroundColor: colors.card }]}>
                     <Text style={[styles.sectionTitle, { color: colors.foreground }]}>Optional safety check</Text>
                     <Text style={[styles.helper, { color: colors.mutedForeground }]}>These answers are used only to show a safety reminder in this planning flow. They are not saved.</Text>
@@ -341,7 +396,7 @@ export function ProgramPlannerModal({ onSaved }: { onSaved?: (programId: number)
                 </>
               ) : planResult?.plan ? (
                 <>
-                  <Text style={[styles.helper, { color: colors.mutedForeground }]}>{goalLabel(goal)} · {planResult.plan.mesocycleWeeks} weeks · {daysPerWeek} sessions per week</Text>
+                  <Text style={[styles.helper, { color: colors.mutedForeground }]}>{goalLabel(goal)} · {planResult.plan.mesocycleWeeks} weeks · {daysPerWeek} sessions per week · {sessionMinutes} min per session</Text>
                   <Text style={[styles.helper, { color: colors.mutedForeground }]}>{planResult.plan.mesocycleRationale}</Text>
                   <Text style={[styles.sectionTitle, { color: colors.foreground }]}>Program name</Text>
                   <TextInput
@@ -357,14 +412,23 @@ export function ProgramPlannerModal({ onSaved }: { onSaved?: (programId: number)
                   <Text style={[styles.sectionTitle, { color: colors.foreground }]}>Routines</Text>
                   {planResult.plan.routines.map((routine) => (
                     <View key={routine.dayOfWeek} style={[styles.routineCard, { borderColor: colors.border, backgroundColor: colors.card }]}>
-                      <Text style={[styles.routineTitle, { color: colors.foreground }]}>{routine.dayOfWeek} · {routine.name}</Text>
+                      <Text style={[styles.routineTitle, { color: colors.foreground }]}>{routine.dayOfWeek} · {routine.name} · ~{routine.timeEstimate.totalMinutes}/{routine.timeEstimate.targetMinutes} min</Text>
                       {routine.exercises.map((item) => (
                         <Text key={item.exerciseId} style={[styles.bodyText, { color: colors.mutedForeground }]}>
                           {item.exerciseName} · {item.sets} {item.sets === 1 ? "set" : "sets"}{item.reps ? ` × ${item.reps} reps` : ""}{item.durationSeconds ? ` · ${item.durationSeconds < 60 ? `${item.durationSeconds}s` : `${Math.round(item.durationSeconds / 60)} min`}` : ""}{item.restSeconds ? ` · ${item.restSeconds}s rest` : ""}
                         </Text>
                       ))}
+                      <Text style={[styles.helper, { color: colors.mutedForeground }]}>
+                        Warm-up {routine.timeEstimate.warmupMinutes}m · work {routine.timeEstimate.exerciseMinutes}m · rest {routine.timeEstimate.restMinutes}m · transitions {routine.timeEstimate.transitionMinutes}m
+                      </Text>
+                      {routine.timeEstimate.overTargetMinutes > 0 && (
+                        <Text accessibilityRole="alert" style={[styles.errorText, { color: colors.destructive }]}>
+                          The minimum goal-aligned plan is about {routine.timeEstimate.overTargetMinutes} minutes over target. Increase session time rather than cutting below the starting structure.
+                        </Text>
+                      )}
                     </View>
                   ))}
+                  <Text style={[styles.helper, { color: colors.mutedForeground }]}>{planResult.plan.timeEstimateAssumptions}</Text>
                   <Text style={[styles.sectionTitle, { color: colors.foreground }]}>Progression and recovery</Text>
                   <Text style={[styles.bodyText, { color: colors.foreground }]}>{planResult.plan.progression}</Text>
                   <Text style={[styles.bodyText, { color: colors.foreground }]}>{planResult.plan.recovery}</Text>
@@ -396,7 +460,7 @@ export function ProgramPlannerModal({ onSaved }: { onSaved?: (programId: number)
                   </Pressable>
                 </>
               ) : null}
-            </ScrollView>
+            </KeyboardAwareScrollViewCompat>
           )}
         </View>
       </Modal>
@@ -419,6 +483,7 @@ const styles = StyleSheet.create({
   choiceWrap: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   choice: { minHeight: 40, paddingHorizontal: 12, borderRadius: 10, borderWidth: 1, justifyContent: "center" },
   choiceText: { fontSize: 12, fontFamily: "Inter_500Medium" },
+  cardioChoice: { borderWidth: 1, borderRadius: 12, padding: 13, gap: 8 },
   healthBox: { borderWidth: 1, borderRadius: 12, padding: 13, marginTop: 4 },
   healthRow: { flexDirection: "row", alignItems: "center", gap: 9, paddingVertical: 9 },
   healthLabel: { flex: 1, fontSize: 13, lineHeight: 19, fontFamily: "Inter_400Regular" },

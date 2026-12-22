@@ -7,6 +7,7 @@ export type { ExerciseSearchRecord } from "./exercise-search";
 export { matchesGymEquipment } from "./gym-equipment-filter";
 export {
   buildWorkoutPlan,
+  compatibleCardioExerciseCount,
   equipmentContextFromProfile,
   goalLabel,
   hasHealthLimitation,
@@ -15,6 +16,7 @@ export {
   PLANNER_EQUIPMENT_OPTIONS,
   PLANNER_EQUIPMENT_PRESETS,
   PLANNER_SOURCES,
+  PLANNER_SESSION_MINUTES,
 } from "./workout-planner";
 export type {
   PlannerEquipment,
@@ -24,6 +26,7 @@ export type {
   PlannerResult,
   PlannerRoutine,
   PlannerSetupType,
+  PlannerTimeEstimate,
 } from "./workout-planner";
 export { formatExercisePickerName } from "./exercise-display";
 export {

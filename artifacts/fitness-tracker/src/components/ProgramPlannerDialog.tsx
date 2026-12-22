@@ -8,7 +8,9 @@ import {
   PLANNER_CLEARANCE_WARNING,
   PLANNER_EQUIPMENT_OPTIONS,
   PLANNER_EQUIPMENT_PRESETS,
+  PLANNER_SESSION_MINUTES,
   PLANNER_SOURCES,
+  compatibleCardioExerciseCount,
   useCreatePlannedProgram,
   useListExercises,
   useListGymProfiles,
@@ -79,6 +81,8 @@ export default function ProgramPlannerDialog() {
   const [step, setStep] = useState<"inputs" | "review">("inputs");
   const [goal, setGoal] = useState<PlannerGoal>("muscle_gain");
   const [daysPerWeek, setDaysPerWeek] = useState("3");
+  const [sessionMinutes, setSessionMinutes] = useState("35");
+  const [includeCardio, setIncludeCardio] = useState(false);
   const [setupType, setSetupType] = useState<PlannerSetupType>("bodyweight");
   const [gymProfileId, setGymProfileId] = useState("");
   const [equipment, setEquipment] = useState<PlannerEquipment[]>([...PLANNER_EQUIPMENT_PRESETS.bodyweight]);
@@ -93,11 +97,15 @@ export default function ProgramPlannerDialog() {
     [gymProfiles, gymProfileId],
   );
   const hasHealthFlag = hasHealthLimitation(health);
+  const hasCompatibleCardio = goal !== "cardio_capacity"
+    && compatibleCardioExerciseCount(equipment, exercises ?? []) > 0;
 
   const resetDialog = () => {
     setStep("inputs");
     setGoal("muscle_gain");
     setDaysPerWeek("3");
+    setSessionMinutes("35");
+    setIncludeCardio(false);
     setSetupType("bodyweight");
     setGymProfileId("");
     setEquipment([...PLANNER_EQUIPMENT_PRESETS.bodyweight]);
@@ -138,6 +146,7 @@ export default function ProgramPlannerDialog() {
   const buildPreview = () => {
     if (!exercises || exercisesLoading || exercisesError) return;
     const frequency = Number(daysPerWeek);
+    const duration = Number(sessionMinutes);
     const context = setupType === "saved_profile" && selectedProfile
       ? equipmentContextFromProfile(selectedProfile, equipment)
       : {
@@ -146,7 +155,14 @@ export default function ProgramPlannerDialog() {
           profileName: null,
           availableEquipment: equipment,
         };
-    const result = buildWorkoutPlan({ goal, daysPerWeek: frequency, equipmentContext: context, exercises });
+    const result = buildWorkoutPlan({
+      goal,
+      daysPerWeek: frequency,
+      sessionMinutes: duration,
+      includeCardio,
+      equipmentContext: context,
+      exercises,
+    });
     setPlanResult(result);
     setSaveError("");
     if (result.plan) {
@@ -237,7 +253,7 @@ export default function ProgramPlannerDialog() {
         <div className="space-y-6 px-5 py-5 sm:px-7 sm:py-6">
           {step === "inputs" ? (
             <>
-              <section className="grid gap-5 sm:grid-cols-[1.1fr_.9fr]">
+              <section className="grid gap-5 sm:grid-cols-3">
                 <div className="space-y-2">
                   <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground" htmlFor="planner-goal">Training goal</label>
                   <Select value={goal} onValueChange={(value) => { setGoal(value as PlannerGoal); setPlanResult(null); }}>
@@ -253,6 +269,24 @@ export default function ProgramPlannerDialog() {
                     <SelectContent>{Array.from({ length: 7 }, (_, index) => String(index + 1)).map((value) => <SelectItem key={value} value={value}>{value} {value === "1" ? "session" : "sessions"}</SelectItem>)}</SelectContent>
                   </Select>
                   <p className="text-xs leading-relaxed text-muted-foreground">Pick a rhythm you can return to consistently.</p>
+                </div>
+                <div className="space-y-2">
+                  <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground" htmlFor="planner-session-minutes">Minutes per session</label>
+                  <Input
+                    id="planner-session-minutes"
+                    data-testid="input-planner-session-minutes"
+                    type="number"
+                    min={PLANNER_SESSION_MINUTES.min}
+                    max={PLANNER_SESSION_MINUTES.max}
+                    step="1"
+                    inputMode="numeric"
+                    aria-invalid={planResult?.reason === "duration"}
+                    value={sessionMinutes}
+                    onChange={(event) => { setSessionMinutes(event.target.value); setPlanResult(null); }}
+                  />
+                  <p className="text-xs leading-relaxed text-muted-foreground">
+                    Choose {PLANNER_SESSION_MINUTES.min}–{PLANNER_SESSION_MINUTES.max} minutes. The estimate includes warm-up, work, rest, and transitions.
+                  </p>
                 </div>
               </section>
 
@@ -308,6 +342,22 @@ export default function ProgramPlannerDialog() {
                 </div>
               </section>
 
+              {hasCompatibleCardio && (
+                <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-border/70 bg-card p-4">
+                  <Checkbox
+                    data-testid="checkbox-planner-include-cardio"
+                    checked={includeCardio}
+                    onCheckedChange={(value) => { setIncludeCardio(value === true); setPlanResult(null); }}
+                  />
+                  <span>
+                    <span className="block text-sm font-semibold">Include a 10-minute cardio block</span>
+                    <span className="mt-1 block text-xs leading-relaxed text-muted-foreground">
+                      Leave this off to plan cardio separately from your {goalLabel(goal).toLowerCase()} workouts.
+                    </span>
+                  </span>
+                </label>
+              )}
+
               <section className="space-y-3">
                 <div className="flex items-start gap-3">
                   <span className="mt-0.5 rounded-lg bg-accent p-2 text-accent-foreground"><HeartPulse className="h-4 w-4" /></span>
@@ -362,6 +412,11 @@ export default function ProgramPlannerDialog() {
               {planResult?.reason === "frequency" && (
                 <p role="alert" className="text-sm text-destructive">Choose between 1 and 7 sessions per week.</p>
               )}
+              {planResult?.reason === "duration" && (
+                <p role="alert" data-testid="status-invalid-session-minutes" className="text-sm text-destructive">
+                  Choose a whole number from {PLANNER_SESSION_MINUTES.min} to {PLANNER_SESSION_MINUTES.max} minutes per session.
+                </p>
+              )}
               <div className="flex flex-col-reverse gap-2 border-t border-border/60 pt-4 sm:flex-row sm:justify-end">
                 <Button type="button" variant="ghost" onClick={() => closeDialog(false)}>Cancel</Button>
                 <Button type="button" data-testid="button-generate-plan" onClick={buildPreview} disabled={exercisesLoading || exercisesError || (setupType === "saved_profile" && (!selectedProfile || profilesLoading || profilesError))}>
@@ -384,13 +439,17 @@ export default function ProgramPlannerDialog() {
               <section className="space-y-3">
                 <div>
                   <h3 className="text-sm font-bold">Your sessions</h3>
-                  <p className="mt-1 text-xs text-muted-foreground">Prescriptions are starting points. Use a manageable effort and adjust to how you feel.</p>
+                  <p className="mt-1 text-xs text-muted-foreground">Prescriptions are starting points. Estimates include warm-up, work, rest, and transitions.</p>
                 </div>
                 <div className="space-y-3">
                   {planResult.plan.routines.map((routine, index) => (
                     <article key={`${routine.name}-${routine.dayOfWeek}`} data-testid={`card-planned-routine-${index}`} className="overflow-hidden rounded-xl border border-border/70">
                       <div className="flex items-center justify-between gap-3 bg-secondary/45 px-4 py-3">
                         <div><p className="font-bold">{routine.name}</p><p className="text-xs text-muted-foreground">{routine.dayOfWeek}</p></div>
+                        <div className="text-right">
+                          <p className="text-sm font-bold">~{routine.timeEstimate.totalMinutes} min</p>
+                          <p className="text-[10px] text-muted-foreground">target {routine.timeEstimate.targetMinutes} min</p>
+                        </div>
                         <span className="rounded-full bg-background px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">{routine.exercises.length} movements</span>
                       </div>
                       <ol className="divide-y divide-border/60">
@@ -408,9 +467,20 @@ export default function ProgramPlannerDialog() {
                           </li>
                         ))}
                       </ol>
+                      <div className="space-y-2 border-t border-border/60 bg-muted/30 px-4 py-3">
+                        <p className="text-xs text-muted-foreground">
+                          Warm-up {routine.timeEstimate.warmupMinutes}m · work {routine.timeEstimate.exerciseMinutes}m · rest {routine.timeEstimate.restMinutes}m · transitions {routine.timeEstimate.transitionMinutes}m
+                        </p>
+                        {routine.timeEstimate.overTargetMinutes > 0 && (
+                          <p role="status" data-testid={`warning-session-over-target-${index}`} className="text-xs font-semibold text-accent-foreground">
+                            The minimum goal-aligned prescription is about {routine.timeEstimate.overTargetMinutes} minutes over your target. Increase session time rather than cutting below the recommended starting structure.
+                          </p>
+                        )}
+                      </div>
                     </article>
                   ))}
                 </div>
+                <p className="text-xs leading-relaxed text-muted-foreground">{planResult.plan.timeEstimateAssumptions}</p>
               </section>
               <section className="grid gap-3 sm:grid-cols-2">
                 <div className="rounded-xl border border-border/70 p-4">
