@@ -1,5 +1,10 @@
 # Sprints
 
+## S-20261223 - In progress
+- Tasks: T51, T117, T120, T125, T129
+- Started: 2026-12-23   Signed off:   Tag:
+- Notes: Carried forward all unreleased CERT work, including the S-20261221 release-status update. Task #51 was user-validated; carried work still needs its appropriate testing and sign-off. Task #129 is approved for the current batch and is being implemented by the Main agent.
+
 ## S-20261221 - Released
 - Tasks: T14, T78, T82, T88, T94, T95, T97, T98, T99, T106, T109
 - Started: 2026-12-21   Signed off: 2026-12-21   Tag: S-20261221
