@@ -116,29 +116,21 @@ function addFemaleHair(svg: SVGSVGElement, anterior: boolean): void {
   hair.setAttribute("stroke-width", "0.12");
   hair.setAttribute("stroke-linejoin", "round");
 
-  const backHair = [
-    "M48.1 5.5 C47.1 8 47.8 10.8 46.9 13.4",
-    "C46.1 15.7 44.6 17.3 42.9 18.5",
-    "C45.2 18.1 47.2 16.7 48.4 14.9",
-    "C49.5 13.1 49 9.3 49.4 6.8 Z",
-    "M56.9 5.5 C57.9 8 57.2 10.8 58.1 13.4",
-    "C58.9 15.7 60.4 17.3 62.1 18.5",
-    "C59.8 18.1 57.8 16.7 56.6 14.9",
-    "C55.5 13.1 56 9.3 55.6 6.8 Z",
-  ].join(" ");
-  const frontHair = [
-    "M11.1 5.1 C10.3 7.3 10.8 9.8 10.2 12",
-    "C9.8 14.1 8.8 15.9 7.7 17.4",
-    "C9.7 17 11.2 15.5 11.8 13.6",
-    "C12.4 11.8 11.9 8.4 12.2 6.3 Z",
-    "M20.9 5.1 C21.7 7.3 21.2 9.8 21.8 12",
-    "C22.2 14.1 23.2 15.9 24.3 17.4",
-    "C22.3 17 20.8 15.5 20.2 13.6",
-    "C19.6 11.8 20.1 8.4 19.8 6.3 Z",
-  ].join(" ");
-  const shape = svg.ownerDocument.createElementNS(svgNamespace, "path");
-  shape.setAttribute("d", anterior ? frontHair : backHair);
-  hair.appendChild(shape);
+  const ponytail = svg.ownerDocument.createElementNS(svgNamespace, "path");
+  ponytail.setAttribute(
+    "d",
+    anterior
+      ? "M19.5 6.8 C21 6.5 22.5 7.2 23.4 8.8 C24.2 10.1 24.4 11.5 25.3 12.7 C26.1 13.7 27 14.5 27.3 15.5 C27.5 16.2 27 16.6 26.3 16.5 C24.7 16.2 23.6 15.4 23 14.3 C22.3 13.2 22 11.9 21.3 10.8 C20.5 9.6 19.9 8.3 19.5 6.8 Z"
+      : "M55.6 7.4 C57.1 6.9 58.4 7.6 59.4 8.8 C60.3 9.8 60.7 10.9 61.7 11.9 C62.7 12.8 64.1 13.2 64.7 14 C64.9 14.5 64.5 14.6 63.9 14.5 C62.8 14.3 62.1 13.6 61.6 12.8 C60.9 11.8 60.2 10.7 59.1 9.7 C58.1 8.8 56.9 8.2 55.6 7.4 Z",
+  );
+  hair.appendChild(ponytail);
+
+  const tie = svg.ownerDocument.createElementNS(svgNamespace, "ellipse");
+  tie.setAttribute("cx", anterior ? "20.8" : "56.8");
+  tie.setAttribute("cy", anterior ? "7.4" : "7.7");
+  tie.setAttribute("rx", "0.95");
+  tie.setAttribute("ry", "0.68");
+  hair.appendChild(tie);
 
   const firstMuscle = svg.querySelector(".body-chart-muscle");
   svg.insertBefore(hair, firstMuscle);
