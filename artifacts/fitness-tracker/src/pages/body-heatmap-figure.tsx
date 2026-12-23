@@ -112,10 +112,14 @@ function addFemaleHair(svg: SVGSVGElement, anterior: boolean): void {
   hair.setAttribute("aria-hidden", "true");
   hair.setAttribute("pointer-events", "none");
   hair.setAttribute("fill", "#e8edef");
+  hair.setAttribute("fill-opacity", "0.6");
   hair.setAttribute("stroke", "#73817d");
+  hair.setAttribute("stroke-opacity", "1");
   hair.setAttribute("stroke-width", "0.12");
   hair.setAttribute("stroke-linejoin", "round");
 
+  const projection = svg.ownerDocument.createElementNS(svgNamespace, "g");
+  if (!anterior) projection.setAttribute("transform", "translate(109 0) scale(-1 1)");
   const ponytail = svg.ownerDocument.createElementNS(svgNamespace, "path");
   ponytail.setAttribute(
     "d",
@@ -123,14 +127,15 @@ function addFemaleHair(svg: SVGSVGElement, anterior: boolean): void {
       ? "M19.5 6.8 C21 6.5 22.5 7.2 23.4 8.8 C24.2 10.1 24.4 11.5 25.3 12.7 C26.1 13.7 27 14.5 27.3 15.5 C27.5 16.2 27 16.6 26.3 16.5 C24.7 16.2 23.6 15.4 23 14.3 C22.3 13.2 22 11.9 21.3 10.8 C20.5 9.6 19.9 8.3 19.5 6.8 Z"
       : "M55.6 7.4 C57.1 6.9 58.4 7.6 59.4 8.8 C60.3 9.8 60.7 10.9 61.7 11.9 C62.7 12.8 64.1 13.2 64.7 14 C64.9 14.5 64.5 14.6 63.9 14.5 C62.8 14.3 62.1 13.6 61.6 12.8 C60.9 11.8 60.2 10.7 59.1 9.7 C58.1 8.8 56.9 8.2 55.6 7.4 Z",
   );
-  hair.appendChild(ponytail);
+  projection.appendChild(ponytail);
 
   const tie = svg.ownerDocument.createElementNS(svgNamespace, "ellipse");
   tie.setAttribute("cx", anterior ? "20.8" : "56.8");
   tie.setAttribute("cy", anterior ? "7.4" : "7.7");
   tie.setAttribute("rx", "0.95");
   tie.setAttribute("ry", "0.68");
-  hair.appendChild(tie);
+  projection.appendChild(tie);
+  hair.appendChild(projection);
 
   const firstMuscle = svg.querySelector(".body-chart-muscle");
   svg.insertBefore(hair, firstMuscle);
