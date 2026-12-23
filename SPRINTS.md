@@ -3,7 +3,7 @@
 ## S-20261223 - In progress
 - Tasks: T51, T117, T120, T125, T129, T130, T133, T134, T139, T145
 - Started: 2026-12-23   Signed off:   Tag:
-- Notes: Carried forward all unreleased CERT work, including the S-20261221 release-status update. The user validated T51, T117, T120, T125, T130, T133, T134, T139, and T145. T129's session timing and program structure were validated. After the user found the cardio option disabled with two compatible exercises for three weekly sessions, the planner was changed to allow inclusion whenever at least one compatible exercise exists and to reuse exercises across sessions; user retest is pending. The API integration test for saved High variety routines remains unrun pending confirmation of a development test database.
+- Notes: Carried forward all unreleased CERT work, including the S-20261221 release-status update. The user validated T51, T117, T120, T125, T129, T130, T133, T134, T139, and T145. For T129, the user confirmed the optional cardio choice enables and generates a plan after the planner was changed to reuse compatible cardio exercises across sessions as needed. The API integration test for saved High variety routines remains unrun because the configured test database has not been confirmed.
 
 ## S-20261221 - Released
 - Tasks: T14, T78, T82, T88, T94, T95, T97, T98, T99, T106, T109

@@ -2,7 +2,7 @@
 
 ## S-20261223 - Draft
 
-**Summary:** Draft for the current CERT batch: it carries forward gym filtering, release-process documentation, workout planning and variety, recovery-aware quick workouts, focused muscle coverage, and the Body progress map. T129 remains excluded pending optional-cardio retest; nothing has been released.
+**Summary:** Draft for the current CERT batch: it carries forward gym filtering, release-process documentation, workout planning and variety, recovery-aware quick workouts, focused muscle coverage, and the Body progress map. All listed sprint tasks have user validation; nothing has been released.
 
 ### Added
 
@@ -12,6 +12,7 @@
 - T130 Add recovery-aware quick workouts — Added history-informed, editable quick-workout suggestions with estimated muscle recovery and equipment compatibility. The user validated this task.
 - T133 Add exercise variety options to generated plans — Added random compatible exercise selection, non-overlapping routines within each week, Standard weekly routines, and High variety variants that rotate every two weeks. The user validated the variety behavior and saved routine order.
 - T139 Add quick workout muscle focus — Body pump can balance the six show muscles or focus one; Strength offers checkboxes for all muscle groups; Full body, Energy, and Cardio do not expose muscle choices. Cardio suggestions use compatible cardio machines when the selected setup includes machines. The user validated this task.
+- T129 Add Time-Aware Program Planning — Added session-time estimates and an optional ten-minute cardio block for non-cardio goals. The option enables when at least one compatible cardio exercise is available; the planner reuses compatible exercises across sessions when needed. The user validated that the option enables and the plan generates.
 
 ### Changed
 
@@ -22,20 +23,16 @@
 
 - T145 Preserve Hypertrophy Muscle Focus — Kept at least one compatible exercise for the selected Body pump muscle when equipment and duration allow, while selecting remaining exercises by recovery and coverage. If no matching focus exercise is available, the draft explains the fallback. The user validated this task.
 
-### Not released
-
-- T129 Add Time-Aware Program Planning — The user validated session timing and program structure. After the cardio option remained disabled with two compatible exercises for three weekly sessions, the planner was changed to enable it whenever at least one compatible exercise exists and reuse available exercises across sessions. Retest pending.
-
 ### Testing and sign-off
 
 - Shared planner and routine-order tests passed (17 tests); shared-library, API, web, and mobile typechecks passed.
 - Planner tests passed (10 tests), including a Body pump regression where the selected muscle has worse recovery than other groups; shared-library and web typechecks passed.
 - User testing found saved High variety routines interleaving week blocks; the ordering fix was retested and accepted. The user has now validated the rest-day schedule and the remaining quick-workout focus behavior.
-- Focused tests passed: quick-workout planner (12), workout planner (15), routine order (4), Body heatmap (6), quick-workout recovery map (4), and profile age (4). The full workspace typecheck passed after the test-import configuration fix. The production web build passed with existing sourcemap and large-chunk warnings.
+- Focused tests passed: quick-workout planner (12), workout planner (16), routine order (4), Body heatmap (6), quick-workout recovery map (4), and profile age (4). The full workspace typecheck passed after the test-import configuration fix. The production web build passed with existing sourcemap and large-chunk warnings.
 - The user retested and approved T134's final Body map silhouette, ponytail color, and placement; the six focused Body heatmap tests passed.
 - The API integration test for saving and validating High variety routines was not run.
 - The signed-in Workout Log could not be visually verified in preview because the browser showed the sign-in page.
-- The user validated T51, T117, T120, T125, T130, T133, T134, T139, and T145. T129 session timing and structure passed; optional-cardio retest remains open after the selection rule changed. The user confirmed plan saving works after the development database schema was synced.
+- The user validated T51, T117, T120, T125, T129, T130, T133, T134, T139, and T145. The saved High variety API integration test was not run because the configured test database has not been confirmed. The signed-in Workout Log could not be visually verified in preview because the browser showed the sign-in page. The user confirmed plan saving works after the development database schema was synced.
 
 ## S-20261221 - Released 2026-12-21 (tag S-20261221)
 
