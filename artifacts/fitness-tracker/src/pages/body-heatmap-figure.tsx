@@ -1,3 +1,12 @@
+import { useEffect, useMemo, useRef } from "react";
+import {
+  BodyChart,
+  filterMuscles,
+  MUSCLE_MAP,
+  MUSCLE_METADATA,
+  ViewSide,
+  type BodyState,
+} from "@emmorts/body-muscles";
 import {
   getBodyHeatmapChange,
   selectHeatmapModel,
@@ -20,7 +29,7 @@ type MeasurementKey =
   | "rightCalf";
 
 export type BodyHeatmapChanges = Record<MeasurementKey, BodyHeatmapChange>;
-type ViewSide = "anterior" | "posterior";
+type ViewSideName = "anterior" | "posterior";
 
 const measurementLabels: Record<MeasurementKey, string> = {
   chest: "Chest circumference",
@@ -37,12 +46,69 @@ const measurementLabels: Record<MeasurementKey, string> = {
   rightCalf: "Right calf circumference",
 };
 
-function colorFor(changes: BodyHeatmapChanges, key: MeasurementKey): string {
-  return changes[key].color;
+function measurementForRegion(id: string): MeasurementKey | null {
+  const meta = MUSCLE_METADATA[id as keyof typeof MUSCLE_METADATA];
+  if (!meta) return null;
+  const { side } = meta;
+  if (id.startsWith("chest-")) return "chest";
+  if (id.startsWith("shoulder-") || id.startsWith("deltoid-rear-")) return "shoulders";
+  if (id.startsWith("biceps-") && side !== "central") return `${side}Biceps` as MeasurementKey;
+  if (id.startsWith("triceps-") && side !== "central") return `${side}Triceps` as MeasurementKey;
+  if (id.startsWith("forearm-") && side !== "central") return `${side}Forearm` as MeasurementKey;
+  if (
+    (id.startsWith("quads-") || id.startsWith("hamstrings-") || id.startsWith("adductors-"))
+    && side !== "central"
+  ) return `${side}Thigh` as MeasurementKey;
+  if ((id.startsWith("calves-") || id.startsWith("tibialis-anterior-")) && side !== "central") {
+    return `${side}Calf` as MeasurementKey;
+  }
+  return null;
 }
 
-function labelFor(changes: BodyHeatmapChanges, key: MeasurementKey, side: string): string {
-  return `${side} ${measurementLabels[key].toLowerCase()}: ${changes[key].label}. Circumference is a proxy, not a direct measure of muscle mass.`;
+function labelFor(changes: BodyHeatmapChanges, id: string, fallback: string): string {
+  const key = measurementForRegion(id);
+  if (!key) return `${fallback}. This region is shown for anatomical context and is not mapped to a tape measurement.`;
+  const side = key.startsWith("left") ? "Left " : key.startsWith("right") ? "Right " : "";
+  return `${side}${measurementLabels[key].toLowerCase()}: ${changes[key].label}. Circumference is a proxy, not a direct measure of muscle mass.`;
+}
+
+function modelScaleForRegion(model: HeatmapModel, id: string): number {
+  if (model === "female") {
+    if (id.startsWith("shoulder-") || id.startsWith("deltoid-rear-")) return 0.94;
+    if (id.startsWith("traps-")) return 0.94;
+    if (id.startsWith("chest-")) return 0.96;
+    if (
+      id.startsWith("abs-")
+      || id.startsWith("obliques-")
+      || id.startsWith("serratus-anterior-")
+      || id.startsWith("lats-")
+      || id.startsWith("lower-back-")
+      || id === "spine"
+    ) return 0.84;
+    if (id.startsWith("gluteus-")) return 1.2;
+    if (id.startsWith("adductors-")) return 1.16;
+    if (id.startsWith("quads-")) return 1.1;
+    return 1;
+  }
+
+  if (
+    id.startsWith("shoulder-")
+    || id.startsWith("deltoid-rear-")
+    || id.startsWith("traps-")
+  ) return 1.12;
+  if (id.startsWith("chest-")) return 1.08;
+  if (
+    id.startsWith("abs-")
+    || id.startsWith("obliques-")
+    || id.startsWith("serratus-anterior-")
+    || id.startsWith("lats-")
+    || id.startsWith("lower-back-")
+    || id === "spine"
+  ) return 1.02;
+  if (id.startsWith("gluteus-") || id.startsWith("adductors-") || id.startsWith("quads-")) {
+    return 0.97;
+  }
+  return 1;
 }
 
 function BodyView({
@@ -51,158 +117,103 @@ function BodyView({
   changes,
 }: {
   model: HeatmapModel;
-  view: ViewSide;
+  view: ViewSideName;
   changes: BodyHeatmapChanges;
 }) {
   const anterior = view === "anterior";
-  const prefix = `${model}-${view}`;
-  const outline = model === "male"
-    ? "M82 48 C68 51 59 59 54 72 L36 97 L45 105 L64 88 L69 135 Q72 155 78 177 L72 195 L77 215 L71 259 L68 316 Q83 322 95 316 L108 219 L112 219 L125 316 Q137 322 152 316 L149 259 L143 215 L148 195 L142 177 Q148 155 151 135 L156 88 L175 105 L184 97 L166 72 C161 59 152 51 138 48 C128 42 92 42 82 48 Z"
-    : "M87 49 C77 52 68 58 63 70 L43 97 L51 105 L70 87 L73 128 Q76 148 84 161 C89 170 88 179 79 187 L65 198 L72 207 L70 258 L68 316 Q83 322 96 316 L108 218 L112 218 L124 316 Q138 322 152 316 L150 258 L148 207 L155 198 L141 187 C132 179 131 170 136 161 Q144 148 147 128 L150 87 L169 105 L177 97 L157 70 C152 58 143 52 133 49 C125 44 95 44 87 49 Z";
-  const torso = model === "male"
-    ? "M82 48 C68 51 59 59 54 72 L67 122 Q73 144 78 177 L142 177 Q147 144 153 122 L166 72 C161 59 152 51 138 48 C128 42 92 42 82 48 Z"
-    : "M87 49 C77 52 68 58 63 70 L72 111 Q77 135 87 151 C93 161 91 172 82 181 L65 198 Q110 216 155 198 L138 181 C129 172 127 161 133 151 Q143 135 148 111 L157 70 C152 58 143 52 133 49 C125 44 95 44 87 49 Z";
-  const leftChest = model === "male"
-    ? "M70 82 Q88 73 107 82 L107 111 Q88 117 75 105 Z"
-    : "M71 83 Q87 72 106 82 L106 102 Q101 115 88 114 Q73 111 71 96 Z";
-  const rightChest = model === "male"
-    ? "M150 82 Q132 73 113 82 L113 111 Q132 117 145 105 Z"
-    : "M149 83 Q133 72 114 82 L114 102 Q119 115 132 114 Q147 111 149 96 Z";
-  const leftShoulder = model === "male"
-    ? "M58 66 Q74 52 94 58 L105 72 Q87 80 67 84 Z"
-    : "M63 66 Q77 54 94 59 L105 72 Q86 78 70 83 Z";
-  const rightShoulder = model === "male"
-    ? "M162 66 Q146 52 126 58 L115 72 Q133 80 153 84 Z"
-    : "M157 66 Q143 54 126 59 L115 72 Q134 78 150 83 Z";
-  const armLeft = model === "male" ? "M48 96 Q58 92 64 101 L73 130 L67 152 Q59 155 54 145 L43 112 Z" : "M51 96 Q60 93 65 102 L72 130 L67 151 Q59 154 55 144 L46 112 Z";
-  const armRight = model === "male" ? "M172 96 Q162 92 156 101 L147 130 L153 152 Q161 155 166 145 L177 112 Z" : "M169 96 Q160 93 155 102 L148 130 L153 151 Q161 154 165 144 L174 112 Z";
-  const forearmLeft = "M54 147 Q61 151 68 149 L72 177 L66 190 Q59 188 56 181 L49 158 Z";
-  const forearmRight = "M166 147 Q159 151 152 149 L148 177 L154 190 Q161 188 164 181 L171 158 Z";
-  const legLeft = model === "male"
-    ? "M79 187 Q95 193 108 188 L104 238 L98 272 L96 315 Q83 321 70 315 L73 260 L75 218 Z"
-    : "M81 177 Q96 185 108 180 L104 238 L98 272 L96 315 Q83 321 70 315 L73 260 L75 218 Z";
-  const legRight = model === "male"
-    ? "M141 187 Q125 193 112 188 L116 238 L122 272 L124 315 Q137 321 150 315 L147 260 L145 218 Z"
-    : "M139 177 Q124 185 112 180 L116 238 L122 272 L124 315 Q137 321 150 315 L147 260 L145 218 Z";
-  const hipWidth = model === "female" ? "M77 155 Q110 174 143 155 L148 191 Q110 205 72 191 Z" : "M78 158 Q110 170 142 158 L146 190 Q110 198 74 190 Z";
+  const libraryView = anterior ? ViewSide.FRONT : ViewSide.BACK;
+  const titleId = `body-map-${model}-${view}-title`;
+  const descriptionId = `body-map-${model}-${view}-description`;
+  const mountRef = useRef<HTMLDivElement>(null);
+  const chartRef = useRef<BodyChart | null>(null);
+  const changesRef = useRef(changes);
+  changesRef.current = changes;
 
-  const region = (key: MeasurementKey, d: string, side: string) => (
-    <path
-      key={`${key}-${side}`}
-      d={d}
-      fill={colorFor(changes, key)}
-      stroke="#65747b"
-      strokeWidth="1.4"
-      strokeLinejoin="round"
-      aria-label={labelFor(changes, key, side)}
-    />
-  );
-  const label = (x: number, y: number, text: string) => (
-    <text
-      key={`${text}-${x}-${y}`}
-      x={x}
-      y={y}
-      textAnchor="middle"
-      fontSize="9"
-      fontWeight="800"
-      letterSpacing=".2"
-      fill="#26343a"
-      stroke="#f7faf9"
-      strokeWidth="2.5"
-      paintOrder="stroke"
-      aria-hidden="true"
-    >
-      {text}
-    </text>
-  );
+  const state = useMemo<BodyState>(() => Object.fromEntries(
+    MUSCLE_MAP.filter((muscle) => muscle.view === libraryView)
+      .map((muscle) => [muscle.id, { intensity: 0, selected: false }]),
+  ), [libraryView]);
+
+  useEffect(() => {
+    if (!mountRef.current) return;
+    const chart = new BodyChart(mountRef.current, {
+      view: libraryView,
+      bodyState: state,
+      interactive: false,
+      showTooltip: false,
+      showViewLabel: false,
+      enableTransitions: false,
+      ariaLabel: `${model === "male" ? "Male" : "Female"} ${anterior ? "front" : "back"} circumference comparison map`,
+      intensityColor: () => "#e8edef",
+      labels: {
+        region: (muscle) => labelFor(changesRef.current, muscle.id, muscle.name),
+      },
+    });
+    chartRef.current = chart;
+    const svg = mountRef.current.querySelector("svg");
+    if (svg) {
+      svg.setAttribute("aria-labelledby", titleId);
+      svg.setAttribute("aria-describedby", descriptionId);
+    }
+    return () => {
+      chart.destroy();
+      chartRef.current = null;
+    };
+  }, [anterior, descriptionId, libraryView, model, state]);
+
+  useEffect(() => {
+    const svg = mountRef.current?.querySelector("svg");
+    if (!svg) return;
+    const paths = Array.from(svg.querySelectorAll<SVGPathElement>(".body-chart-muscle"));
+    filterMuscles(libraryView).forEach((muscle, index) => {
+      const path = paths[index];
+      if (!path) return;
+      const key = measurementForRegion(muscle.id);
+      path.style.fill = key ? changes[key].color : "#e8edef";
+      const scale = modelScaleForRegion(model, muscle.id);
+      if (scale === 1) {
+        path.removeAttribute("transform");
+      } else {
+        const center = libraryView === ViewSide.FRONT ? 17.5 : 54.5;
+        path.setAttribute(
+          "transform",
+          `translate(${center} 0) scale(${scale} 1) translate(${-center} 0)`,
+        );
+      }
+    });
+  }, [changes, libraryView, model]);
 
   return (
     <figure className="min-w-0" data-testid={`body-heatmap-${view}`}>
-      <svg
-        className="mx-auto block h-auto w-full max-w-[250px]"
-        viewBox="0 0 220 345"
-        role="img"
-        aria-labelledby={`${prefix}-title ${prefix}-description`}
-      >
-        <title id={`${prefix}-title`}>{model === "male" ? "Male" : "Female"} {anterior ? "anterior" : "posterior"} circumference comparison</title>
-        <desc id={`${prefix}-description`}>
-          {anterior ? "Front" : "Back"} anatomical view. Colored muscle-associated regions represent relative circumference changes from the selected baseline. Waist, hips, and body fat are not mapped as muscle growth.
-        </desc>
-        <circle cx="110" cy="25" r="15" fill="#e8edef" stroke="#718087" strokeWidth="1.6" />
-        <path d="M99 39 L121 39 L123 54 L97 54 Z" fill="#e8edef" stroke="#718087" strokeWidth="1.5" />
-        <path d={outline} fill="#e8edef" stroke="#718087" strokeWidth="2" strokeLinejoin="round" />
-        <path d={torso} fill="#f2f5f5" stroke="#718087" strokeWidth="1.5" strokeLinejoin="round" />
-        <path d={armLeft} fill="#f2f5f5" stroke="#718087" strokeWidth="1.4" strokeLinejoin="round" />
-        <path d={armRight} fill="#f2f5f5" stroke="#718087" strokeWidth="1.4" strokeLinejoin="round" />
-        <path d={forearmLeft} fill="#f2f5f5" stroke="#718087" strokeWidth="1.3" strokeLinejoin="round" />
-        <path d={forearmRight} fill="#f2f5f5" stroke="#718087" strokeWidth="1.3" strokeLinejoin="round" />
-        <path d={legLeft} fill="#f2f5f5" stroke="#718087" strokeWidth="1.5" strokeLinejoin="round" />
-        <path d={legRight} fill="#f2f5f5" stroke="#718087" strokeWidth="1.5" strokeLinejoin="round" />
-        {model === "female" && <path d="M87 151 Q110 164 133 151 Q128 169 141 182 L155 198 Q110 216 65 198 L79 182 Q92 169 87 151 Z" fill="#e8edef" stroke="#89969a" strokeWidth="1.2" />}
-        {anterior ? (
-          <>
-            {region("shoulders", leftShoulder, "Left")}
-            {region("shoulders", rightShoulder, "Right")}
-            {region("chest", leftChest, "Left")}
-            {region("chest", rightChest, "Right")}
-            {region("leftBiceps", "M48 99 Q56 96 62 103 L68 127 L61 145 Q55 144 52 135 L44 112 Z", "Left")}
-            {region("rightBiceps", "M172 99 Q164 96 158 103 L152 127 L159 145 Q165 144 168 135 L176 112 Z", "Right")}
-            {region("leftForearm", forearmLeft, "Left")}
-            {region("rightForearm", forearmRight, "Right")}
-            {region("leftThigh", legLeft, "Left")}
-            {region("rightThigh", legRight, "Right")}
-          </>
-        ) : (
-          <>
-            {region("shoulders", leftShoulder, "Left posterior")}
-            {region("shoulders", rightShoulder, "Right posterior")}
-            <path d="M72 83 Q91 92 107 86 L107 147 Q90 151 77 139 Z" fill="#e1e7e8" stroke="#89969a" strokeWidth="1" />
-            <path d="M148 83 Q129 92 113 86 L113 147 Q130 151 143 139 Z" fill="#e1e7e8" stroke="#89969a" strokeWidth="1" />
-            <path d={hipWidth} fill="#e8edef" stroke="#89969a" strokeWidth="1" />
-            {region("leftTriceps", "M48 100 Q56 96 63 103 L68 128 L61 146 Q55 145 52 135 L44 112 Z", "Left")}
-            {region("rightTriceps", "M172 100 Q164 96 157 103 L152 128 L159 146 Q165 145 168 135 L176 112 Z", "Right")}
-            {region("leftForearm", forearmLeft, "Left posterior")}
-            {region("rightForearm", forearmRight, "Right posterior")}
-            {region("leftThigh", legLeft, "Left")}
-            {region("rightThigh", legRight, "Right")}
-          </>
-        )}
-        {region("leftCalf", "M73 263 L98 268 L96 315 Q83 320 70 315 Z", "Left")}
-        {region("rightCalf", "M147 263 L122 268 L124 315 Q137 320 150 315 Z", "Right")}
-        <path d="M110 80 L110 174" fill="none" stroke="#9aa6aa" strokeWidth="1.1" strokeDasharray="2 3" aria-hidden="true" />
-        {anterior ? (
-          <>
-            {label(78, 75, "DELTOID")}
-            {label(142, 75, "DELTOID")}
-            {label(88, 99, "CHEST")}
-            {label(132, 99, "CHEST")}
-            {label(55, 121, "BICEP")}
-            {label(165, 121, "BICEP")}
-            {label(60, 169, "FOREARM")}
-            {label(160, 169, "FOREARM")}
-            {label(88, 231, "THIGH")}
-            {label(132, 231, "THIGH")}
-            {label(84, 292, "CALF")}
-            {label(136, 292, "CALF")}
-          </>
-        ) : (
-          <>
-            {label(78, 75, "DELTOID")}
-            {label(142, 75, "DELTOID")}
-            {label(88, 115, "BACK")}
-            {label(132, 115, "BACK")}
-            {label(55, 122, "TRICEP")}
-            {label(165, 122, "TRICEP")}
-            {label(88, 231, "THIGH")}
-            {label(132, 231, "THIGH")}
-            {label(84, 292, "CALF")}
-            {label(136, 292, "CALF")}
-          </>
-        )}
-      </svg>
-      <figcaption className="mt-1 text-center text-xs font-bold uppercase tracking-[.16em] text-muted-foreground">
+      <div className="relative mx-auto w-full max-w-[142px] overflow-hidden rounded-[1.35rem] border border-border/75 bg-card/75 px-1 pb-1 pt-2 shadow-[0_8px_20px_-18px_rgba(34,48,42,.5)]">
+        <div className="relative mx-auto aspect-[35/93] w-full max-w-[134px]">
+          <div
+            ref={mountRef}
+            className="body-heatmap-library-map relative h-full w-full [--bm-padding:0] [--bm-max-height:100%] [--bm-max-width:100%] [--bm-svg-shadow:none] [--bm-region-stroke:#73817d] [--bm-region-stroke-width:0.12] [--bm-background-opacity:0]"
+            data-testid={`body-heatmap-anatomy-${view}`}
+          />
+        </div>
+        <div className="mt-1 flex items-center justify-center gap-1.5" aria-hidden="true">
+          {anterior ? (
+            <svg viewBox="0 0 28 16" className="h-3.5 w-6 text-muted-foreground" fill="none">
+              <path d="M9 2 4 5 2 10m17-8 5 3 2 5M9 3l1 4h8l1-4m-9 4-1 7m10-7 1 7M12 7v6m4-6v6" stroke="currentColor" strokeWidth="1.25" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          ) : (
+            <svg viewBox="0 0 28 16" className="h-3.5 w-6 text-muted-foreground" fill="none">
+              <path d="M9 2 4 5 2 10m17-8 5 3 2 5M9 3l1 4h8l1-4m-9 4 1 7m8-7-1 7M14 6v7m-3-5 3 2 3-2" stroke="currentColor" strokeWidth="1.25" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          )}
+          <span className="text-[10px] font-bold uppercase tracking-[.16em] text-muted-foreground">
+            {anterior ? "Front view" : "Back view"}
+          </span>
+        </div>
+      </div>
+      <figcaption id={titleId} className="mt-2 text-center text-xs font-bold uppercase tracking-[.16em] text-muted-foreground">
         {anterior ? "Anterior · front" : "Posterior · back"}
       </figcaption>
+      <p id={descriptionId} className="sr-only">
+        {anterior ? "Front" : "Back"} anatomical view. Colored muscle-associated regions represent relative circumference changes from the selected baseline. Waist, hips, and body fat are not mapped as muscle growth. The anatomy illustration uses the {model} model proportions.
+      </p>
     </figure>
   );
 }
