@@ -45,6 +45,7 @@ export {
   parseQuickWorkoutDraft,
   quickWorkoutDraftPath,
   QUICK_WORKOUT_GOALS,
+  QUICK_WORKOUT_ALL_MUSCLES,
   QUICK_WORKOUT_SHOW_MUSCLES,
 } from "./quick-workout-planner";
 export type {

@@ -9,6 +9,7 @@ import {
   PLANNER_EQUIPMENT_OPTIONS,
   PLANNER_EQUIPMENT_PRESETS,
   MUSCLE_GROUPS,
+  QUICK_WORKOUT_ALL_MUSCLES,
   QUICK_WORKOUT_SHOW_MUSCLES,
   quickWorkoutDraftPath,
   useListExercises,
@@ -133,6 +134,7 @@ export default function QuickWorkoutPlannerDialog() {
   const [open, setOpen] = useState(false);
   const [goal, setGoal] = useState<QuickWorkoutGoal>("full_body");
   const [muscleFocus, setMuscleFocus] = useState<QuickWorkoutMuscleFocus>("balanced");
+  const [strengthMuscleTargets, setStrengthMuscleTargets] = useState<MuscleGroup[]>([...QUICK_WORKOUT_ALL_MUSCLES]);
   const [durationMinutes, setDurationMinutes] = useState(30);
   const [setupType, setSetupType] = useState<"saved_profile" | "bodyweight" | "home_gym" | "full_commercial_gym">("bodyweight");
   const [gymProfileId, setGymProfileId] = useState("");
@@ -179,7 +181,19 @@ export default function QuickWorkoutPlannerDialog() {
 
   const generate = () => {
     if (!exercises) return;
-    const generated = buildQuickWorkout({ goal, durationMinutes, equipment, exercises, recovery: recovery.groups, muscleFocus });
+    const generated = buildQuickWorkout({
+      goal,
+      durationMinutes,
+      equipment,
+      exercises,
+      recovery: recovery.groups,
+      muscleFocus: goal === "body_pump"
+        ? muscleFocus
+        : goal === "strength" && strengthMuscleTargets.length === 1
+          ? strengthMuscleTargets[0]
+          : "balanced",
+      ...(goal === "strength" ? { muscleTargets: strengthMuscleTargets } : {}),
+    });
     setResult({
       ...generated,
       plan: generated.plan && setupType === "saved_profile" && selectedProfile
@@ -289,7 +303,7 @@ export default function QuickWorkoutPlannerDialog() {
                   </Select>
                   <p className="text-[11px] leading-relaxed text-slate-400 sm:text-xs">{goalOptions.find((option) => option.value === goal)?.description}</p>
                 </div>
-                {goal !== "cardio" && (
+                {goal === "body_pump" && (
                   <div className="space-y-2">
                     <label htmlFor="quick-workout-muscle-focus" className="text-[10px] font-black uppercase tracking-[.14em] text-slate-400">Muscle focus</label>
                     <Select value={muscleFocus} onValueChange={(value) => { setMuscleFocus(value as QuickWorkoutMuscleFocus); setResult(null); }}>
@@ -307,6 +321,44 @@ export default function QuickWorkoutPlannerDialog() {
                       Balanced plans spread work across biceps, triceps, chest, shoulders, quads, and abs. Choose one muscle to focus the session.
                     </p>
                   </div>
+                )}
+                {goal === "strength" && (
+                  <fieldset className="space-y-2">
+                    <legend className="text-[10px] font-black uppercase tracking-[.14em] text-slate-400">Muscle groups</legend>
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                      <label className="col-span-full flex cursor-pointer items-center gap-2 rounded-lg border border-teal-300/15 bg-teal-300/[.04] px-3 py-2 text-xs font-bold text-slate-100">
+                        <Checkbox
+                          data-testid="checkbox-quick-workout-all-muscles"
+                          checked={strengthMuscleTargets.length === QUICK_WORKOUT_ALL_MUSCLES.length}
+                          onCheckedChange={(checked) => {
+                            setStrengthMuscleTargets(checked ? [...QUICK_WORKOUT_ALL_MUSCLES] : []);
+                            setResult(null);
+                          }}
+                        />
+                        All muscles
+                      </label>
+                      {MUSCLE_GROUPS.map((group) => (
+                        <label key={group.id} className="flex cursor-pointer items-center gap-2 rounded-lg border border-white/[.055] bg-[#101820] px-2.5 py-2 text-[11px] text-slate-300 transition-colors hover:border-teal-300/20 hover:bg-teal-300/[.04] sm:text-xs">
+                          <Checkbox
+                            data-testid={`checkbox-quick-workout-muscle-${group.id}`}
+                            checked={strengthMuscleTargets.includes(group.id)}
+                            onCheckedChange={(checked) => {
+                              setStrengthMuscleTargets((current) => checked
+                                ? [...new Set([...current, group.id])]
+                                : current.filter((muscle) => muscle !== group.id));
+                              setResult(null);
+                            }}
+                          />
+                          {group.id === "abs" ? "Abs" : group.label}
+                        </label>
+                      ))}
+                    </div>
+                    {strengthMuscleTargets.length === 0 && (
+                      <p data-testid="status-no-strength-muscles" className="text-xs text-amber-200">
+                        Select at least one muscle group to build a strength session.
+                      </p>
+                    )}
+                  </fieldset>
                 )}
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
@@ -380,7 +432,7 @@ export default function QuickWorkoutPlannerDialog() {
                 </Button>
               </div>
             )}
-            <Button data-testid="button-generate-quick-workout" className="h-12 w-full rounded-xl font-black tracking-[.025em] shadow-[0_8px_22px_rgba(16,116,91,.2)]" onClick={generate} disabled={exercisesLoading || exercisesError || workoutsLoading || workoutsError}>
+            <Button data-testid="button-generate-quick-workout" className="h-12 w-full rounded-xl font-black tracking-[.025em] shadow-[0_8px_22px_rgba(16,116,91,.2)]" onClick={generate} disabled={exercisesLoading || exercisesError || workoutsLoading || workoutsError || goal === "strength" && strengthMuscleTargets.length === 0}>
               <Dumbbell className="mr-2 h-4 w-4" /> Recommend my workout
             </Button>
           </section>
