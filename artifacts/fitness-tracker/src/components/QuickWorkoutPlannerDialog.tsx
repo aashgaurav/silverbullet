@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import {
   buildQuickWorkout,
   deriveMuscleRecovery,
@@ -24,6 +24,9 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Slider } from "@/components/ui/slider";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import MuscleRecoveryFigure from "@/components/MuscleRecoveryFigure";
+import { getManualFatigueOverlapGroups, getManualRecoveryGroups, recoveryGroupForAnatomyRegion } from "@/components/muscle-recovery-map";
+import type { ManualFatigueState } from "@/components/muscle-recovery-map";
 
 const ALL_HISTORY_PARAMS = { limit: 2_147_483_647, offset: 0 };
 
@@ -43,33 +46,38 @@ const stateCopy: Record<MuscleRecoveryState, { label: string; fill: string; swat
   no_history: { label: "No mapped exposure", fill: "#303b49", swatch: "bg-slate-700" },
 };
 
-const muscleShape: Record<MuscleGroup, { x: number; y: number; rx: number; ry: number }[]> = {
-  chest: [{ x: 82, y: 85, rx: 14, ry: 10 }, { x: 118, y: 85, rx: 14, ry: 10 }],
-  shoulders: [{ x: 64, y: 64, rx: 9, ry: 10 }, { x: 136, y: 64, rx: 9, ry: 10 }],
-  biceps: [{ x: 57, y: 91, rx: 6, ry: 13 }, { x: 143, y: 91, rx: 6, ry: 13 }],
-  triceps: [{ x: 58, y: 91, rx: 6, ry: 14 }, { x: 142, y: 91, rx: 6, ry: 14 }],
-  forearms: [{ x: 49, y: 130, rx: 5, ry: 19 }, { x: 151, y: 130, rx: 5, ry: 19 }],
-  abs: [{ x: 100, y: 120, rx: 13, ry: 25 }],
-  obliques: [{ x: 83, y: 121, rx: 5, ry: 19 }, { x: 117, y: 121, rx: 5, ry: 19 }],
-  lats: [{ x: 82, y: 116, rx: 8, ry: 22 }, { x: 118, y: 116, rx: 8, ry: 22 }],
-  upperBack: [{ x: 100, y: 91, rx: 17, ry: 17 }],
-  lowerBack: [{ x: 100, y: 139, rx: 11, ry: 12 }],
-  quads: [{ x: 83, y: 191, rx: 11, ry: 28 }, { x: 117, y: 191, rx: 11, ry: 28 }],
-  glutes: [{ x: 87, y: 160, rx: 13, ry: 12 }, { x: 113, y: 160, rx: 13, ry: 12 }],
-  hamstrings: [{ x: 83, y: 198, rx: 10, ry: 28 }, { x: 117, y: 198, rx: 10, ry: 28 }],
-  adductors: [{ x: 96, y: 190, rx: 5, ry: 23 }, { x: 104, y: 190, rx: 5, ry: 23 }],
-  calves: [{ x: 85, y: 249, rx: 7, ry: 20 }, { x: 115, y: 249, rx: 7, ry: 20 }],
-};
+const mapStateColors = Object.fromEntries(
+  Object.entries(stateCopy).map(([state, copy]) => [state, copy.fill]),
+) as Record<MuscleRecoveryState, string>;
+const mapStateLabels = Object.fromEntries(
+  Object.entries(stateCopy).map(([state, copy]) => [state, copy.label]),
+) as Record<MuscleRecoveryState, string>;
+const manualWorkoutOverlapColor = "#7f2332";
 
 function MuscleFigure({
   view,
   recoveries,
+  historyRecoveries,
+  manualFatigue,
+  manualOverlapGroups,
+  selectedMuscleId,
+  onSelectMuscle,
 }: {
   view: "anterior" | "posterior";
   recoveries: ReturnType<typeof deriveMuscleRecovery>["groups"];
+  historyRecoveries: ReturnType<typeof deriveMuscleRecovery>["groups"];
+  manualFatigue: Record<string, ManualFatigueState>;
+  manualOverlapGroups: Set<string>;
+  selectedMuscleId: string | null;
+  onSelectMuscle: (id: string, name: string) => void;
 }) {
   const groups = recoveries.filter((item) => item.view === view);
-
+  const historyByGroup = new Map(historyRecoveries.map((item) => [item.group, item]));
+  const manuallyAdjustedGroups = new Set(
+    Object.keys(manualFatigue)
+      .map(recoveryGroupForAnatomyRegion)
+      .filter((group): group is NonNullable<typeof group> => group !== null),
+  );
   return (
     <div className="overflow-hidden rounded-2xl border border-[#334352] bg-[linear-gradient(145deg,#111c27_0%,#0b1119_72%)] p-3.5 shadow-[inset_0_1px_0_rgba(255,255,255,.035)] sm:p-4">
       <div className="mb-2.5 flex items-center justify-between border-b border-white/[.07] pb-2.5">
@@ -77,38 +85,32 @@ function MuscleFigure({
         <span className="rounded-full border border-white/10 bg-white/[.035] px-2 py-1 text-[9px] font-bold uppercase tracking-[.15em] text-slate-500">muscle groups</span>
       </div>
       <div className="grid grid-cols-[minmax(0,.82fr)_minmax(0,1.18fr)] items-center gap-1 sm:grid-cols-[minmax(0,.9fr)_minmax(0,1.1fr)] sm:gap-2">
-        <svg viewBox="0 0 200 300" role="img" aria-label={`${view} muscle recovery diagram`} className="mx-auto h-56 w-full max-w-[150px] sm:h-64 sm:max-w-[175px]">
-          <circle cx="100" cy="27" r="15" fill="#202a35" stroke="#516070" strokeWidth="2" />
-          <path d="M86 44 Q100 38 114 44 L131 54 L145 91 L153 134 L143 138 L132 102 L126 150 L137 176 L127 181 L120 161 L121 225 L128 272 L114 275 L103 230 L97 230 L86 275 L72 272 L79 225 L79 161 L72 181 L62 176 L74 150 L68 102 L57 138 L47 134 L55 91 L69 54 Z"
-            fill="#202a35" stroke="#516070" strokeWidth="2" strokeLinejoin="round" />
-          {groups.flatMap((group) => (muscleShape[group.group] ?? []).map((shape, index) => (
-            <ellipse
-              key={`${group.group}-${index}`}
-              cx={shape.x}
-              cy={shape.y}
-              rx={shape.rx}
-              ry={shape.ry}
-              fill={stateCopy[group.state].fill}
-              fillOpacity={group.state === "no_history" || group.state === "unknown" ? 0.72 : 0.92}
-              stroke="#101720"
-              strokeWidth="1"
-            />
-          )))}
-          <path d="M100 45 L100 157 M100 178 L100 227" stroke="#0d141d" strokeWidth="2" opacity=".8" />
-          <title>{view === "anterior" ? "Front of body" : "Back of body"}</title>
-        </svg>
+        <MuscleRecoveryFigure
+          view={view}
+          recoveries={historyRecoveries}
+          manualFatigue={manualFatigue}
+          selectedMuscleId={selectedMuscleId}
+          stateColors={mapStateColors}
+          stateLabels={mapStateLabels}
+          overlapColor={manualWorkoutOverlapColor}
+          onSelectMuscle={onSelectMuscle}
+        />
         <ul className="max-h-64 space-y-1.5 overflow-y-auto pr-1 [scrollbar-color:#405161_transparent] [scrollbar-width:thin] sm:space-y-2">
           {groups.map((item) => (
             <li key={item.group} data-testid={`muscle-status-${item.group}`} className="flex items-start gap-2 rounded-lg px-1.5 py-1 text-[10px] sm:text-xs">
-              <span className="mt-0.5 h-2.5 w-2.5 shrink-0 rounded-[3px] ring-1 ring-white/15" style={{ backgroundColor: stateCopy[item.state].fill }} />
+              <span className="mt-0.5 h-2.5 w-2.5 shrink-0 rounded-[3px] ring-1 ring-white/15" style={{ backgroundColor: manualOverlapGroups.has(item.group) ? manualWorkoutOverlapColor : stateCopy[item.state].fill }} />
               <span className="min-w-0">
                 <span className="block font-bold leading-tight text-slate-100">{item.label}</span>
                 <span className="mt-0.5 block leading-snug text-slate-400">
-                  {item.state === "unknown"
+                  {manualOverlapGroups.has(item.group)
+                    ? "Logged + manual fatigue overlap"
+                    : manuallyAdjustedGroups.has(item.group)
+                    ? `Manual estimate · ${stateCopy[item.state].label}`
+                    : item.state === "unknown"
                     ? "Status unclear"
                     : item.state === "no_history"
                       ? "No mapped history"
-                      : `${stateCopy[item.state].label} · ${formatExposureTime(item.lastExposure!.occurredAt)}`}
+                      : `${stateCopy[historyByGroup.get(item.group)?.state ?? item.state].label} · ${formatExposureTime(historyByGroup.get(item.group)?.lastExposure!.occurredAt ?? item.lastExposure!.occurredAt)}`}
                 </span>
               </span>
             </li>
@@ -140,6 +142,9 @@ export default function QuickWorkoutPlannerDialog() {
   const [gymProfileId, setGymProfileId] = useState("");
   const [equipment, setEquipment] = useState<PlannerEquipment[]>([...PLANNER_EQUIPMENT_PRESETS.bodyweight]);
   const [result, setResult] = useState<ReturnType<typeof buildQuickWorkout> | null>(null);
+  const [manualFatigue, setManualFatigue] = useState<Record<string, ManualFatigueState>>({});
+  const [selectedMuscle, setSelectedMuscle] = useState<{ id: string; name: string } | null>(null);
+  const selectMuscle = useCallback((id: string, name: string) => setSelectedMuscle({ id, name }), []);
 
   const { data: exercises, isLoading: exercisesLoading, isError: exercisesError, refetch: retryExercises } =
     useListExercises({}, { query: { enabled: open, queryKey: getListExercisesQueryKey({}) } });
@@ -157,6 +162,14 @@ export default function QuickWorkoutPlannerDialog() {
   const recovery = useMemo(
     () => deriveMuscleRecovery(workouts ?? [], exercises ?? []),
     [workouts, exercises],
+  );
+  const displayedRecoveryGroups = useMemo(
+    () => getManualRecoveryGroups(recovery.groups, manualFatigue),
+    [manualFatigue, recovery.groups],
+  );
+  const manualOverlapGroups = useMemo(
+    () => getManualFatigueOverlapGroups(recovery.groups, manualFatigue),
+    [manualFatigue, recovery.groups],
   );
 
   const changeSetup = (value: typeof setupType) => {
@@ -186,7 +199,7 @@ export default function QuickWorkoutPlannerDialog() {
       durationMinutes,
       equipment,
       exercises,
-      recovery: recovery.groups,
+      recovery: displayedRecoveryGroups,
       muscleFocus: goal === "body_pump"
         ? muscleFocus
         : goal === "strength" && strengthMuscleTargets.length === 1
@@ -202,9 +215,15 @@ export default function QuickWorkoutPlannerDialog() {
     });
   };
 
+  const clearManualFatigue = () => {
+    setManualFatigue({});
+    setSelectedMuscle(null);
+  };
+
   const openDraft = () => {
     if (!result?.plan) return;
     setOpen(false);
+    clearManualFatigue();
     setLocation(quickWorkoutDraftPath(result.plan));
   };
 
@@ -214,17 +233,25 @@ export default function QuickWorkoutPlannerDialog() {
     : [];
 
   return (
-    <Dialog open={open} onOpenChange={(nextOpen) => { setOpen(nextOpen); if (!nextOpen) setResult(null); }}>
-      <div className="flex flex-col items-start gap-1">
-        <DialogTrigger asChild>
-          <Button data-testid="button-quick-workout-planner" size="sm" className="h-9 rounded-full px-4 font-bold">
-            <Activity className="mr-2 h-4 w-4" /> Quick workout
-          </Button>
-        </DialogTrigger>
-        <p data-testid="text-quick-workout-planner-description" className="pl-1 text-xs text-muted-foreground">
-          Build one editable session using recent workout history.
-        </p>
-      </div>
+    <Dialog open={open} onOpenChange={(nextOpen) => {
+      setOpen(nextOpen);
+      if (!nextOpen) {
+        setResult(null);
+        clearManualFatigue();
+      }
+    }}>
+      <DialogTrigger asChild>
+        <Button data-testid="button-quick-workout-planner" className="group h-auto min-h-16 w-full justify-between rounded-2xl border border-primary/35 bg-[linear-gradient(105deg,hsl(var(--primary)/.13),hsl(var(--primary)/.04)_58%,transparent)] px-4 py-4 text-left text-foreground shadow-[0_8px_28px_rgba(26,49,39,.08)] transition-all hover:-translate-y-0.5 hover:border-primary/60 hover:bg-primary/10 sm:px-5">
+          <span className="flex items-center gap-3">
+            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[14px] bg-primary text-primary-foreground shadow-sm transition-transform group-hover:scale-[1.04]"><Activity className="h-5 w-5" /></span>
+            <span>
+              <span className="block text-sm font-black uppercase tracking-[.035em] sm:text-base">Plan a quick workout for me</span>
+              <span className="mt-1 block text-[11px] font-medium leading-relaxed text-muted-foreground sm:text-xs">Use recent workout history to guide one editable session</span>
+            </span>
+          </span>
+          <ArrowRight className="ml-2 h-5 w-5 shrink-0 text-primary transition-transform group-hover:translate-x-1" />
+        </Button>
+      </DialogTrigger>
       <DialogContent className="max-h-[94dvh] w-[calc(100vw-1rem)] max-w-7xl overflow-y-auto rounded-[22px] border-[#394958] bg-[#101820] p-0 text-slate-100 shadow-[0_28px_90px_rgba(0,0,0,.52)] sm:w-[calc(100vw-2rem)]">
         <div className="relative overflow-hidden border-b border-white/10 bg-[radial-gradient(ellipse_at_top_left,rgba(46,132,119,.16),transparent_48%),#0b1119] px-5 py-5 sm:px-7 sm:py-6">
           <div aria-hidden="true" className="pointer-events-none absolute -right-8 -top-16 h-52 w-52 rounded-full border border-teal-300/[.08] sm:h-64 sm:w-64" />
@@ -262,8 +289,60 @@ export default function QuickWorkoutPlannerDialog() {
               ) : (
                 <>
                   <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
-                    <MuscleFigure view="anterior" recoveries={recovery.groups} />
-                    <MuscleFigure view="posterior" recoveries={recovery.groups} />
+                    <MuscleFigure
+                      view="anterior"
+                      recoveries={displayedRecoveryGroups}
+                      historyRecoveries={recovery.groups}
+                      manualFatigue={manualFatigue}
+                      manualOverlapGroups={manualOverlapGroups}
+                      selectedMuscleId={selectedMuscle?.id ?? null}
+                      onSelectMuscle={selectMuscle}
+                    />
+                    <MuscleFigure
+                      view="posterior"
+                      recoveries={displayedRecoveryGroups}
+                      historyRecoveries={recovery.groups}
+                      manualFatigue={manualFatigue}
+                      manualOverlapGroups={manualOverlapGroups}
+                      selectedMuscleId={selectedMuscle?.id ?? null}
+                      onSelectMuscle={selectMuscle}
+                    />
+                  </div>
+                  <div className="mt-3 rounded-xl border border-teal-300/15 bg-teal-300/[.04] p-3">
+                    {selectedMuscle ? (
+                      <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(190px,.7fr)] sm:items-center">
+                        <div>
+                          <p className="text-xs font-bold text-slate-100">Manual fatigue estimate</p>
+                          <p data-testid="text-selected-fatigue-muscle" className="mt-0.5 text-[11px] text-slate-400">{selectedMuscle.name}</p>
+                        </div>
+                        <Select
+                          value={manualFatigue[selectedMuscle.id] ?? "history"}
+                          onValueChange={(value) => {
+                            setManualFatigue((current) => {
+                              if (value === "history") {
+                                const next = { ...current };
+                                delete next[selectedMuscle.id];
+                                return next;
+                              }
+                              return { ...current, [selectedMuscle.id]: value as ManualFatigueState };
+                            });
+                            setResult(null);
+                          }}
+                        >
+                          <SelectTrigger data-testid="select-manual-muscle-fatigue" aria-label={`Manual fatigue estimate for ${selectedMuscle.name}`} className="h-10 rounded-lg border-white/10 bg-[#0b1119] text-xs">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="history">Use workout history</SelectItem>
+                            <SelectItem value="recent">Recently worked</SelectItem>
+                            <SelectItem value="partial">Partially rested</SelectItem>
+                            <SelectItem value="rested">Estimated rest window passed</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    ) : (
+                      <p className="text-[11px] leading-relaxed text-slate-400">Select a muscle on either map to add a temporary off-app fatigue estimate. Manual estimates clear when you close this planner.</p>
+                    )}
                   </div>
                   <div className="mt-3 flex flex-wrap gap-x-3 gap-y-2 rounded-xl border border-white/[.08] bg-[#0b1119] px-3 py-2.5 sm:gap-x-4">
                     {(["rested", "partial", "recent", "unknown", "no_history"] as MuscleRecoveryState[]).map((state) => (
@@ -272,6 +351,10 @@ export default function QuickWorkoutPlannerDialog() {
                         {state === "rested" ? "Estimated rest window passed" : state === "partial" ? "Partially rested" : state === "recent" ? "Recently worked" : state === "unknown" ? "Unclear from history" : "No mapped exposure"}
                       </span>
                     ))}
+                    <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold text-slate-300">
+                      <span className="h-2.5 w-2.5 rounded-sm ring-1 ring-white/15" style={{ backgroundColor: manualWorkoutOverlapColor }} />
+                      Logged + manual fatigue overlap
+                    </span>
                   </div>
                   {recovery.unmappedExerciseCount > 0 && (
                     <p data-testid="status-unmapped-muscle-history" className="mt-3 flex items-start gap-2 rounded-xl border border-amber-400/20 bg-amber-400/5 p-3 text-xs leading-relaxed text-amber-100">

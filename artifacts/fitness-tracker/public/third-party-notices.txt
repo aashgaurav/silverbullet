@@ -1,0 +1,16 @@
+Body Muscles
+Copyright 2024 Ivan Vulović
+
+This product includes software developed by Ivan Vulović.
+https://github.com/vulovix/body-muscles
+
+This distribution, @emmorts/body-muscles, is a modified version maintained by emmorts.
+https://github.com/emmorts/body-muscles
+Modifications are described in CHANGELOG.md.
+
+License: Apache-2.0. The complete license text is available at:
+https://www.apache.org/licenses/LICENSE-2.0
+
+The Body Muscles package's original NOTICE text is retained above. The package is
+used under Apache License 2.0; see the package source and license for full terms:
+https://github.com/emmorts/body-muscles/blob/main/LICENSE
