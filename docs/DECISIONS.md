@@ -1,5 +1,14 @@
 # Decision Records
 
+## D-019 - Reuse the Quick Workout anatomy atlas (S-20261223, T134)
+
+- **Context:** The Body comparison map used block-like figures that did not clearly distinguish front and back views or male and female anatomy.
+- **Options considered:** Continue refining the separate block-style illustration, or use the detailed anatomy atlas already used by Quick Workout as a shared visual base.
+- **Decision:** Use the Quick Workout atlas for distinct anterior and posterior Body maps, add profile-specific silhouette proportions, and keep the map focused on the circumference areas it can represent.
+- **Reasoning:** The user asked to use the Quick Workout anatomy view as the base, with less granular detail, and later approved the final female silhouette and ponytail treatment.
+- **Consequences:** The Body map reuses the same licensed anatomy asset as Quick Workout. Color highlights show relative circumference change and remain proxies, not direct measures of muscle mass.
+- **Status:** Accepted (S-20261223, T134).
+
 ## D-016 - Show rest days in generated weekly schedules (S-20261223, T125)
 
 - **Context:** Generated plans listed workout sessions without showing how workout and rest days should be distributed across a week.

@@ -2,7 +2,7 @@
 
 ## S-20261223 - Draft
 
-**Summary:** Draft for the current CERT batch. It carries forward exercise filtering, release-process documentation, the pre-release docket, and the goal-based planner, with time-aware planning, selectable exercise variety, and recovery-aware quick workouts. The batch has not been released.
+**Summary:** Draft for the current CERT batch. It carries forward exercise filtering, release-process documentation, the pre-release docket, and the goal-based planner, with time-aware planning, selectable exercise variety, recovery-aware quick workouts, and an atlas-based Body progress map. The batch has not been released.
 
 ### Added
 
@@ -17,6 +17,7 @@
 ### Changed
 
 - T51 Filter exercises by gym equipment — Exercise search respects the selected gym equipment, with an option to clear the gym filter or create a custom exercise when no match exists. The user validated this task.
+- T134 Refine heatmap — Replaced the block-style Body comparison with front and back atlas views using profile-specific silhouettes. The user retested and approved the final ponytail color and placement; highlighted circumference changes remain proxies, not direct measures of muscle mass.
 
 ### Fixed
 
@@ -27,10 +28,12 @@
 - Shared planner and routine-order tests passed (17 tests); shared-library, API, web, and mobile typechecks passed.
 - Planner tests passed (10 tests), including a Body pump regression where the selected muscle has worse recovery than other groups; shared-library and web typechecks passed.
 - User testing found saved High variety routines interleaving week blocks; the ordering fix was retested and accepted. Rest-day scheduling is awaiting user validation.
+- Release-readiness reruns passed: quick-workout planner tests (12), workout planning/routine-order/Body heatmap tests (24), quick-workout recovery-map tests (4), and the web typecheck. The production web build also passed with existing sourcemap and large-chunk warnings.
+- The user retested and approved T134's final Body map silhouette, ponytail color, and placement; the six focused Body heatmap tests passed.
 - The full workspace typecheck still reports `scripts` package errors in the profile-age test imports; the shared libraries and web app pass their focused typechecks.
 - The API integration test for saving and validating High variety routines was not run.
 - The signed-in Workout Log could not be visually verified in preview because the browser showed the sign-in page.
-- Task #51 was user-validated. The user confirmed plan saving works after the development database schema was synced. Tasks #117, #120, #125, #129, #130, #133, and #139 still need sprint-level review and sign-off.
+- Tasks #51 and #134 were user-validated. The user confirmed plan saving works after the development database schema was synced. Tasks #117, #120, #125, #129, #130, #133, #139, and #145 still need their remaining validation and sprint-level sign-off.
 
 ## S-20261221 - Released 2026-12-21 (tag S-20261221)
 
