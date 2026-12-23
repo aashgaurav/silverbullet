@@ -128,21 +128,13 @@ function addFemaleHair(svg: SVGSVGElement, anterior: boolean): void {
   ponytail.setAttribute(
     "d",
     anterior
-      ? "M19.5 6.8 C21 6.5 22.5 7.2 23.4 8.8 C24.2 10.1 24.4 11.5 25.3 12.7 C26.1 13.7 27 14.5 27.3 15.5 C27.5 16.2 27 16.6 26.3 16.5 C24.7 16.2 23.6 15.4 23 14.3 C22.3 13.2 22 11.9 21.3 10.8 C20.5 9.6 19.9 8.3 19.5 6.8 Z"
-      : "M55.6 7.4 C57.1 6.9 58.4 7.6 59.4 8.8 C60.3 9.8 60.7 10.9 61.7 11.9 C62.7 12.8 64.1 13.2 64.7 14 C64.9 14.5 64.5 14.6 63.9 14.5 C62.8 14.3 62.1 13.6 61.6 12.8 C60.9 11.8 60.2 10.7 59.1 9.7 C58.1 8.8 56.9 8.2 55.6 7.4 Z",
+      ? "M20.5 7.2 C21.8 7 23 7.8 23.6 9 C24.4 10.4 24.2 11.7 25.2 12.7 C26.2 13.7 27 14.8 27.3 15.5 C25.8 15.8 24.4 15.2 23.5 14.2 C22.7 13.3 22.8 12.1 22.1 10.9 C21.4 9.8 20.8 8.6 20.5 7.2 Z"
+      : "M61.1 7.2 C62.2 7.1 63.1 7.8 63.6 8.8 C64.2 10 64.2 11.2 64.7 12 C64.9 13 64.8 13.7 64.9 14.2 C63.5 14.5 62.4 14 61.8 13.1 C61.2 12.2 61.7 11.1 61.4 10.1 C61.3 9.3 61.1 8.3 61.1 7.2 Z",
   );
   ponytail.style.fill = headFill;
   ponytail.style.fillOpacity = headFillOpacity;
   projection.appendChild(ponytail);
 
-  const tie = svg.ownerDocument.createElementNS(svgNamespace, "ellipse");
-  tie.setAttribute("cx", anterior ? "20.8" : "56.8");
-  tie.setAttribute("cy", anterior ? "7.4" : "7.7");
-  tie.setAttribute("rx", "0.95");
-  tie.setAttribute("ry", "0.68");
-  tie.style.fill = headFill;
-  tie.style.fillOpacity = headFillOpacity;
-  projection.appendChild(tie);
   hair.appendChild(projection);
 
   svg.insertBefore(hair, firstMuscle);
