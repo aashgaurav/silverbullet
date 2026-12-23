@@ -1,5 +1,14 @@
 # Decision Records
 
+## D-020 - Use a licensed SVG atlas for Quick workout recovery (S-20261223, T140)
+
+- **Context:** T140 requested a web Rive map with front and back muscle views, dynamic recovery colors, and redistribution rights. The reviewed Rive candidate lacked suitable front/back coloring and had restrictions on modifying or redistributing its asset.
+- **Options considered:** Use the reviewed Rive candidate with its missing capabilities and licensing limits, or use a free Apache-2.0 SVG anatomy atlas with front/back views and configurable region colors.
+- **Decision:** Use the SVG atlas for the Quick workout recovery map, with front/back views, selectable regions, accessible keyboard navigation, reduced-motion support, and a loading/runtime fallback.
+- **Reasoning:** The user explicitly accepted the SVG alternative after the difference from the requested Rive implementation and the candidate's limits were explained.
+- **Consequences:** The implementation is not Rive-based. The atlas license and attribution ship with the web app; workout recovery heuristics and saved history remain unchanged.
+- **Status:** Accepted (S-20261223, T140).
+
 ## D-019 - Reuse the Quick Workout anatomy atlas (S-20261223, T134)
 
 - **Context:** The Body comparison map used block-like figures that did not clearly distinguish front and back views or male and female anatomy.
