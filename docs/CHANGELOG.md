@@ -13,11 +13,14 @@
 - T130 Add recovery-aware quick workouts — Added history-informed, editable quick-workout suggestions with estimated muscle recovery and equipment compatibility. Awaiting user validation.
 - T133 Add exercise variety options to generated plans — Added random compatible exercise selection, non-overlapping routines within each week, Standard weekly routines, and High variety variants that rotate every two weeks. Saved High variety routines sort by week block and session order; the user retested and accepted the ordering.
 - T139 Add quick workout muscle focus — Body pump can balance the six show muscles or focus one; Strength offers checkboxes for all muscle groups; Full body, Energy, and Cardio do not expose muscle choices. Cardio suggestions now use compatible cardio machines when the selected setup includes machines. Kept the compact Quick workout button below Start Workout and above active-program routines. Awaiting final sprint review.
-- T145 Preserve Hypertrophy Muscle Focus — Kept at least one compatible exercise for the selected Body pump muscle when equipment and duration allow, while selecting remaining exercises by recovery and coverage. If no matching focus exercise is available, the draft explains the fallback. Retest pending.
 
 ### Changed
 
 - T51 Filter exercises by gym equipment — Exercise search respects the selected gym equipment, with an option to clear the gym filter or create a custom exercise when no match exists. The user validated this task.
+
+### Fixed
+
+- T145 Preserve Hypertrophy Muscle Focus — Kept at least one compatible exercise for the selected Body pump muscle when equipment and duration allow, while selecting remaining exercises by recovery and coverage. If no matching focus exercise is available, the draft explains the fallback. Retest pending.
 
 ### Testing and sign-off
 
