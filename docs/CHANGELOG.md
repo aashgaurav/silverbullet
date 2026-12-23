@@ -2,7 +2,7 @@
 
 ## S-20261223 - Draft
 
-**Summary:** Draft for the current CERT batch. It carries forward exercise filtering, release-process documentation, the pre-release docket, and the goal-based planner, with time-aware planning added in Task #129. The batch has not been released.
+**Summary:** Draft for the current CERT batch. It carries forward exercise filtering, release-process documentation, the pre-release docket, and the goal-based planner, with time-aware planning and selectable exercise variety. The batch has not been released.
 
 ### Added
 
@@ -10,6 +10,7 @@
 - T120 Maintain Pre-release Check Docket — Added a draft candidate list of verification tasks; the docket does not start or authorize those checks.
 - T125 Add a Goal-Based Workout Planner — Added guided web and mobile planning by training goal, weekly frequency, and compatible equipment. Awaiting user validation.
 - T129 Add Time-Aware Program Planning — Added a session-length input, estimated warm-up/work/rest/transitions, goal-aligned exercise and set scaling, and an opt-in compatible cardio block. Awaiting user validation.
+- T133 Add exercise variety options to generated plans — Added random compatible exercise selection, non-overlapping routines within each week, Standard weekly routines, and High variety variants that rotate every two weeks. Awaiting user validation.
 
 ### Changed
 
@@ -17,9 +18,10 @@
 
 ### Testing and sign-off
 
-- The shared workout-planner tests passed (8 tests); shared-library, web, and mobile typechecks passed.
+- The shared workout-planner tests passed (11 tests); shared-library, API, web, and mobile typechecks passed.
 - The full workspace typecheck still reports unrelated `scripts` package errors in the profile-age test imports.
-- Task #51 was user-validated. Tasks #117, #120, #125, and #129 still need sprint-level review and sign-off.
+- The API integration test for saving and validating High variety routines was added but could not be run because this workspace has no `tsx` test runner.
+- Task #51 was user-validated. The user confirmed plan saving works after the development database schema was synced. Tasks #117, #120, #125, #129, and #133 still need sprint-level review and sign-off.
 
 ## S-20261221 - Released 2026-12-21 (tag S-20261221)
 

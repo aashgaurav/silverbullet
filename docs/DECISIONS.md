@@ -1,5 +1,14 @@
 # Decision Records
 
+## D-015 - Generate distinct weekly routines by variety setting (S-20261223, T133)
+
+- **Context:** Generated plans were selecting the same first exercises repeatedly and did not let users choose how often routine lists should change.
+- **Options considered:** Keep the same generated routines for every user, or let the user choose a repeatable weekly pattern or rotating two-week blocks.
+- **Decision:** Randomly select equipment-compatible exercises, keep sessions within each week non-overlapping, and offer Standard routines that repeat weekly or High variety routines that change every two-week block.
+- **Reasoning:** The user requested both a Standard option that can repeat A/B/C through the mesocycle and a High variety option with distinct sessions and exercise-list changes every two weeks.
+- **Consequences:** High variety saves multiple labeled routines for the block; programs with too few compatible exercises cannot be generated at the requested variety. Users select the labeled routine to start; the planner does not automatically advance a calendar schedule.
+- **Status:** Draft — pending user validation.
+
 ## D-014 - Size generated routines to available session time (S-20261223, T129)
 
 - **Context:** Goal-based routines used fixed exercise counts and set prescriptions, so users with different available workout times received the same-sized plan.
