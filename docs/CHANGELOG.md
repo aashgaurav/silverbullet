@@ -28,7 +28,7 @@
 
 - Focused tests passed: quick-workout planner (12), workout planner (16), routine order (4), Body heatmap (6), Quick workout recovery map (4), and profile age (4). The full workspace typecheck passed. The production web build passed with existing sourcemap and large-chunk warnings.
 - The user retested and approved T134's final Body map silhouette, ponytail color, and placement; the six focused Body heatmap tests passed.
-- The user validated T51, T117, T120, T125, T129, T130, T133, T134, T139, and T145, and approved the SVG alternative for T140. The signed-in Quick workout map and Workout Log could not be visually verified in preview because the browser showed the sign-in page. The High variety API integration test was not run because the configured test database has not been confirmed. The user confirmed plan saving works after the development database schema was synced.
+- The user validated T51, T117, T120, T125, T129, T130, T133, T134, T139, and T145, and approved the SVG alternative for T140. The saved High variety API integration test passed against the confirmed development/test database. The signed-in Quick workout map and Workout Log could not be visually verified in preview because the browser showed the sign-in page. The user confirmed plan saving works after the development database schema was synced.
 
 ## S-20261221 - Released 2026-12-21 (tag S-20261221)
 
