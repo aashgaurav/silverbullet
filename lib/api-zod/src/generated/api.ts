@@ -323,6 +323,8 @@ export const ListProgramsResponseItem = zod.object({
   "isActive": zod.boolean(),
   "goal": zod.union([zod.literal('weight_loss'),zod.literal('muscle_gain'),zod.literal('muscle_maintenance'),zod.literal('muscle_endurance'),zod.literal('cardio_capacity'),zod.literal(null)]).nullish(),
   "mesocycleWeeks": zod.int().nullish(),
+  "exerciseVariety": zod.union([zod.literal('standard'),zod.literal('high'),zod.literal(null)]).nullish(),
+  "sessionMinutes": zod.int().nullish(),
   "equipmentContext": zod.union([zod.object({
   "setupType": zod.enum(['saved_profile', 'bodyweight', 'home_gym', 'full_commercial_gym']),
   "gymProfileId": zod.int().nullable(),
@@ -360,6 +362,8 @@ export const CreateProgramResponse = zod.object({
   "isActive": zod.boolean(),
   "goal": zod.union([zod.literal('weight_loss'),zod.literal('muscle_gain'),zod.literal('muscle_maintenance'),zod.literal('muscle_endurance'),zod.literal('cardio_capacity'),zod.literal(null)]).nullish(),
   "mesocycleWeeks": zod.int().nullish(),
+  "exerciseVariety": zod.union([zod.literal('standard'),zod.literal('high'),zod.literal(null)]).nullish(),
+  "sessionMinutes": zod.int().nullish(),
   "equipmentContext": zod.union([zod.object({
   "setupType": zod.enum(['saved_profile', 'bodyweight', 'home_gym', 'full_commercial_gym']),
   "gymProfileId": zod.int().nullable(),
@@ -385,6 +389,9 @@ export const createPlannedProgramBodyDaysPerWeekMax = 6;
 export const createPlannedProgramBodyMesocycleWeeksMin = 4;
 export const createPlannedProgramBodyMesocycleWeeksMax = 12;
 
+export const createPlannedProgramBodySessionMinutesMin = 15;
+export const createPlannedProgramBodySessionMinutesMax = 120;
+
 export const createPlannedProgramBodyRoutinesItemNameMin = 1;
 export const createPlannedProgramBodyRoutinesItemNameMax = 100;
 
@@ -404,6 +411,8 @@ export const CreatePlannedProgramBody = zod.object({
   "daysPerWeek": zod.int().min(createPlannedProgramBodyDaysPerWeekMin).max(createPlannedProgramBodyDaysPerWeekMax).describe('Generated plans support at most six workout sessions per week so each schedule includes a full rest day.'),
   "goal": zod.enum(['weight_loss', 'muscle_gain', 'muscle_maintenance', 'muscle_endurance', 'cardio_capacity']),
   "mesocycleWeeks": zod.int().min(createPlannedProgramBodyMesocycleWeeksMin).max(createPlannedProgramBodyMesocycleWeeksMax),
+  "exerciseVariety": zod.enum(['standard', 'high']).optional().describe('Exercise selection schedule for generated routines.'),
+  "sessionMinutes": zod.int().min(createPlannedProgramBodySessionMinutesMin).max(createPlannedProgramBodySessionMinutesMax).optional().describe('Planned duration for each generated session.'),
   "equipmentContext": zod.object({
   "setupType": zod.enum(['saved_profile', 'bodyweight', 'home_gym', 'full_commercial_gym']),
   "gymProfileId": zod.int().nullable(),
@@ -435,6 +444,8 @@ export const CreatePlannedProgramResponse = zod.object({
   "isActive": zod.boolean(),
   "goal": zod.union([zod.literal('weight_loss'),zod.literal('muscle_gain'),zod.literal('muscle_maintenance'),zod.literal('muscle_endurance'),zod.literal('cardio_capacity'),zod.literal(null)]).nullish(),
   "mesocycleWeeks": zod.int().nullish(),
+  "exerciseVariety": zod.union([zod.literal('standard'),zod.literal('high'),zod.literal(null)]).nullish(),
+  "sessionMinutes": zod.int().nullish(),
   "equipmentContext": zod.union([zod.object({
   "setupType": zod.enum(['saved_profile', 'bodyweight', 'home_gym', 'full_commercial_gym']),
   "gymProfileId": zod.int().nullable(),
@@ -458,6 +469,8 @@ export const GetProgramResponse = zod.object({
   "isActive": zod.boolean(),
   "goal": zod.union([zod.literal('weight_loss'),zod.literal('muscle_gain'),zod.literal('muscle_maintenance'),zod.literal('muscle_endurance'),zod.literal('cardio_capacity'),zod.literal(null)]).nullish(),
   "mesocycleWeeks": zod.int().nullish(),
+  "exerciseVariety": zod.union([zod.literal('standard'),zod.literal('high'),zod.literal(null)]).nullish(),
+  "sessionMinutes": zod.int().nullish(),
   "equipmentContext": zod.union([zod.object({
   "setupType": zod.enum(['saved_profile', 'bodyweight', 'home_gym', 'full_commercial_gym']),
   "gymProfileId": zod.int().nullable(),
@@ -488,6 +501,8 @@ export const UpdateProgramResponse = zod.object({
   "isActive": zod.boolean(),
   "goal": zod.union([zod.literal('weight_loss'),zod.literal('muscle_gain'),zod.literal('muscle_maintenance'),zod.literal('muscle_endurance'),zod.literal('cardio_capacity'),zod.literal(null)]).nullish(),
   "mesocycleWeeks": zod.int().nullish(),
+  "exerciseVariety": zod.union([zod.literal('standard'),zod.literal('high'),zod.literal(null)]).nullish(),
+  "sessionMinutes": zod.int().nullish(),
   "equipmentContext": zod.union([zod.object({
   "setupType": zod.enum(['saved_profile', 'bodyweight', 'home_gym', 'full_commercial_gym']),
   "gymProfileId": zod.int().nullable(),
@@ -2809,6 +2824,8 @@ export const ExportFitnessDataResponse = zod.object({
   "isActive": zod.boolean(),
   "goal": zod.union([zod.literal('weight_loss'),zod.literal('muscle_gain'),zod.literal('muscle_maintenance'),zod.literal('muscle_endurance'),zod.literal('cardio_capacity'),zod.literal(null)]).nullish(),
   "mesocycleWeeks": zod.int().nullish(),
+  "exerciseVariety": zod.union([zod.literal('standard'),zod.literal('high'),zod.literal(null)]).nullish(),
+  "sessionMinutes": zod.int().nullish(),
   "equipmentContext": zod.union([zod.object({
   "setupType": zod.enum(['saved_profile', 'bodyweight', 'home_gym', 'full_commercial_gym']),
   "gymProfileId": zod.int().nullable(),

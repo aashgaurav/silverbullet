@@ -5,6 +5,7 @@
  * SilverBullet API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { PlannedProgramInputExerciseVariety } from './plannedProgramInputExerciseVariety';
 import type { PlannedProgramInputGoal } from './plannedProgramInputGoal';
 import type { PlannedRoutineInput } from './plannedRoutineInput';
 import type { ProgramEquipmentContext } from './programEquipmentContext';
@@ -29,6 +30,14 @@ export interface PlannedProgramInput {
      * @maximum 12
      */
   mesocycleWeeks: number;
+  /** Exercise selection schedule for generated routines. */
+  exerciseVariety?: PlannedProgramInputExerciseVariety;
+  /**
+     * Planned duration for each generated session.
+     * @minimum 15
+     * @maximum 120
+     */
+  sessionMinutes?: number;
   equipmentContext: ProgramEquipmentContext;
   /**
      * @minItems 1

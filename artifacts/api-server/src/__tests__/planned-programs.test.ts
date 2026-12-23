@@ -32,6 +32,8 @@ function programInput(ids: number[], equipmentContext: Record<string, unknown> =
     daysPerWeek: 1,
     goal: "muscle_gain",
     mesocycleWeeks: 8,
+    exerciseVariety: "standard",
+    sessionMinutes: 35,
     equipmentContext,
     routines: [{
       name: "Full body A",
@@ -56,6 +58,18 @@ async function postPlan(body: unknown) {
     headers: { "content-type": "application/json" },
     body: JSON.stringify(body),
   });
+}
+
+async function getProgramRoutines(programId: number) {
+  const address = server?.address();
+  if (!address || typeof address === "string") throw new Error("Test server is not listening");
+  return fetch(`http://127.0.0.1:${address.port}/routines?programId=${programId}`);
+}
+
+async function getPrograms() {
+  const address = server?.address();
+  if (!address || typeof address === "string") throw new Error("Test server is not listening");
+  return fetch(`http://127.0.0.1:${address.port}/programs`);
 }
 
 test("planned programs save atomically, enforce ownership, and omit transient health answers", async () => {
@@ -105,10 +119,18 @@ test("planned programs save atomically, enforce ownership, and omit transient he
     programIds.push(saved.id);
     assert.equal(saved.goal, "muscle_gain");
     assert.equal(saved.mesocycleWeeks, 8);
+    assert.equal(saved.exerciseVariety, "standard");
+    assert.equal(saved.sessionMinutes, 35);
     assert.equal(saved.routineCount, 1);
     assert.equal("healthScreen" in saved, false);
     assert.equal("healthScreen" in saved.equipmentContext, false);
     assert.deepEqual(saved.equipmentContext.availableEquipment, ["bodyweight"]);
+    const listedProgramsResponse = await getPrograms();
+    assert.equal(listedProgramsResponse.status, 200);
+    const listedPrograms = await listedProgramsResponse.json() as Array<Record<string, any>>;
+    const listedSavedProgram = listedPrograms.find((item) => item.id === saved.id);
+    assert.equal(listedSavedProgram?.exerciseVariety, "standard");
+    assert.equal(listedSavedProgram?.sessionMinutes, 35);
 
     const programExport = await buildFitnessExport({ userId, category: "programs", format: "json" });
     assert.equal(programExport.kind, "json");
@@ -116,6 +138,8 @@ test("planned programs save atomically, enforce ownership, and omit transient he
       const exportedProgram = (programExport.payload.programs as Array<Record<string, any>>).find((item) => item.id === saved.id);
       assert.equal(exportedProgram?.goal, "muscle_gain");
       assert.equal(exportedProgram?.mesocycleWeeks, 8);
+      assert.equal(exportedProgram?.exerciseVariety, "standard");
+      assert.equal(exportedProgram?.sessionMinutes, 35);
       assert.deepEqual(exportedProgram?.equipmentContext?.availableEquipment, ["bodyweight"]);
     }
     const programsCsv = await buildFitnessExport({ userId, category: "programs", format: "csv" });
@@ -123,6 +147,8 @@ test("planned programs save atomically, enforce ownership, and omit transient he
     if (programsCsv.kind === "csv") {
       assert.match(programsCsv.csv, /muscle_gain/);
       assert.match(programsCsv.csv, /mesocycle_weeks/);
+      assert.match(programsCsv.csv, /exercise_variety/);
+      assert.match(programsCsv.csv, /session_minutes/);
       assert.match(programsCsv.csv, /equipment_context/);
     }
 
@@ -141,9 +167,10 @@ test("planned programs save atomically, enforce ownership, and omit transient he
     ];
     const highVarietyPayload = {
       ...programInput(ownedExerciseIds.slice(0, 3)),
+      exerciseVariety: "high",
       routines: routineExercises.map((ids, blockIndex) => ({
         name: `Full body ${String.fromCharCode(65 + blockIndex)}`,
-        dayOfWeek: `Weeks ${blockIndex * 2 + 1}–${blockIndex * 2 + 2} · Monday`,
+        dayOfWeek: `Weeks ${blockIndex * 2 + 1}–${blockIndex * 2 + 2} · Workout Day 1`,
         exercises: ids.map((exerciseId, order) => ({
           exerciseId,
           sets: 3,
@@ -158,11 +185,30 @@ test("planned programs save atomically, enforce ownership, and omit transient he
     const highVarietyProgram = await highVarietyResponse.json() as Record<string, any>;
     programIds.push(highVarietyProgram.id);
     assert.equal(highVarietyProgram.routineCount, 4);
+    assert.equal(highVarietyProgram.exerciseVariety, "high");
+    assert.equal(highVarietyProgram.sessionMinutes, 35);
     const highVarietyRoutines = await db.select().from(routinesTable).where(and(
       eq(routinesTable.programId, highVarietyProgram.id),
       eq(routinesTable.userId, userId),
     ));
     assert.equal(highVarietyRoutines.length, 4, "the API saves all two-week routine variants");
+    assert.deepEqual(
+      highVarietyRoutines.map((routine) => routine.dayOfWeek).sort(),
+      // Database ordering is not a contract; compare the saved phase labels.
+      ["Weeks 1–2 · Workout Day 1", "Weeks 3–4 · Workout Day 1", "Weeks 5–6 · Workout Day 1", "Weeks 7–8 · Workout Day 1"],
+      "every saved phase keeps its week range and session slot",
+    );
+    const routineResponse = await getProgramRoutines(highVarietyProgram.id);
+    assert.equal(routineResponse.status, 200);
+    const returnedRoutines = await routineResponse.json() as Array<Record<string, any>>;
+    assert.equal(returnedRoutines.length, 4, "all rotation variants remain available to start");
+    assert.ok(returnedRoutines.every((routine) => routine.exercises.length === 3));
+
+    const mismatchedVariety = await postPlan({
+      ...programInput(ownedExerciseIds.slice(0, 3)),
+      exerciseVariety: "high",
+    });
+    assert.equal(mismatchedVariety.status, 400, "the API rejects saved routines that do not match their declared variety");
 
     const repeatedWithinWeek = await postPlan({
       ...programInput(ownedExerciseIds.slice(0, 3)),

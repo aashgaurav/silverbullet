@@ -253,6 +253,17 @@ export const ProgramGoal = {
   cardio_capacity: 'cardio_capacity',
 } as const;
 
+/**
+ * @nullable
+ */
+export type ProgramExerciseVariety = typeof ProgramExerciseVariety[keyof typeof ProgramExerciseVariety] | null;
+
+
+export const ProgramExerciseVariety = {
+  standard: 'standard',
+  high: 'high',
+} as const;
+
 export type ProgramEquipmentContextSetupType = typeof ProgramEquipmentContextSetupType[keyof typeof ProgramEquipmentContextSetupType];
 
 
@@ -309,6 +320,10 @@ export interface Program {
   goal?: ProgramGoal;
   /** @nullable */
   mesocycleWeeks?: number | null;
+  /** @nullable */
+  exerciseVariety?: ProgramExerciseVariety;
+  /** @nullable */
+  sessionMinutes?: number | null;
   equipmentContext?: ProgramEquipmentContext | null;
   routineCount: number;
   createdAt: string;
@@ -342,6 +357,17 @@ export const PlannedProgramInputGoal = {
   muscle_maintenance: 'muscle_maintenance',
   muscle_endurance: 'muscle_endurance',
   cardio_capacity: 'cardio_capacity',
+} as const;
+
+/**
+ * Exercise selection schedule for generated routines.
+ */
+export type PlannedProgramInputExerciseVariety = typeof PlannedProgramInputExerciseVariety[keyof typeof PlannedProgramInputExerciseVariety];
+
+
+export const PlannedProgramInputExerciseVariety = {
+  standard: 'standard',
+  high: 'high',
 } as const;
 
 export interface RoutineExerciseInput {
@@ -391,6 +417,14 @@ export interface PlannedProgramInput {
      * @maximum 12
      */
   mesocycleWeeks: number;
+  /** Exercise selection schedule for generated routines. */
+  exerciseVariety?: PlannedProgramInputExerciseVariety;
+  /**
+     * Planned duration for each generated session.
+     * @minimum 15
+     * @maximum 120
+     */
+  sessionMinutes?: number;
   equipmentContext: ProgramEquipmentContext;
   /**
      * @minItems 1

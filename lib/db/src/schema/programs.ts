@@ -11,6 +11,8 @@ export const programsTable = pgTable("programs", {
   isActive: boolean("is_active").notNull().default(false),
   goal: text("goal"),
   mesocycleWeeks: integer("mesocycle_weeks"),
+  exerciseVariety: text("exercise_variety"),
+  sessionMinutes: integer("session_minutes"),
   equipmentContext: jsonb("equipment_context"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });

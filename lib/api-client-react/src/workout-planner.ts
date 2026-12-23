@@ -411,6 +411,15 @@ function sessionLetter(index: number): string {
   return label;
 }
 
+function everySessionChangesExerciseList(left: PlannerRoutine[], right: PlannerRoutine[]): boolean {
+  return left.length === right.length && left.every((routine, index) => {
+    const currentIds = routine.exercises.map((exercise) => exercise.exerciseId).sort((a, b) => a - b);
+    const previousIds = right[index].exercises.map((exercise) => exercise.exerciseId).sort((a, b) => a - b);
+    return currentIds.length !== previousIds.length
+      || currentIds.some((id, exerciseIndex) => id !== previousIds[exerciseIndex]);
+  });
+}
+
 export function buildWorkoutPlan(input: {
   goal: PlannerGoal;
   exerciseVariety?: PlannerExerciseVariety;
@@ -489,14 +498,13 @@ export function buildWorkoutPlan(input: {
   const sixWorkoutRecoveryNote = input.daysPerWeek === 6
     ? "With six workouts per week, rest days between workouts are recommended to allow muscles to recover. This schedule includes one full rest day; consider fewer sessions if you need more recovery."
     : "";
-  const routines = Array.from({ length: rotationCount }, (_, rotationIndex) => {
-    const offset = exerciseVariety === "high" ? rotationIndex % candidates.length : 0;
+  const buildRotation = (rotationIndex: number, offset: number): PlannerRoutine[] => {
     const rotatedCandidates = [...candidates.slice(offset), ...candidates.slice(0, offset)];
     const sessionPools = Array.from({ length: input.daysPerWeek }, () => [] as Exercise[]);
     rotatedCandidates.forEach((exercise, index) => sessionPools[index % input.daysPerWeek].push(exercise));
 
     const cardioOffset = exerciseVariety === "high" && selectedCardio.length
-      ? rotationIndex % selectedCardio.length
+      ? offset % selectedCardio.length
       : 0;
     const rotatedCardio = [...selectedCardio.slice(cardioOffset), ...selectedCardio.slice(0, cardioOffset)];
     const weekStart = rotationIndex * 2 + 1;
@@ -532,7 +540,44 @@ export function buildWorkoutPlan(input: {
         timeEstimate: estimateRoutineTime(prescriptions, input.sessionMinutes),
       };
     });
-  }).flat();
+  };
+
+  const routinePhases: PlannerRoutine[][] = [];
+  for (let rotationIndex = 0; rotationIndex < rotationCount; rotationIndex += 1) {
+    if (exerciseVariety === "standard" || rotationIndex === 0) {
+      routinePhases.push(buildRotation(rotationIndex, 0));
+      continue;
+    }
+
+    // Search cyclic offsets for a phase where every corresponding session
+    // changes its exercise list. If no offset can do that, do not pretend that
+    // a high-variety plan was created.
+    let nextPhase: PlannerRoutine[] | undefined;
+    for (let offset = 1; offset < candidates.length; offset += 1) {
+      const candidatePhase = buildRotation(rotationIndex, offset);
+      if (everySessionChangesExerciseList(candidatePhase, routinePhases[rotationIndex - 1])) {
+        nextPhase = candidatePhase;
+        break;
+      }
+    }
+    if (!nextPhase) {
+      return {
+        plan: null,
+        reason: "insufficient_variety",
+        availableExerciseCount: candidates.length + selectedCardio.length,
+        requiredExerciseCount,
+        compatibleCardioExerciseCount: compatibleCardioCount,
+      };
+    }
+    routinePhases.push(nextPhase);
+  }
+  const routines = routinePhases.flat();
+  const rotationSchedule = routinePhases.map((phase, rotationIndex) => {
+    const weekStart = rotationIndex * 2 + 1;
+    const weekEnd = Math.min(weekStart + 1, rule.weeks);
+    const slots = phase.map((routine) => routine.name.split(" ").at(-1)).join("/");
+    return `Weeks ${weekStart}–${weekEnd}: ${slots}`;
+  });
   return {
     plan: {
       goal: input.goal,
@@ -542,7 +587,7 @@ export function buildWorkoutPlan(input: {
       timeEstimateAssumptions: `Approximate estimate: ${WARMUP_MINUTES} minutes for warm-up, ${SECONDS_PER_REP} seconds per repetition, prescribed rest between sets, and ${TRANSITION_MINUTES} minute between exercises. Actual sessions vary by pace, setup, and individual rest needs.`,
       mesocycleWeeks: rule.weeks,
       mesocycleRationale: `${rule.weeks} weeks is a practical review interval selected for this goal, not an evidence-established optimal duration or a prediction of results.`,
-      weeklyStructure: `${input.daysPerWeek} ${input.daysPerWeek === 1 ? "workout" : "workouts"} per week. Weekly schedule: ${weeklySchedule.join(" · ")}. ${exerciseVariety === "high" ? `Exercise lists rotate every two weeks across ${rotationCount} blocks; sessions in each week use different exercises.` : "The same distinct weekly routines repeat through the training block."} ${sixWorkoutRecoveryNote}`.trim(),
+      weeklyStructure: `${input.daysPerWeek} ${input.daysPerWeek === 1 ? "workout" : "workouts"} per week. Weekly schedule: ${weeklySchedule.join(" · ")}. ${exerciseVariety === "high" ? `Exercise lists rotate every two weeks; sessions in each week use different exercises. ${rotationSchedule.join("; ")}.` : `The same distinct weekly routines repeat through the training block: ${routinePhases[0].map((routine) => routine.name.split(" ").at(-1)).join("/")}.`} ${sixWorkoutRecoveryNote}`.trim(),
       progression: rule.progression,
       recovery: `${input.daysPerWeek === 6 ? sixWorkoutRecoveryNote : "Use the listed rest days to support recovery."} Adjust or skip a session when you need more recovery. The planner does not adapt automatically to workout performance.`,
       routines,

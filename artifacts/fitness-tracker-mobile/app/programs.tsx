@@ -1,4 +1,12 @@
-import { goalLabel, orderProgramRoutines, useListPrograms, useListRoutines, useUpdateProgram } from "@workspace/api-client-react";
+import {
+  getProgramOverviewSummary,
+  getProgramRotationSchedule,
+  goalLabel,
+  orderProgramRoutines,
+  useListPrograms,
+  useListRoutines,
+  useUpdateProgram,
+} from "@workspace/api-client-react";
 import { Feather, MaterialCommunityIcons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import React, { useState } from "react";
@@ -83,8 +91,15 @@ function ProgramCard({
             {program.daysPerWeek} days/week · {program.routineCount} routines
             {program.goal ? ` · ${goalLabel(program.goal)}` : ""}
             {program.mesocycleWeeks ? ` · ${program.mesocycleWeeks}-week block` : ""}
-            {program.mesocycleWeeks ? ` · ${program.routineCount > program.daysPerWeek ? "High variety" : "Standard variety"}` : ""}
+            {program.mesocycleWeeks && !program.exerciseVariety
+              ? ` · ${program.routineCount > program.daysPerWeek ? "High variety" : "Standard variety"}`
+              : ""}
           </Text>
+          {program.exerciseVariety && (
+            <Text testID={`program-plan-summary-${program.id}`} style={[styles.cardMeta, { color: colors.mutedForeground }]}>
+              {getProgramOverviewSummary(program).join(" · ")}
+            </Text>
+          )}
         </View>
         <Feather
           name={isExpanded ? "chevron-up" : "chevron-down"}
@@ -97,6 +112,11 @@ function ProgramCard({
         <View
           style={[styles.routineList, { borderTopColor: colors.border }]}
         >
+          {program.exerciseVariety === "high" && getProgramRotationSchedule(routinesForProgram).map((phase) => (
+            <Text key={phase} style={[styles.cardMeta, { color: colors.primary, fontFamily: "Inter_600SemiBold" }]}>
+              {phase}
+            </Text>
+          ))}
           {routinesForProgram.map((routine: any, idx: number) => (
             <View
               key={routine.id}

@@ -7,6 +7,12 @@ export type { ExerciseSearchRecord } from "./exercise-search";
 export { matchesGymEquipment } from "./gym-equipment-filter";
 export { orderProgramRoutines } from "./program-routine-order";
 export {
+  formatProgramEquipment,
+  getLegacyProgramOverviewSummary,
+  getProgramOverviewSummary,
+  getProgramRotationSchedule,
+} from "./program-overview";
+export {
   buildWorkoutPlan,
   compatibleCardioExerciseCount,
   equipmentContextFromProfile,

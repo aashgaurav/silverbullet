@@ -17,6 +17,9 @@ import {
   getListExercisesQueryKey,
   goalLabel,
   orderProgramRoutines,
+  getLegacyProgramOverviewSummary,
+  getProgramOverviewSummary,
+  getProgramRotationSchedule,
 } from "@workspace/api-client-react";
 import type { Exercise } from "@workspace/api-client-react";
 import { fromMetricDistance, fromMetricWeight, getDistanceUnit, getWeightUnit, toMetricDistance, toMetricWeight } from "@workspace/body-composition";
@@ -325,27 +328,28 @@ export default function Programs() {
                     <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest">Days</p>
                     <p className="font-black flex items-center gap-2"><CalendarDays className="h-4 w-4 text-primary" /> {program.daysPerWeek}/wk</p>
                   </div>
-                  {(program.goal || program.mesocycleWeeks || program.equipmentContext) && (
-                    <div className="mb-5 rounded-lg border border-primary/15 bg-primary/5 px-3 py-2 text-xs">
-                      <p className="font-bold uppercase tracking-wider text-primary">Plan details</p>
-                      <p className="mt-1 text-muted-foreground">
-                        {[
-                          program.goal ? goalLabel(program.goal) : null,
-                          program.mesocycleWeeks ? `${program.mesocycleWeeks}-week block` : null,
-                          program.mesocycleWeeks
-                            ? program.routineCount > program.daysPerWeek ? "High variety" : "Standard variety"
-                            : null,
-                          program.equipmentContext?.profileName
-                            ?? program.equipmentContext?.setupType?.replaceAll("_", " "),
-                        ].filter(Boolean).join(" · ")}
-                      </p>
-                    </div>
-                  )}
                   <div className="space-y-1">
                     <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest">Routines</p>
                     <p className="font-black flex items-center gap-2"><Dumbbell className="h-4 w-4 text-primary" /> {program.routineCount}</p>
                   </div>
                 </div>
+                {(program.exerciseVariety || program.goal || program.mesocycleWeeks || program.equipmentContext) && (
+                  <div data-testid={`program-plan-summary-${program.id}`} className="mb-5 rounded-lg border border-primary/15 bg-primary/5 px-3 py-2 text-xs">
+                    <p className="font-bold uppercase tracking-wider text-primary">Plan details</p>
+                    <p className="mt-1 text-muted-foreground">
+                      {(program.exerciseVariety
+                        ? getProgramOverviewSummary(program)
+                        : getLegacyProgramOverviewSummary(program)).join(" · ")}
+                    </p>
+                    {program.exerciseVariety === "high" && (
+                      <ul className="mt-2 space-y-1 font-semibold text-foreground" aria-label="Exercise rotation schedule">
+                        {getProgramRotationSchedule((routines ?? []).filter((routine) => routine.programId === program.id)).map((phase) => (
+                          <li key={phase}>{phase}</li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                )}
                 <div className="mb-5 space-y-2">
                   {orderProgramRoutines(
                     (routines ?? []).filter(routine => routine.programId === program.id),

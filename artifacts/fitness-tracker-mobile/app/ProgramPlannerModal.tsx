@@ -15,6 +15,7 @@ import {
   useListGymProfiles,
   getListProgramsQueryKey,
   getListRoutinesQueryKey,
+  formatProgramEquipment,
 } from "@workspace/api-client-react";
 import type {
   PlannerEquipment,
@@ -54,8 +55,8 @@ const setups: { value: PlannerSetupType; label: string }[] = [
 ];
 const frequencies = [1, 2, 3, 4, 5, 6];
 const exerciseVarieties: { value: PlannerExerciseVariety; label: string; description: string }[] = [
-  { value: "standard", label: "Standard", description: "Distinct sessions each week, reused through the program." },
-  { value: "high", label: "High variety", description: "Distinct sessions each week, with new exercise lists every two weeks." },
+  { value: "standard", label: "Standard", description: "Use distinct sessions each week, then repeat those routines through the program." },
+  { value: "high", label: "High variety", description: "Use distinct sessions each week and rotate exercise lists every two weeks." },
 ];
 const healthQuestions = [
   { key: "highBloodPressure", label: "Do you have high blood pressure?" },
@@ -194,6 +195,8 @@ export function ProgramPlannerModal({ onSaved }: { onSaved?: (programId: number)
         daysPerWeek,
         goal,
         mesocycleWeeks: planResult.plan.mesocycleWeeks,
+        exerciseVariety: planResult.plan.exerciseVariety,
+        sessionMinutes: planResult.plan.routines[0]?.timeEstimate.targetMinutes,
         equipmentContext,
         routines: planResult.plan.routines.map((routine) => ({
           name: routine.name,
@@ -291,20 +294,27 @@ export function ProgramPlannerModal({ onSaved }: { onSaved?: (programId: number)
                   )}
 
                   <Text style={[styles.sectionTitle, { color: colors.foreground }]}>Exercise variety</Text>
-                  <View style={styles.choiceWrap}>
+                  <View accessibilityRole="radiogroup" accessibilityLabel="Exercise variety" style={styles.choiceWrap}>
                     {exerciseVarieties.map((option) => (
-                      <Choice
+                      <Pressable
                         key={option.value}
-                        label={option.label}
-                        selected={exerciseVariety === option.value}
+                        accessibilityRole="radio"
+                        accessibilityState={{ selected: exerciseVariety === option.value }}
                         onPress={() => { setExerciseVariety(option.value); setPreview(false); }}
-                        colors={colors}
-                      />
+                        style={[
+                          styles.choice,
+                          {
+                            borderColor: exerciseVariety === option.value ? colors.primary : colors.border,
+                            backgroundColor: exerciseVariety === option.value ? `${colors.primary}18` : colors.card,
+                            minWidth: "100%",
+                          },
+                        ]}
+                      >
+                        <Text style={[styles.choiceText, { color: colors.foreground }]}>{option.label}</Text>
+                        <Text style={[styles.helper, { color: colors.mutedForeground }]}>{option.description}</Text>
+                      </Pressable>
                     ))}
                   </View>
-                  <Text style={[styles.helper, { color: colors.mutedForeground }]}>
-                    {exerciseVarieties.find((option) => option.value === exerciseVariety)?.description}
-                  </Text>
 
                   <Text style={[styles.sectionTitle, { color: colors.foreground }]}>Available equipment</Text>
                   <View style={styles.choiceWrap}>
@@ -411,12 +421,24 @@ export function ProgramPlannerModal({ onSaved }: { onSaved?: (programId: number)
                     </Text>
                   )}
                   {planResult?.reason === "insufficient_variety" && (
-                    <Text testID="insufficient-planner-variety" accessibilityRole="alert" style={[styles.errorText, { color: colors.destructive }]}>
-                      {exerciseVariety === "high"
-                        ? "High variety needs at least one more compatible exercise than the distinct weekly sessions, so it can rotate routines every two weeks."
-                        : "There are not enough compatible exercises to keep each weekly session distinct."}
-                      {" "}Enable more equipment, add compatible exercises, or choose fewer sessions.
-                    </Text>
+                    <View>
+                      <Text testID="insufficient-planner-variety" accessibilityRole="alert" style={[styles.errorText, { color: colors.destructive }]}>
+                        {exerciseVariety === "high"
+                          ? "High variety needs enough compatible exercises to give every session a different list in each two-week block."
+                          : "There are not enough compatible exercises to keep each weekly session distinct."}
+                        {" "}Enable more equipment, add compatible exercises, or choose fewer sessions.
+                      </Text>
+                      {exerciseVariety === "high" && (
+                        <Pressable
+                          testID="use-standard-variety"
+                          accessibilityRole="button"
+                          onPress={() => { setExerciseVariety("standard"); setPreview(false); }}
+                          style={[styles.secondaryButton, { borderColor: colors.border }]}
+                        >
+                          <Text style={[styles.secondaryButtonText, { color: colors.foreground }]}>Use Standard instead</Text>
+                        </Pressable>
+                      )}
+                    </View>
                   )}
                   <Pressable
                     testID="preview-program-plan"
@@ -434,6 +456,7 @@ export function ProgramPlannerModal({ onSaved }: { onSaved?: (programId: number)
                 <>
                   <Text style={[styles.helper, { color: colors.mutedForeground }]}>{goalLabel(goal)} · {planResult.plan.mesocycleWeeks} weeks · {daysPerWeek} sessions per week · {sessionMinutes} min per session</Text>
                   <Text style={[styles.helper, { color: colors.mutedForeground }]}>Exercise variety: {planResult.plan.exerciseVariety === "high" ? "High" : "Standard"}</Text>
+                  <Text style={[styles.helper, { color: colors.mutedForeground }]}>Equipment: {formatProgramEquipment(equipmentContext)}</Text>
                   <Text style={[styles.helper, { color: colors.mutedForeground }]}>{planResult.plan.mesocycleRationale}</Text>
                   <Text style={[styles.sectionTitle, { color: colors.foreground }]}>Program name</Text>
                   <TextInput

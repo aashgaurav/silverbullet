@@ -143,6 +143,8 @@ router.get("/programs", async (req, res): Promise<void> => {
     isActive: p.isActive,
     goal: p.goal ?? null,
     mesocycleWeeks: p.mesocycleWeeks ?? null,
+    exerciseVariety: p.exerciseVariety ?? null,
+    sessionMinutes: p.sessionMinutes ?? null,
     equipmentContext: p.equipmentContext ?? null,
     routineCount: countMap.get(p.id) ?? 0,
     createdAt: p.createdAt.toISOString(),
@@ -183,13 +185,14 @@ router.post("/programs/planned", async (req, res): Promise<void> => {
   }
   const standardRoutineCount = parsed.data.daysPerWeek;
   const highVarietyRoutineCount = parsed.data.daysPerWeek * Math.ceil(parsed.data.mesocycleWeeks / 2);
-  if (parsed.data.routines.length !== standardRoutineCount
-    && parsed.data.routines.length !== highVarietyRoutineCount) {
-    res.status(400).json({ error: "The planned routines must match either the weekly schedule or its two-week rotations." });
+  const exerciseVariety = parsed.data.exerciseVariety
+    ?? (parsed.data.routines.length === highVarietyRoutineCount ? "high" : "standard");
+  const expectedRoutineCount = exerciseVariety === "high" ? highVarietyRoutineCount : standardRoutineCount;
+  if (parsed.data.routines.length !== expectedRoutineCount) {
+    res.status(400).json({ error: "The planned routines must match the selected variety schedule." });
     return;
   }
-  const isHighVariety = parsed.data.routines.length === highVarietyRoutineCount
-    && highVarietyRoutineCount !== standardRoutineCount;
+  const isHighVariety = exerciseVariety === "high";
   for (let blockStart = 0; blockStart < parsed.data.routines.length; blockStart += parsed.data.daysPerWeek) {
     const block = parsed.data.routines.slice(blockStart, blockStart + parsed.data.daysPerWeek);
     const blockExerciseIds = block.flatMap((routine) => routine.exercises.map((exercise) => exercise.exerciseId));
@@ -287,6 +290,8 @@ router.post("/programs/planned", async (req, res): Promise<void> => {
       isActive: false,
       goal: parsed.data.goal,
       mesocycleWeeks: parsed.data.mesocycleWeeks,
+      exerciseVariety,
+      sessionMinutes: parsed.data.sessionMinutes ?? null,
       equipmentContext,
     }).returning();
     await tx.insert(routinesTable).values(parsed.data.routines.map((routine) => ({

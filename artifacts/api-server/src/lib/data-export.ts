@@ -392,6 +392,8 @@ export async function buildFitnessExport(params: {
       isActive: p.isActive,
       goal: p.goal ?? null,
       mesocycleWeeks: p.mesocycleWeeks ?? null,
+      exerciseVariety: p.exerciseVariety ?? null,
+      sessionMinutes: p.sessionMinutes ?? null,
       equipmentContext: p.equipmentContext ?? null,
       routineCount: routineCounts.get(p.id) ?? 0,
       createdAt: p.createdAt.toISOString(),
@@ -400,10 +402,11 @@ export async function buildFitnessExport(params: {
     payload.programs = serializedPrograms;
 
     if (format === "csv") {
-      const headers = ["id", "name", "description", "days_per_week", "is_active", "goal", "mesocycle_weeks", "equipment_context", "routine_count", "created_at"];
+      const headers = ["id", "name", "description", "days_per_week", "is_active", "goal", "mesocycle_weeks", "exercise_variety", "session_minutes", "equipment_context", "routine_count", "created_at"];
       const csvRows = serializedPrograms.map((p) => [
         csvCell(p.id), csvCell(p.name), csvCell(p.description), csvCell(p.daysPerWeek),
         csvCell(p.isActive), csvCell(p.goal), csvCell(p.mesocycleWeeks),
+        csvCell(p.exerciseVariety), csvCell(p.sessionMinutes),
         csvCell(p.equipmentContext ? JSON.stringify(p.equipmentContext) : ""),
         csvCell(p.routineCount), csvCell(p.createdAt),
       ]);

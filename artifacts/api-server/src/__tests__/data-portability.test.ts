@@ -441,6 +441,8 @@ async function runTests() {
     assert.equal(exportedPrograms[0].routineCount, 1);
     assert.equal(exportedPrograms[0].goal, "muscle_gain");
     assert.equal(exportedPrograms[0].mesocycleWeeks, 8);
+    assert.equal(exportedPrograms[0].exerciseVariety, null);
+    assert.equal(exportedPrograms[0].sessionMinutes, null);
     assert.deepEqual(exportedPrograms[0].equipmentContext, {
       setupType: "saved_profile",
       gymProfileId: 71,
@@ -457,6 +459,8 @@ async function runTests() {
     const programCsvRows = parseCsv(programsCsv.csv) as string[][];
     assert.ok(programCsvRows[0].includes("goal"));
     assert.ok(programCsvRows[0].includes("mesocycle_weeks"));
+    assert.ok(programCsvRows[0].includes("exercise_variety"));
+    assert.ok(programCsvRows[0].includes("session_minutes"));
     assert.ok(programCsvRows[0].includes("equipment_context"));
     assert.equal(programCsvRows[1][programCsvRows[0].indexOf("goal")], "muscle_gain");
 

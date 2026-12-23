@@ -1419,6 +1419,11 @@ components:
           enum: [weight_loss, muscle_gain, muscle_maintenance, muscle_endurance, cardio_capacity, null]
         mesocycleWeeks:
           type: ["integer", "null"]
+        exerciseVariety:
+          type: ["string", "null"]
+          enum: [standard, high, null]
+        sessionMinutes:
+          type: ["integer", "null"]
         equipmentContext:
           oneOf:
             - $ref: "#/components/schemas/ProgramEquipmentContext"
@@ -1496,6 +1501,15 @@ components:
           type: integer
           minimum: 4
           maximum: 12
+        exerciseVariety:
+          type: string
+          enum: [standard, high]
+          description: Exercise selection schedule for generated routines.
+        sessionMinutes:
+          type: integer
+          minimum: 15
+          maximum: 120
+          description: Planned duration for each generated session.
         equipmentContext:
           $ref: "#/components/schemas/ProgramEquipmentContext"
         routines:

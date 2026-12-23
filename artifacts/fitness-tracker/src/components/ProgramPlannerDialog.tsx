@@ -16,6 +16,7 @@ import {
   useListGymProfiles,
   getListProgramsQueryKey,
   getListRoutinesQueryKey,
+  formatProgramEquipment,
 } from "@workspace/api-client-react";
 import type {
   PlannedProgramInput,
@@ -102,6 +103,17 @@ export default function ProgramPlannerDialog() {
     () => gymProfiles?.find((profile) => String(profile.id) === gymProfileId),
     [gymProfiles, gymProfileId],
   );
+  const plannerEquipmentContext = useMemo(
+    () => setupType === "saved_profile" && selectedProfile
+      ? equipmentContextFromProfile(selectedProfile, equipment)
+      : {
+          setupType: setupType as Exclude<PlannerSetupType, "saved_profile">,
+          gymProfileId: null,
+          profileName: null,
+          availableEquipment: equipment,
+        },
+    [equipment, selectedProfile, setupType],
+  );
   const hasHealthFlag = hasHealthLimitation(health);
   const hasCompatibleCardio = goal !== "cardio_capacity"
     && compatibleCardioExerciseCount(equipment, exercises ?? []) >= Number(daysPerWeek);
@@ -154,21 +166,13 @@ export default function ProgramPlannerDialog() {
     if (!exercises || exercisesLoading || exercisesError) return;
     const frequency = Number(daysPerWeek);
     const duration = Number(sessionMinutes);
-    const context = setupType === "saved_profile" && selectedProfile
-      ? equipmentContextFromProfile(selectedProfile, equipment)
-      : {
-          setupType: setupType as Exclude<PlannerSetupType, "saved_profile">,
-          gymProfileId: null,
-          profileName: null,
-          availableEquipment: equipment,
-        };
     const result = buildWorkoutPlan({
       goal,
       exerciseVariety,
       daysPerWeek: frequency,
       sessionMinutes: duration,
       includeCardio,
-      equipmentContext: context,
+      equipmentContext: plannerEquipmentContext,
       exercises,
     });
     setPlanResult(result);
@@ -183,14 +187,6 @@ export default function ProgramPlannerDialog() {
   const savePlan = () => {
     if (!planResult?.plan || !programName.trim()) return;
     const plan = planResult.plan;
-    const context = setupType === "saved_profile" && selectedProfile
-      ? equipmentContextFromProfile(selectedProfile, equipment)
-      : {
-          setupType: setupType as Exclude<PlannerSetupType, "saved_profile">,
-          gymProfileId: null,
-          profileName: null,
-          availableEquipment: equipment,
-        };
     // Deliberately construct only the PlannedProgramInput contract. Health answers stay local.
     const payload: PlannedProgramInput = {
       name: programName.trim(),
@@ -198,7 +194,9 @@ export default function ProgramPlannerDialog() {
       daysPerWeek: plan.daysPerWeek,
       goal: plan.goal,
       mesocycleWeeks: plan.mesocycleWeeks,
-      equipmentContext: context,
+      exerciseVariety: plan.exerciseVariety,
+      sessionMinutes: plan.routines[0]?.timeEstimate.targetMinutes,
+      equipmentContext: plannerEquipmentContext,
       routines: plan.routines.map((routine) => ({
         name: routine.name,
         dayOfWeek: routine.dayOfWeek,
@@ -304,12 +302,31 @@ export default function ProgramPlannerDialog() {
               </section>
 
               <section className="space-y-2">
-                <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground" htmlFor="planner-exercise-variety">Exercise variety</label>
-                <Select value={exerciseVariety} onValueChange={(value) => { setExerciseVariety(value as PlannerExerciseVariety); setPlanResult(null); }}>
-                  <SelectTrigger id="planner-exercise-variety" data-testid="select-planner-exercise-variety"><SelectValue /></SelectTrigger>
-                  <SelectContent>{exerciseVarieties.map((option) => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}</SelectContent>
-                </Select>
-                <p className="text-xs leading-relaxed text-muted-foreground">{exerciseVarieties.find((option) => option.value === exerciseVariety)?.description}</p>
+                <fieldset className="space-y-2">
+                  <legend className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Exercise variety</legend>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {exerciseVarieties.map((option) => (
+                      <label
+                        key={option.value}
+                        className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 ${exerciseVariety === option.value ? "border-primary bg-primary/5" : "border-border/70 bg-card"}`}
+                      >
+                        <input
+                          type="radio"
+                          name="planner-exercise-variety"
+                          data-testid={`radio-planner-variety-${option.value}`}
+                          value={option.value}
+                          checked={exerciseVariety === option.value}
+                          onChange={() => { setExerciseVariety(option.value); setPlanResult(null); }}
+                          className="mt-1 accent-primary"
+                        />
+                        <span>
+                          <span className="block text-sm font-bold">{option.label}</span>
+                          <span className="mt-1 block text-xs leading-relaxed text-muted-foreground">{option.description}</span>
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
               </section>
 
               <section className="space-y-3 rounded-xl border border-border/70 bg-card p-4 sm:p-5">
@@ -436,10 +453,22 @@ export default function ProgramPlannerDialog() {
                   <p className="font-bold">Not enough compatible exercises for this variety setting</p>
                   <p className="mt-1 text-muted-foreground">
                     {exerciseVariety === "high"
-                      ? "High variety needs at least one additional compatible exercise beyond the distinct weekly sessions so it can change the routines between two-week blocks."
+                      ? "High variety needs enough compatible exercises to give every session a different list in each two-week block."
                       : "This schedule needs enough compatible exercises to keep all sessions distinct within the week."}
                     {" "}Select more equipment, add compatible exercises to your library, or choose fewer sessions. No plan has been created.
                   </p>
+                  {exerciseVariety === "high" && (
+                    <Button
+                      type="button"
+                      data-testid="button-use-standard-variety"
+                      variant="outline"
+                      size="sm"
+                      className="mt-3"
+                      onClick={() => { setExerciseVariety("standard"); setPlanResult(null); }}
+                    >
+                      Use Standard instead
+                    </Button>
+                  )}
                 </div>
               )}
               {planResult?.reason === "frequency" && (
@@ -466,6 +495,9 @@ export default function ProgramPlannerDialog() {
                 <div className="rounded-xl bg-secondary/55 p-4"><p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Exercise variety</p><p className="mt-1 font-bold">{planResult.plan.exerciseVariety === "high" ? "High" : "Standard"}</p></div>
               </div>
               <p className="text-xs leading-relaxed text-muted-foreground">{planResult.plan.mesocycleRationale}</p>
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                {sessionMinutes} min per session · {formatProgramEquipment(plannerEquipmentContext)}
+              </p>
               <section className="space-y-2 rounded-xl border border-primary/20 bg-primary/5 p-4">
                 <h3 className="text-sm font-bold">Weekly structure</h3>
                 <p className="text-sm leading-relaxed text-muted-foreground">{planResult.plan.weeklyStructure}</p>
