@@ -321,6 +321,16 @@ export const ListProgramsResponseItem = zod.object({
   "description": zod.string().nullish(),
   "daysPerWeek": zod.int(),
   "isActive": zod.boolean(),
+  "goal": zod.union([zod.literal('weight_loss'),zod.literal('muscle_gain'),zod.literal('muscle_maintenance'),zod.literal('muscle_endurance'),zod.literal('cardio_capacity'),zod.literal(null)]).nullish(),
+  "mesocycleWeeks": zod.int().nullish(),
+  "exerciseVariety": zod.union([zod.literal('standard'),zod.literal('high'),zod.literal(null)]).nullish(),
+  "sessionMinutes": zod.int().nullish(),
+  "equipmentContext": zod.union([zod.object({
+  "setupType": zod.enum(['saved_profile', 'bodyweight', 'home_gym', 'full_commercial_gym']),
+  "gymProfileId": zod.int().nullable(),
+  "profileName": zod.string().nullable(),
+  "availableEquipment": zod.array(zod.enum(['barbell', 'dumbbell', 'kettlebell', 'macebell', 'rings', 'bodyweight', 'bodyweight+weight', 'cable', 'machine', 'bands', 'trx', 'sandbag', 'plate', 'landmine', 'foam roller', 'mini band/glute loop', 'heavy bag', 'double-ended bag', 'cardio', 'other']))
+}),zod.null()]).optional(),
   "routineCount": zod.int(),
   "createdAt": zod.string()
 })
@@ -350,6 +360,98 @@ export const CreateProgramResponse = zod.object({
   "description": zod.string().nullish(),
   "daysPerWeek": zod.int(),
   "isActive": zod.boolean(),
+  "goal": zod.union([zod.literal('weight_loss'),zod.literal('muscle_gain'),zod.literal('muscle_maintenance'),zod.literal('muscle_endurance'),zod.literal('cardio_capacity'),zod.literal(null)]).nullish(),
+  "mesocycleWeeks": zod.int().nullish(),
+  "exerciseVariety": zod.union([zod.literal('standard'),zod.literal('high'),zod.literal(null)]).nullish(),
+  "sessionMinutes": zod.int().nullish(),
+  "equipmentContext": zod.union([zod.object({
+  "setupType": zod.enum(['saved_profile', 'bodyweight', 'home_gym', 'full_commercial_gym']),
+  "gymProfileId": zod.int().nullable(),
+  "profileName": zod.string().nullable(),
+  "availableEquipment": zod.array(zod.enum(['barbell', 'dumbbell', 'kettlebell', 'macebell', 'rings', 'bodyweight', 'bodyweight+weight', 'cable', 'machine', 'bands', 'trx', 'sandbag', 'plate', 'landmine', 'foam roller', 'mini band/glute loop', 'heavy bag', 'double-ended bag', 'cardio', 'other']))
+}),zod.null()]).optional(),
+  "routineCount": zod.int(),
+  "createdAt": zod.string()
+})
+
+
+/**
+ * @summary Create a goal-based program and its routines atomically
+ */
+export const createPlannedProgramBodyNameMin = 1;
+export const createPlannedProgramBodyNameMax = 100;
+
+export const createPlannedProgramBodyDescriptionMax = 2000;
+
+export const createPlannedProgramBodyDaysPerWeekMin = 1;
+export const createPlannedProgramBodyDaysPerWeekMax = 6;
+
+export const createPlannedProgramBodyMesocycleWeeksMin = 4;
+export const createPlannedProgramBodyMesocycleWeeksMax = 12;
+
+export const createPlannedProgramBodySessionMinutesMin = 15;
+export const createPlannedProgramBodySessionMinutesMax = 120;
+
+export const createPlannedProgramBodyRoutinesItemNameMin = 1;
+export const createPlannedProgramBodyRoutinesItemNameMax = 100;
+
+export const createPlannedProgramBodyRoutinesItemDayOfWeekMax = 40;
+
+export const createPlannedProgramBodyRoutinesItemExercisesMin = 1;
+export const createPlannedProgramBodyRoutinesItemExercisesMax = 30;
+
+export const createPlannedProgramBodyRoutinesMin = 1;
+export const createPlannedProgramBodyRoutinesMax = 36;
+
+
+
+export const CreatePlannedProgramBody = zod.object({
+  "name": zod.string().min(createPlannedProgramBodyNameMin).max(createPlannedProgramBodyNameMax),
+  "description": zod.string().max(createPlannedProgramBodyDescriptionMax).optional(),
+  "daysPerWeek": zod.int().min(createPlannedProgramBodyDaysPerWeekMin).max(createPlannedProgramBodyDaysPerWeekMax).describe('Generated plans support at most six workout sessions per week so each schedule includes a full rest day.'),
+  "goal": zod.enum(['weight_loss', 'muscle_gain', 'muscle_maintenance', 'muscle_endurance', 'cardio_capacity']),
+  "mesocycleWeeks": zod.int().min(createPlannedProgramBodyMesocycleWeeksMin).max(createPlannedProgramBodyMesocycleWeeksMax),
+  "exerciseVariety": zod.enum(['standard', 'high']).optional().describe('Exercise selection schedule for generated routines.'),
+  "sessionMinutes": zod.int().min(createPlannedProgramBodySessionMinutesMin).max(createPlannedProgramBodySessionMinutesMax).optional().describe('Planned duration for each generated session.'),
+  "equipmentContext": zod.object({
+  "setupType": zod.enum(['saved_profile', 'bodyweight', 'home_gym', 'full_commercial_gym']),
+  "gymProfileId": zod.int().nullable(),
+  "profileName": zod.string().nullable(),
+  "availableEquipment": zod.array(zod.enum(['barbell', 'dumbbell', 'kettlebell', 'macebell', 'rings', 'bodyweight', 'bodyweight+weight', 'cable', 'machine', 'bands', 'trx', 'sandbag', 'plate', 'landmine', 'foam roller', 'mini band/glute loop', 'heavy bag', 'double-ended bag', 'cardio', 'other']))
+}),
+  "routines": zod.array(zod.object({
+  "name": zod.string().min(createPlannedProgramBodyRoutinesItemNameMin).max(createPlannedProgramBodyRoutinesItemNameMax),
+  "dayOfWeek": zod.string().max(createPlannedProgramBodyRoutinesItemDayOfWeekMax).optional(),
+  "exercises": zod.array(zod.object({
+  "exerciseId": zod.int(),
+  "sets": zod.int(),
+  "reps": zod.string().optional(),
+  "weight": zod.number().optional(),
+  "restSeconds": zod.int().optional(),
+  "durationSeconds": zod.int().optional(),
+  "distanceKm": zod.number().optional(),
+  "notes": zod.string().optional(),
+  "order": zod.int()
+})).min(createPlannedProgramBodyRoutinesItemExercisesMin).max(createPlannedProgramBodyRoutinesItemExercisesMax)
+})).min(createPlannedProgramBodyRoutinesMin).max(createPlannedProgramBodyRoutinesMax)
+})
+
+export const CreatePlannedProgramResponse = zod.object({
+  "id": zod.int(),
+  "name": zod.string(),
+  "description": zod.string().nullish(),
+  "daysPerWeek": zod.int(),
+  "isActive": zod.boolean(),
+  "goal": zod.union([zod.literal('weight_loss'),zod.literal('muscle_gain'),zod.literal('muscle_maintenance'),zod.literal('muscle_endurance'),zod.literal('cardio_capacity'),zod.literal(null)]).nullish(),
+  "mesocycleWeeks": zod.int().nullish(),
+  "exerciseVariety": zod.union([zod.literal('standard'),zod.literal('high'),zod.literal(null)]).nullish(),
+  "sessionMinutes": zod.int().nullish(),
+  "equipmentContext": zod.union([zod.object({
+  "setupType": zod.enum(['saved_profile', 'bodyweight', 'home_gym', 'full_commercial_gym']),
+  "gymProfileId": zod.int().nullable(),
+  "profileName": zod.string().nullable(),
+  "availableEquipment": zod.array(zod.enum(['barbell', 'dumbbell', 'kettlebell', 'macebell', 'rings', 'bodyweight', 'bodyweight+weight', 'cable', 'machine', 'bands', 'trx', 'sandbag', 'plate', 'landmine', 'foam roller', 'mini band/glute loop', 'heavy bag', 'double-ended bag', 'cardio', 'other']))
+}),zod.null()]).optional(),
   "routineCount": zod.int(),
   "createdAt": zod.string()
 })
@@ -365,6 +467,16 @@ export const GetProgramResponse = zod.object({
   "description": zod.string().nullish(),
   "daysPerWeek": zod.int(),
   "isActive": zod.boolean(),
+  "goal": zod.union([zod.literal('weight_loss'),zod.literal('muscle_gain'),zod.literal('muscle_maintenance'),zod.literal('muscle_endurance'),zod.literal('cardio_capacity'),zod.literal(null)]).nullish(),
+  "mesocycleWeeks": zod.int().nullish(),
+  "exerciseVariety": zod.union([zod.literal('standard'),zod.literal('high'),zod.literal(null)]).nullish(),
+  "sessionMinutes": zod.int().nullish(),
+  "equipmentContext": zod.union([zod.object({
+  "setupType": zod.enum(['saved_profile', 'bodyweight', 'home_gym', 'full_commercial_gym']),
+  "gymProfileId": zod.int().nullable(),
+  "profileName": zod.string().nullable(),
+  "availableEquipment": zod.array(zod.enum(['barbell', 'dumbbell', 'kettlebell', 'macebell', 'rings', 'bodyweight', 'bodyweight+weight', 'cable', 'machine', 'bands', 'trx', 'sandbag', 'plate', 'landmine', 'foam roller', 'mini band/glute loop', 'heavy bag', 'double-ended bag', 'cardio', 'other']))
+}),zod.null()]).optional(),
   "routineCount": zod.int(),
   "createdAt": zod.string()
 })
@@ -387,6 +499,16 @@ export const UpdateProgramResponse = zod.object({
   "description": zod.string().nullish(),
   "daysPerWeek": zod.int(),
   "isActive": zod.boolean(),
+  "goal": zod.union([zod.literal('weight_loss'),zod.literal('muscle_gain'),zod.literal('muscle_maintenance'),zod.literal('muscle_endurance'),zod.literal('cardio_capacity'),zod.literal(null)]).nullish(),
+  "mesocycleWeeks": zod.int().nullish(),
+  "exerciseVariety": zod.union([zod.literal('standard'),zod.literal('high'),zod.literal(null)]).nullish(),
+  "sessionMinutes": zod.int().nullish(),
+  "equipmentContext": zod.union([zod.object({
+  "setupType": zod.enum(['saved_profile', 'bodyweight', 'home_gym', 'full_commercial_gym']),
+  "gymProfileId": zod.int().nullable(),
+  "profileName": zod.string().nullable(),
+  "availableEquipment": zod.array(zod.enum(['barbell', 'dumbbell', 'kettlebell', 'macebell', 'rings', 'bodyweight', 'bodyweight+weight', 'cable', 'machine', 'bands', 'trx', 'sandbag', 'plate', 'landmine', 'foam roller', 'mini band/glute loop', 'heavy bag', 'double-ended bag', 'cardio', 'other']))
+}),zod.null()]).optional(),
   "routineCount": zod.int(),
   "createdAt": zod.string()
 })
@@ -2700,6 +2822,16 @@ export const ExportFitnessDataResponse = zod.object({
   "description": zod.string().nullish(),
   "daysPerWeek": zod.int(),
   "isActive": zod.boolean(),
+  "goal": zod.union([zod.literal('weight_loss'),zod.literal('muscle_gain'),zod.literal('muscle_maintenance'),zod.literal('muscle_endurance'),zod.literal('cardio_capacity'),zod.literal(null)]).nullish(),
+  "mesocycleWeeks": zod.int().nullish(),
+  "exerciseVariety": zod.union([zod.literal('standard'),zod.literal('high'),zod.literal(null)]).nullish(),
+  "sessionMinutes": zod.int().nullish(),
+  "equipmentContext": zod.union([zod.object({
+  "setupType": zod.enum(['saved_profile', 'bodyweight', 'home_gym', 'full_commercial_gym']),
+  "gymProfileId": zod.int().nullable(),
+  "profileName": zod.string().nullable(),
+  "availableEquipment": zod.array(zod.enum(['barbell', 'dumbbell', 'kettlebell', 'macebell', 'rings', 'bodyweight', 'bodyweight+weight', 'cable', 'machine', 'bands', 'trx', 'sandbag', 'plate', 'landmine', 'foam roller', 'mini band/glute loop', 'heavy bag', 'double-ended bag', 'cardio', 'other']))
+}),zod.null()]).optional(),
   "routineCount": zod.int(),
   "createdAt": zod.string()
 })).optional(),

@@ -237,6 +237,14 @@ async function runTests() {
       description: "4-day upper/lower split",
       daysPerWeek: 4,
       isActive: true,
+      goal: "muscle_gain",
+      mesocycleWeeks: 8,
+      equipmentContext: {
+        setupType: "saved_profile",
+        gymProfileId: 71,
+        profileName: "User A Home Gym",
+        availableEquipment: ["dumbbell", "bodyweight"],
+      },
     }).returning();
     cleanupIds.programs.push(progA.id);
 
@@ -431,6 +439,30 @@ async function runTests() {
     assert.equal(exportedPrograms[0].daysPerWeek, 4);
     assert.equal(exportedPrograms[0].isActive, true);
     assert.equal(exportedPrograms[0].routineCount, 1);
+    assert.equal(exportedPrograms[0].goal, "muscle_gain");
+    assert.equal(exportedPrograms[0].mesocycleWeeks, 8);
+    assert.equal(exportedPrograms[0].exerciseVariety, null);
+    assert.equal(exportedPrograms[0].sessionMinutes, null);
+    assert.deepEqual(exportedPrograms[0].equipmentContext, {
+      setupType: "saved_profile",
+      gymProfileId: 71,
+      profileName: "User A Home Gym",
+      availableEquipment: ["dumbbell", "bodyweight"],
+    });
+
+    const programsCsv = await buildFitnessExport({
+      userId: userA,
+      category: "programs",
+      format: "csv",
+    });
+    if (programsCsv.kind !== "csv") throw new Error("Expected a CSV programs export");
+    const programCsvRows = parseCsv(programsCsv.csv) as string[][];
+    assert.ok(programCsvRows[0].includes("goal"));
+    assert.ok(programCsvRows[0].includes("mesocycle_weeks"));
+    assert.ok(programCsvRows[0].includes("exercise_variety"));
+    assert.ok(programCsvRows[0].includes("session_minutes"));
+    assert.ok(programCsvRows[0].includes("equipment_context"));
+    assert.equal(programCsvRows[1][programCsvRows[0].indexOf("goal")], "muscle_gain");
 
     const exportedRoutines = allExportA.payload.routines as any[];
     assert.equal(exportedRoutines.length, 1);

@@ -239,6 +239,76 @@ export interface ExerciseUpdate {
   videoUrl?: string;
 }
 
+/**
+ * @nullable
+ */
+export type ProgramGoal = typeof ProgramGoal[keyof typeof ProgramGoal] | null;
+
+
+export const ProgramGoal = {
+  weight_loss: 'weight_loss',
+  muscle_gain: 'muscle_gain',
+  muscle_maintenance: 'muscle_maintenance',
+  muscle_endurance: 'muscle_endurance',
+  cardio_capacity: 'cardio_capacity',
+} as const;
+
+/**
+ * @nullable
+ */
+export type ProgramExerciseVariety = typeof ProgramExerciseVariety[keyof typeof ProgramExerciseVariety] | null;
+
+
+export const ProgramExerciseVariety = {
+  standard: 'standard',
+  high: 'high',
+} as const;
+
+export type ProgramEquipmentContextSetupType = typeof ProgramEquipmentContextSetupType[keyof typeof ProgramEquipmentContextSetupType];
+
+
+export const ProgramEquipmentContextSetupType = {
+  saved_profile: 'saved_profile',
+  bodyweight: 'bodyweight',
+  home_gym: 'home_gym',
+  full_commercial_gym: 'full_commercial_gym',
+} as const;
+
+export type ProgramEquipmentContextAvailableEquipmentItem = typeof ProgramEquipmentContextAvailableEquipmentItem[keyof typeof ProgramEquipmentContextAvailableEquipmentItem];
+
+
+export const ProgramEquipmentContextAvailableEquipmentItem = {
+  barbell: 'barbell',
+  dumbbell: 'dumbbell',
+  kettlebell: 'kettlebell',
+  macebell: 'macebell',
+  rings: 'rings',
+  bodyweight: 'bodyweight',
+  'bodyweight+weight': 'bodyweight+weight',
+  cable: 'cable',
+  machine: 'machine',
+  bands: 'bands',
+  trx: 'trx',
+  sandbag: 'sandbag',
+  plate: 'plate',
+  landmine: 'landmine',
+  foam_roller: 'foam roller',
+  'mini_band/glute_loop': 'mini band/glute loop',
+  heavy_bag: 'heavy bag',
+  'double-ended_bag': 'double-ended bag',
+  cardio: 'cardio',
+  other: 'other',
+} as const;
+
+export interface ProgramEquipmentContext {
+  setupType: ProgramEquipmentContextSetupType;
+  /** @nullable */
+  gymProfileId: number | null;
+  /** @nullable */
+  profileName: string | null;
+  availableEquipment: ProgramEquipmentContextAvailableEquipmentItem[];
+}
+
 export interface Program {
   id: number;
   name: string;
@@ -246,6 +316,15 @@ export interface Program {
   description?: string | null;
   daysPerWeek: number;
   isActive: boolean;
+  /** @nullable */
+  goal?: ProgramGoal;
+  /** @nullable */
+  mesocycleWeeks?: number | null;
+  /** @nullable */
+  exerciseVariety?: ProgramExerciseVariety;
+  /** @nullable */
+  sessionMinutes?: number | null;
+  equipmentContext?: ProgramEquipmentContext | null;
   routineCount: number;
   createdAt: string;
 }
@@ -267,6 +346,91 @@ export interface ProgramUpdate {
   description?: string;
   daysPerWeek?: number;
   isActive?: boolean;
+}
+
+export type PlannedProgramInputGoal = typeof PlannedProgramInputGoal[keyof typeof PlannedProgramInputGoal];
+
+
+export const PlannedProgramInputGoal = {
+  weight_loss: 'weight_loss',
+  muscle_gain: 'muscle_gain',
+  muscle_maintenance: 'muscle_maintenance',
+  muscle_endurance: 'muscle_endurance',
+  cardio_capacity: 'cardio_capacity',
+} as const;
+
+/**
+ * Exercise selection schedule for generated routines.
+ */
+export type PlannedProgramInputExerciseVariety = typeof PlannedProgramInputExerciseVariety[keyof typeof PlannedProgramInputExerciseVariety];
+
+
+export const PlannedProgramInputExerciseVariety = {
+  standard: 'standard',
+  high: 'high',
+} as const;
+
+export interface RoutineExerciseInput {
+  exerciseId: number;
+  sets: number;
+  reps?: string;
+  weight?: number;
+  restSeconds?: number;
+  durationSeconds?: number;
+  distanceKm?: number;
+  notes?: string;
+  order: number;
+}
+
+export interface PlannedRoutineInput {
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
+  name: string;
+  /** @maxLength 40 */
+  dayOfWeek?: string;
+  /**
+     * @minItems 1
+     * @maxItems 30
+     */
+  exercises: RoutineExerciseInput[];
+}
+
+export interface PlannedProgramInput {
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
+  name: string;
+  /** @maxLength 2000 */
+  description?: string;
+  /**
+     * Generated plans support at most six workout sessions per week so each schedule includes a full rest day.
+     * @minimum 1
+     * @maximum 6
+     */
+  daysPerWeek: number;
+  goal: PlannedProgramInputGoal;
+  /**
+     * @minimum 4
+     * @maximum 12
+     */
+  mesocycleWeeks: number;
+  /** Exercise selection schedule for generated routines. */
+  exerciseVariety?: PlannedProgramInputExerciseVariety;
+  /**
+     * Planned duration for each generated session.
+     * @minimum 15
+     * @maximum 120
+     */
+  sessionMinutes?: number;
+  equipmentContext: ProgramEquipmentContext;
+  /**
+     * @minItems 1
+     * @maxItems 36
+     */
+  routines: PlannedRoutineInput[];
 }
 
 export interface RoutineExercise {
@@ -297,18 +461,6 @@ export interface Routine {
   dayOfWeek?: string | null;
   exercises: RoutineExercise[];
   createdAt: string;
-}
-
-export interface RoutineExerciseInput {
-  exerciseId: number;
-  sets: number;
-  reps?: string;
-  weight?: number;
-  restSeconds?: number;
-  durationSeconds?: number;
-  distanceKm?: number;
-  notes?: string;
-  order: number;
 }
 
 export interface RoutineInput {

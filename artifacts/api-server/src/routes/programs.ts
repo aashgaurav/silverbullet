@@ -1,7 +1,8 @@
 import { Router, type IRouter } from "express";
 import { and, eq, inArray, count, isNull, or } from "drizzle-orm";
-import { db, exercisesTable, programsTable, routinesTable } from "@workspace/db";
+import { db, exercisesTable, gymEquipmentItemsTable, gymProfilesTable, programsTable, routinesTable } from "@workspace/db";
 import {
+  CreatePlannedProgramBody,
   CreateProgramBody,
   UpdateProgramBody,
   GetProgramParams,
@@ -23,6 +24,61 @@ import {
 import type { RoutineExercise } from "./types";
 
 const router: IRouter = Router();
+
+const equipmentPresets = {
+  bodyweight: ["bodyweight"],
+  home_gym: ["bodyweight", "dumbbell", "kettlebell", "bands", "trx", "cardio"],
+  full_commercial_gym: [
+    "bodyweight", "barbell", "dumbbell", "kettlebell", "cable", "machine",
+    "rings", "bands", "trx", "plate", "landmine", "cardio",
+  ],
+} as const;
+
+function normalizeEquipment(value: string) {
+  return value.toLocaleLowerCase().replace(/[_-]+/g, " ").replace(/[^\p{L}\p{N}+/\s]/gu, " ").replace(/\s+/g, " ").trim();
+}
+
+function equipmentIsCompatible(exercise: typeof exercisesTable.$inferSelect, available: Set<string>) {
+  const requirements = [exercise.primaryEquipment, exercise.equipment]
+    .filter((value): value is string => typeof value === "string" && value.trim().length > 0)
+    .flatMap((value) => value.split(/[,;/|]+/))
+    .map(normalizeEquipment)
+    .filter(Boolean);
+  if (!requirements.length) return false;
+  if (requirements.some((required) => ["bodyweight", "no equipment", "none"].includes(required))) {
+    return available.has("bodyweight");
+  }
+  const aliases: Record<string, string[]> = {
+    dumbbells: ["dumbbell"],
+    "weight machine": ["machine"],
+    "resistance band": ["bands", "mini band/glute loop"],
+    "exercise bike": ["cardio"],
+    treadmill: ["cardio"],
+    "rowing machine": ["cardio"],
+    "pull up bar": ["bodyweight"],
+    "pull up": ["bodyweight"],
+  };
+  return requirements.some((required) => {
+    if (aliases[required]?.some((category) => available.has(category))) return true;
+    return [...available].some((category) => required === category || required.includes(category) || category.includes(required));
+  });
+}
+
+function prescriptionMatchesModality(exercise: typeof exercisesTable.$inferSelect, prescription: {
+  reps?: string;
+  durationSeconds?: number;
+  distanceKm?: number;
+}) {
+  const modality = exercise.modality;
+  if (["strength", "power", "hypertrophy"].includes(modality)) {
+    return Boolean(prescription.reps) && prescription.durationSeconds === undefined && prescription.distanceKm === undefined;
+  }
+  return ["timed", "hiit", "cardio", "yoga", "stretching"].includes(modality)
+    && Number.isInteger(prescription.durationSeconds)
+    && (prescription.durationSeconds ?? 0) > 0
+    && prescription.reps === undefined
+    && (modality === "cardio" || prescription.distanceKm === undefined);
+}
 
 async function normalizeRoutineExercises<T extends { exercises: unknown }>(routines: T[], userId: string) {
   const exerciseItems = routines.flatMap((routine) => Array.isArray(routine.exercises) ? routine.exercises : [])
@@ -85,6 +141,11 @@ router.get("/programs", async (req, res): Promise<void> => {
     description: p.description ?? null,
     daysPerWeek: p.daysPerWeek,
     isActive: p.isActive,
+    goal: p.goal ?? null,
+    mesocycleWeeks: p.mesocycleWeeks ?? null,
+    exerciseVariety: p.exerciseVariety ?? null,
+    sessionMinutes: p.sessionMinutes ?? null,
+    equipmentContext: p.equipmentContext ?? null,
     routineCount: countMap.get(p.id) ?? 0,
     createdAt: p.createdAt.toISOString(),
   }))));
@@ -108,8 +169,149 @@ router.post("/programs", async (req, res): Promise<void> => {
   res.status(201).json(GetProgramResponse.parse({
     ...program,
     description: program.description ?? null,
+    goal: program.goal ?? null,
+    mesocycleWeeks: program.mesocycleWeeks ?? null,
+    equipmentContext: program.equipmentContext ?? null,
     createdAt: program.createdAt.toISOString(),
     routineCount: 0,
+  }));
+});
+
+router.post("/programs/planned", async (req, res): Promise<void> => {
+  const parsed = CreatePlannedProgramBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+  const standardRoutineCount = parsed.data.daysPerWeek;
+  const highVarietyRoutineCount = parsed.data.daysPerWeek * Math.ceil(parsed.data.mesocycleWeeks / 2);
+  const exerciseVariety = parsed.data.exerciseVariety
+    ?? (parsed.data.routines.length === highVarietyRoutineCount ? "high" : "standard");
+  const expectedRoutineCount = exerciseVariety === "high" ? highVarietyRoutineCount : standardRoutineCount;
+  if (parsed.data.routines.length !== expectedRoutineCount) {
+    res.status(400).json({ error: "The planned routines must match the selected variety schedule." });
+    return;
+  }
+  const isHighVariety = exerciseVariety === "high";
+  for (let blockStart = 0; blockStart < parsed.data.routines.length; blockStart += parsed.data.daysPerWeek) {
+    const block = parsed.data.routines.slice(blockStart, blockStart + parsed.data.daysPerWeek);
+    const blockExerciseIds = block.flatMap((routine) => routine.exercises.map((exercise) => exercise.exerciseId));
+    if (new Set(blockExerciseIds).size !== blockExerciseIds.length) {
+      res.status(400).json({ error: "Each week's sessions must use distinct exercises." });
+      return;
+    }
+    if (isHighVariety && blockStart > 0) {
+      const previousBlock = parsed.data.routines.slice(blockStart - parsed.data.daysPerWeek, blockStart);
+      const everyRoutineChanged = block.every((routine, index) => {
+        const currentIds = routine.exercises.map((exercise) => exercise.exerciseId).sort((a, b) => a - b);
+        const previousIds = previousBlock[index].exercises.map((exercise) => exercise.exerciseId).sort((a, b) => a - b);
+        return currentIds.length !== previousIds.length || currentIds.some((id, exerciseIndex) => id !== previousIds[exerciseIndex]);
+      });
+      if (!everyRoutineChanged) {
+        res.status(400).json({ error: "High-variety routines must change between two-week blocks." });
+        return;
+      }
+    }
+  }
+
+  const userId = req.appUser!.clerkUserId;
+  const requestedContext = parsed.data.equipmentContext;
+  let savedProfileName: string | null = null;
+  if (requestedContext.setupType === "saved_profile") {
+    if (requestedContext.gymProfileId == null) {
+      res.status(400).json({ error: "Choose a saved gym profile." });
+      return;
+    }
+    const [profile] = await db.select({
+      id: gymProfilesTable.id,
+      name: gymProfilesTable.name,
+    }).from(gymProfilesTable).where(and(
+      eq(gymProfilesTable.id, requestedContext.gymProfileId),
+      eq(gymProfilesTable.userId, userId),
+    )).limit(1);
+    if (!profile) {
+      res.status(404).json({ error: "Gym profile not found." });
+      return;
+    }
+    const inventory = await db.select({ equipmentType: gymEquipmentItemsTable.equipmentType })
+      .from(gymEquipmentItemsTable)
+      .where(eq(gymEquipmentItemsTable.profileId, profile.id));
+    const profileTypes = new Set(inventory.map((item) => item.equipmentType));
+    if (requestedContext.availableEquipment.some((item) => !profileTypes.has(item))) {
+      res.status(400).json({ error: "The selected equipment is not part of this gym profile." });
+      return;
+    }
+    savedProfileName = profile.name;
+  } else {
+    const allowed = new Set<string>(equipmentPresets[requestedContext.setupType]);
+    if (requestedContext.availableEquipment.some((item) => !allowed.has(item))) {
+      res.status(400).json({ error: "The selected equipment does not match this setup." });
+      return;
+    }
+  }
+
+  const exerciseIds = [...new Set(parsed.data.routines.flatMap((routine) => routine.exercises.map((item) => item.exerciseId)))];
+  const availableExercises = exerciseIds.length
+    ? await db.select().from(exercisesTable).where(and(
+      inArray(exercisesTable.id, exerciseIds),
+      or(isNull(exercisesTable.userId), eq(exercisesTable.userId, userId)),
+    ))
+    : [];
+  if (availableExercises.length !== exerciseIds.length) {
+    res.status(400).json({ error: "A planned routine contains an unavailable exercise." });
+    return;
+  }
+  const exerciseById = new Map(availableExercises.map((exercise) => [exercise.id, exercise]));
+  const selectedEquipment = new Set(requestedContext.availableEquipment.map(normalizeEquipment));
+  for (const routine of parsed.data.routines) {
+    for (const prescription of routine.exercises) {
+      const exercise = exerciseById.get(prescription.exerciseId);
+      if (!exercise || !equipmentIsCompatible(exercise, selectedEquipment)) {
+        res.status(400).json({ error: "A planned exercise is not compatible with the selected equipment. Adjust the setup and try again." });
+        return;
+      }
+      if (!prescriptionMatchesModality(exercise, prescription)) {
+        res.status(400).json({ error: "A planned exercise prescription does not match its modality." });
+        return;
+      }
+    }
+  }
+
+  const equipmentContext = {
+    ...requestedContext,
+    profileName: savedProfileName,
+  };
+  const [program] = await db.transaction(async (tx) => {
+    const [createdProgram] = await tx.insert(programsTable).values({
+      userId,
+      name: parsed.data.name.trim(),
+      description: parsed.data.description ?? null,
+      daysPerWeek: parsed.data.daysPerWeek,
+      isActive: false,
+      goal: parsed.data.goal,
+      mesocycleWeeks: parsed.data.mesocycleWeeks,
+      exerciseVariety,
+      sessionMinutes: parsed.data.sessionMinutes ?? null,
+      equipmentContext,
+    }).returning();
+    await tx.insert(routinesTable).values(parsed.data.routines.map((routine) => ({
+      userId,
+      programId: createdProgram.id,
+      name: routine.name,
+      dayOfWeek: routine.dayOfWeek ?? null,
+      exercises: routine.exercises as unknown[],
+    })));
+    return [createdProgram];
+  });
+
+  res.status(201).json(GetProgramResponse.parse({
+    ...program,
+    description: program.description ?? null,
+    goal: program.goal ?? null,
+    mesocycleWeeks: program.mesocycleWeeks ?? null,
+    equipmentContext: program.equipmentContext ?? null,
+    createdAt: program.createdAt.toISOString(),
+    routineCount: parsed.data.routines.length,
   }));
 });
 
@@ -138,6 +340,9 @@ router.get("/programs/:id", async (req, res): Promise<void> => {
   res.json(GetProgramResponse.parse({
     ...program,
     description: program.description ?? null,
+    goal: program.goal ?? null,
+    mesocycleWeeks: program.mesocycleWeeks ?? null,
+    equipmentContext: program.equipmentContext ?? null,
     createdAt: program.createdAt.toISOString(),
     routineCount: routines.length,
   }));
@@ -185,6 +390,9 @@ router.patch("/programs/:id", async (req, res): Promise<void> => {
   res.json(UpdateProgramResponse.parse({
     ...program,
     description: program.description ?? null,
+    goal: program.goal ?? null,
+    mesocycleWeeks: program.mesocycleWeeks ?? null,
+    equipmentContext: program.equipmentContext ?? null,
     createdAt: program.createdAt.toISOString(),
     routineCount: routines.length,
   }));

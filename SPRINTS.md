@@ -1,9 +1,14 @@
 # Sprints
 
-## S-20261221 - In progress
+## S-20261223 - In progress
+- Tasks: T51, T117, T120, T125, T129, T130, T133, T134, T139, T140, T145
+- Started: 2026-12-23   Signed off:   Tag:
+- Notes: Carried forward all unreleased CERT work, including the S-20261221 release-status update. The user validated T51, T117, T120, T125, T129, T130, T133, T134, T139, and T145, and approved the SVG atlas as the T140 alternative to Rive. T140's four focused map tests, full workspace typecheck, and production web build passed; the signed-in map could not be visually verified in preview. For T129, the user confirmed the optional cardio choice enables and generates a plan after the planner was changed to reuse compatible cardio exercises across sessions as needed. The planned-program API integration test passed against the confirmed development/test database.
+
+## S-20261221 - Released
 - Tasks: T14, T78, T82, T88, T94, T95, T97, T98, T99, T106, T109
-- Started: 2026-12-21   Signed off: 2026-12-21   Tag:
-- Notes: The user selected all 11 completed task changes already on local CERT for this batch. The post-release documentation sync for S-20261220-2 is also carried forward per the user's earlier direction. The user validated T14, T78, T82, T88, T94, T95, T97, T98, T99, T106, and T109, and signed off the sprint for release on 2026-12-21. Final documentation review and explicit approval for the main-branch release are pending; main and the Wiki are unchanged.
+- Started: 2026-12-21   Signed off: 2026-12-21   Tag: S-20261221
+- Notes: The user validated all 11 tasks and approved the final documentation. The release was merged to main at f1da925 and tag S-20261221 was pushed on 2026-12-21. The approved Wiki updates were published.
 
 ## S-20261220-2 - Released
 - Tasks: T64, T71, T73, T81, T85

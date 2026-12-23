@@ -9,6 +9,11 @@ export const programsTable = pgTable("programs", {
   description: text("description"),
   daysPerWeek: integer("days_per_week").notNull().default(3),
   isActive: boolean("is_active").notNull().default(false),
+  goal: text("goal"),
+  mesocycleWeeks: integer("mesocycle_weeks"),
+  exerciseVariety: text("exercise_variety"),
+  sessionMinutes: integer("session_minutes"),
+  equipmentContext: jsonb("equipment_context"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 

@@ -15,6 +15,11 @@ import {
   getListProgramsQueryKey,
   getListRoutinesQueryKey,
   getListExercisesQueryKey,
+  goalLabel,
+  orderProgramRoutines,
+  getLegacyProgramOverviewSummary,
+  getProgramOverviewSummary,
+  getProgramRotationSchedule,
 } from "@workspace/api-client-react";
 import type { Exercise } from "@workspace/api-client-react";
 import { fromMetricDistance, fromMetricWeight, getDistanceUnit, getWeightUnit, toMetricDistance, toMetricWeight } from "@workspace/body-composition";
@@ -27,6 +32,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogDescription } from "@/components/ui/dialog";
 import { useLocation } from "wouter";
 import { ExerciseCreator } from "@/components/exercise-creator";
+import ProgramPlannerDialog from "@/components/ProgramPlannerDialog";
 
 type RoutineExerciseDraft = {
   exerciseId: number;
@@ -135,10 +141,15 @@ export default function Programs() {
     updateProgram.mutate({ id: programId, data: { isActive: true } }, {
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: getListProgramsQueryKey() });
-        const firstRoutine = routines?.find(routine => routine.programId === programId);
+        const program = programs?.find(item => item.id === programId);
+        const programRoutines = orderProgramRoutines(
+          (routines ?? []).filter(routine => routine.programId === programId),
+          program ?? { daysPerWeek: 0, routineCount: 0 },
+        );
+        const firstRoutine = programRoutines[0];
         setLocation(firstRoutine
           ? `/workouts/new?routineId=${firstRoutine.id}`
-          : `/workouts/new?programName=${encodeURIComponent(programs?.find(program => program.id === programId)?.name ?? "Training Program")}`);
+          : `/workouts/new?programName=${encodeURIComponent(program?.name ?? "Training Program")}`);
       },
       onError: () => setStartError("Could not start this program. Please try again."),
     });
@@ -247,6 +258,8 @@ export default function Programs() {
           <h2 className="text-3xl font-black tracking-tight uppercase">Programs</h2>
           <p className="text-muted-foreground mt-1">Manage your training blocks.</p>
         </div>
+        <div className="flex flex-wrap items-center gap-2">
+        <ProgramPlannerDialog />
         <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
           <DialogTrigger asChild>
             <Button className="rounded-full px-6 font-bold uppercase tracking-wider">
@@ -276,6 +289,7 @@ export default function Programs() {
             </div>
           </DialogContent>
         </Dialog>
+        </div>
       </div>
 
       {startError && <p role="alert" className="text-sm font-semibold text-destructive">{startError}</p>}
@@ -319,8 +333,28 @@ export default function Programs() {
                     <p className="font-black flex items-center gap-2"><Dumbbell className="h-4 w-4 text-primary" /> {program.routineCount}</p>
                   </div>
                 </div>
+                {(program.exerciseVariety || program.goal || program.mesocycleWeeks || program.equipmentContext) && (
+                  <div data-testid={`program-plan-summary-${program.id}`} className="mb-5 rounded-lg border border-primary/15 bg-primary/5 px-3 py-2 text-xs">
+                    <p className="font-bold uppercase tracking-wider text-primary">Plan details</p>
+                    <p className="mt-1 text-muted-foreground">
+                      {(program.exerciseVariety
+                        ? getProgramOverviewSummary(program)
+                        : getLegacyProgramOverviewSummary(program)).join(" · ")}
+                    </p>
+                    {program.exerciseVariety === "high" && (
+                      <ul className="mt-2 space-y-1 font-semibold text-foreground" aria-label="Exercise rotation schedule">
+                        {getProgramRotationSchedule((routines ?? []).filter((routine) => routine.programId === program.id)).map((phase) => (
+                          <li key={phase}>{phase}</li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                )}
                 <div className="mb-5 space-y-2">
-                  {(routines ?? []).filter(routine => routine.programId === program.id).map(routine => (
+                  {orderProgramRoutines(
+                    (routines ?? []).filter(routine => routine.programId === program.id),
+                    program,
+                  ).map(routine => (
                     <div key={routine.id} className="flex items-center gap-2 rounded-lg border border-border/50 bg-secondary/20 p-2">
                       <Dumbbell className="h-4 w-4 shrink-0 text-primary" />
                       <div className="min-w-0 flex-1">

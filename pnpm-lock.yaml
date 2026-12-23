@@ -281,6 +281,9 @@ importers:
 
   artifacts/fitness-tracker:
     dependencies:
+      '@emmorts/body-muscles':
+        specifier: ^2.1.1
+        version: 2.1.1
       '@workspace/api-zod':
         specifier: workspace:*
         version: link:../../lib/api-zod
@@ -1452,6 +1455,10 @@ packages:
 
   '@drizzle-team/brocli@0.10.2':
     resolution: {integrity: sha512-z33Il7l5dKjUgGULTqBsQBQwckHh5AbIuxhdsIxDDiZAzBOrZO6q9ogcWC65kU382AfynTfgNumVcNIjuIua6w==}
+
+  '@emmorts/body-muscles@2.1.1':
+    resolution: {integrity: sha512-qFz79o6Q8iphVv7M5uRNUN9gOI9jqnCKAUcbFSUxjO2hH5g/I1k/Y/N5rJ2JZAxkPTDq7wqA69H28wcsfpGilw==}
+    engines: {node: '>=16'}
 
   '@esbuild/linux-x64@0.28.2':
     resolution: {integrity: sha512-4xTZr1FUmSoQW4XIWmit3tzQrUTZM+N3P0XV8xROKYF50XfI7xeO90+1bZvNwxIufQ9hDQVRJH5YhgPVF8A/HQ==}
@@ -7059,6 +7066,8 @@ snapshots:
   '@date-fns/tz@1.4.1': {}
 
   '@drizzle-team/brocli@0.10.2': {}
+
+  '@emmorts/body-muscles@2.1.1': {}
 
   '@esbuild/linux-x64@0.28.2':
     optional: true

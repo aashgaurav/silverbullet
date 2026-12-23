@@ -1,5 +1,6 @@
 import {
   matchesExerciseSearch,
+  matchesGymEquipment,
   formatExercisePickerName,
   correctTimedHoldDuration,
   formatTimedHoldDuration,
@@ -1323,11 +1324,11 @@ export default function WorkoutNewScreen() {
 
   const filteredExercises = useMemo(() => {
     const list = (allExercises as any[]) ?? [];
-    if (!search) return list.slice(0, 20);
     return list
-      .filter((exercise: any) => matchesExerciseSearch(exercise, search))
+      .filter((exercise: any) => matchesGymEquipment(exercise, selectedGymProfile))
+      .filter((exercise: any) => !search || matchesExerciseSearch(exercise, search))
       .slice(0, 20);
-  }, [allExercises, search]);
+  }, [allExercises, search, selectedGymProfile]);
 
   const applyAmrapMode = (mode: "reps" | "rounds") => {
     switchSetup("amrap", mode);
@@ -1819,8 +1820,20 @@ export default function WorkoutNewScreen() {
             ListEmptyComponent={
               <View style={styles.noSearchResults}>
                 <Text style={[styles.searchItemMeta, { color: colors.mutedForeground }]}>
-                  No matching exercises.
+                  {selectedGymProfile
+                    ? `No matching exercises with equipment at ${selectedGymProfile.name}. Try another gym or clear the gym selection.`
+                    : "No matching exercises."}
                 </Text>
+                {selectedGymProfile && (
+                  <Pressable
+                    testID="clear-workout-gym-filter"
+                    accessibilityRole="button"
+                    onPress={() => setGymProfileId(null)}
+                    style={[styles.createExerciseButton, { backgroundColor: colors.muted }]}
+                  >
+                    <Text style={[styles.createExerciseText, { color: colors.foreground }]}>Clear gym selection</Text>
+                  </Pressable>
+                )}
                 <Pressable
                   testID="create-exercise-from-workout"
                   onPress={() => setCustomExerciseOpen(true)}

@@ -1,5 +1,68 @@
 # Decision Records
 
+## D-020 - Use a licensed SVG atlas for Quick workout recovery (S-20261223, T140)
+
+- **Context:** T140 requested a web Rive map with front and back muscle views, dynamic recovery colors, and redistribution rights. The reviewed Rive candidate lacked suitable front/back coloring and had restrictions on modifying or redistributing its asset.
+- **Options considered:** Use the reviewed Rive candidate with its missing capabilities and licensing limits, or use a free Apache-2.0 SVG anatomy atlas with front/back views and configurable region colors.
+- **Decision:** Use the SVG atlas for the Quick workout recovery map, with front/back views, selectable regions, accessible keyboard navigation, reduced-motion support, and a loading/runtime fallback.
+- **Reasoning:** The user explicitly accepted the SVG alternative after the difference from the requested Rive implementation and the candidate's limits were explained.
+- **Consequences:** The implementation is not Rive-based. The atlas license and attribution ship with the web app; workout recovery heuristics and saved history remain unchanged.
+- **Status:** Accepted (S-20261223, T140).
+
+## D-019 - Reuse the Quick Workout anatomy atlas (S-20261223, T134)
+
+- **Context:** The Body comparison map used block-like figures that did not clearly distinguish front and back views or male and female anatomy.
+- **Options considered:** Continue refining the separate block-style illustration, or use the detailed anatomy atlas already used by Quick Workout as a shared visual base.
+- **Decision:** Use the Quick Workout atlas for distinct anterior and posterior Body maps, add profile-specific silhouette proportions, and keep the map focused on the circumference areas it can represent.
+- **Reasoning:** The user asked to use the Quick Workout anatomy view as the base, with less granular detail, and later approved the final female silhouette and ponytail treatment.
+- **Consequences:** The Body map reuses the same licensed anatomy asset as Quick Workout. Color highlights show relative circumference change and remain proxies, not direct measures of muscle mass.
+- **Status:** Accepted (S-20261223, T134).
+
+## D-016 - Show rest days in generated weekly schedules (S-20261223, T125)
+
+- **Context:** Generated plans listed workout sessions without showing how workout and rest days should be distributed across a week.
+- **Options considered:** Continue labeling sessions with consecutive weekday names, or show a repeating seven-position schedule using workout and rest labels.
+- **Decision:** Show generic Workout Day and Rest Day labels, use balanced weekly patterns for one through six sessions, and cap generated plans at six sessions so every pattern includes a full rest day.
+- **Reasoning:** The user asked to call out workout days and rest days rather than weekday names, gave three- and four-session examples, and chose to cap plans at six sessions.
+- **Consequences:** Seven-session generated plans are unavailable. Six-session plans have one full rest day and display a reminder that rest between workouts supports muscle recovery. Manual program creation remains unchanged.
+- **Status:** Accepted (S-20261223, T125).
+
+## D-017 - Balance quick-workout muscle coverage (S-20261223, T139)
+
+- **Context:** A universal muscle-focus control made Full body and Energy appear optional, while Strength needed multiple selectable targets and Cardio was reusing jump rope even when machine equipment was selected.
+- **Options considered:** Keep one muscle dropdown for every workout style, or expose controls only for styles where users need muscle selection and use equipment-aware cardio recommendations.
+- **Decision:** Body pump can balance the six show muscles or focus one. Strength uses a multi-select checklist across all muscle groups, selected all by default. Full body and Energy use automatic broad coverage; Cardio has no muscle control and favors machine activities when machines are available.
+- **Reasoning:** The user requested show-muscle choices for hypertrophy/pump, all-muscle checkboxes for Strength, automatic full-body routines for Full body and Energy, and better use of commercial-gym cardio options.
+- **Consequences:** Resistance exercises use two sets. Body pump plans with a selected muscle reserve one compatible focus exercise; broad plans may omit groups when time, equipment, or exercise metadata limits coverage.
+- **Status:** Accepted (S-20261223, T139).
+
+## D-018 - Keep the selected Body pump muscle in the draft (S-20261223, T145)
+
+- **Context:** A selected Body pump muscle could disappear from the generated workout when other groups had better recovery scores, even though a compatible exercise for the focus muscle existed.
+- **Options considered:** Treat the focus as a small ranking bonus, or reserve a compatible focus exercise and balance the remaining exercise choices.
+- **Decision:** Include at least one compatible exercise for the selected Body pump muscle whenever one fits the selected equipment and duration. Select the remaining exercises using recovery and coverage. If no compatible focus exercise exists, keep the other compatible exercises and explain why the focus was omitted.
+- **Reasoning:** The user reported a Biceps-focused hypertrophy workout containing no biceps exercises and asked to restore the intended focus behavior.
+- **Consequences:** A focus exercise can be included even when its estimated recovery score is lower than other groups. The remaining recommendations continue to favor recovery and broad coverage.
+- **Status:** Accepted (S-20261223, T145).
+
+## D-015 - Generate distinct weekly routines by variety setting (S-20261223, T133)
+
+- **Context:** Generated plans were selecting the same first exercises repeatedly and did not let users choose how often routine lists should change.
+- **Options considered:** Keep the same generated routines for every user, or let the user choose a repeatable weekly pattern or rotating two-week blocks.
+- **Decision:** Randomly select equipment-compatible exercises, keep sessions within each week non-overlapping, and offer Standard routines that repeat weekly or High variety routines that change every two-week block.
+- **Reasoning:** The user requested both a Standard option that can repeat A/B/C through the mesocycle and a High variety option with distinct sessions and exercise-list changes every two weeks.
+- **Consequences:** High variety saves multiple labeled routines for the block; programs with too few compatible exercises cannot be generated at the requested variety. Users select the labeled routine to start; the planner does not automatically advance a calendar schedule.
+- **Status:** Accepted (S-20261223, T133).
+
+## D-014 - Size generated routines to available session time (S-20261223, T129)
+
+- **Context:** Goal-based routines used fixed exercise counts and set prescriptions, so users with different available workout times received the same-sized plan.
+- **Options considered:** Keep fixed routines, or estimate a session time budget and adjust compatible exercises and sets while preserving a goal-appropriate minimum.
+- **Decision:** Use a five-minute warm-up allowance, four seconds per repetition, prescribed rest between sets, and one minute between exercises. Add a ten-minute dedicated cardio block only when the user opts in and at least one compatible cardio exercise exists; reuse available exercises across sessions when needed. Keep cardio-capacity plans focused on cardio. If the minimum goal-aligned plan exceeds the target, preserve it and show the overage instead of cutting below the minimum.
+- **Reasoning:** Task #129 asks the planner to size routines to available minutes, make 35- and 50-minute sessions meaningfully different, and let users choose whether dedicated cardio belongs in non-cardio plans.
+- **Consequences:** Estimates are approximate and shown with their assumptions. The selected time and cardio preference are not added to the saved-program schema; the existing exercise prescription contract remains unchanged.
+- **Status:** Accepted after the user validated session timing, the optional cardio selection, and generated plan (S-20261223, T129).
+
 ## D-008 - Store unit preferences per category (S-20261221, T14, T98, T99)
 
 - **Context:** The all-or-nothing Metric/US setting did not let users choose familiar units independently for weight, distance, and body measurements.

@@ -64,6 +64,7 @@ import type {
   NutritionLog,
   NutritionLogInput,
   NutritionLogUpdate,
+  PlannedProgramInput,
   Profile,
   ProfilePhotoUploadCompleteInput,
   ProfilePhotoUploadRequest,
@@ -1717,6 +1718,78 @@ export const useCreateProgram = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getCreateProgramMutationOptions(options), queryClient);
+    }
+
+export const getCreatePlannedProgramUrl = () => {
+
+
+
+
+  return `/api/programs/planned`
+}
+
+/**
+ * @summary Create a goal-based program and its routines atomically
+ */
+export const createPlannedProgram = async (plannedProgramInput: PlannedProgramInput, options?: Parameters<typeof customFetch>[1]): Promise<Program> => {
+
+  return customFetch<Program>(getCreatePlannedProgramUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(plannedProgramInput)
+  }
+);}
+
+
+
+
+
+export const getCreatePlannedProgramMutationKey = () => ['createPlannedProgram'] as const;
+
+export const getCreatePlannedProgramMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createPlannedProgram>>, TError,CreatePlannedProgramMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createPlannedProgram>>, TError,CreatePlannedProgramMutationVariables, TContext> => {
+
+const mutationKey = getCreatePlannedProgramMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createPlannedProgram>>, CreatePlannedProgramMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createPlannedProgram(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreatePlannedProgramMutationResult = NonNullable<Awaited<ReturnType<typeof createPlannedProgram>>>
+    export type CreatePlannedProgramMutationBody = BodyType<PlannedProgramInput>
+    export type CreatePlannedProgramMutationError = ErrorType<unknown>
+    export type CreatePlannedProgramMutationVariables = {data: BodyType<PlannedProgramInput>}
+
+    /** @summary Create a goal-based program and its routines atomically */
+export const useCreatePlannedProgram = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createPlannedProgram>>, TError,CreatePlannedProgramMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createPlannedProgram>>,
+        TError,
+        CreatePlannedProgramMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreatePlannedProgramMutationOptions(options), queryClient);
     }
 
 export const getGetProgramUrl = (id: number,) => {

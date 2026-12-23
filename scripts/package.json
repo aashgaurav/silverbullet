@@ -14,7 +14,7 @@
     "test:profile-unit-preferences": "tsx ../artifacts/api-server/src/__tests__/profile-unit-preferences.test.ts",
     "audit:dependencies": "node ./src/dependency-audit.mjs",
     "test:dependency-audit": "node --test ./src/dependency-audit.test.mjs",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.tests.json --noEmit"
   },
   "devDependencies": {
     "@types/node": "catalog:",

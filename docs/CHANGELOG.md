@@ -1,5 +1,35 @@
 # Changelog
 
+## S-20261223 - Draft
+
+**Summary:** Draft for the current CERT batch: it carries forward gym filtering, release-process documentation, workout planning and variety, recovery-aware quick workouts, focused muscle coverage, the Quick workout recovery map, and the Body progress map. Nothing has been released.
+
+### Added
+
+- T117 Document SilverBullet Release Workflow — Added a repository guide for task selection, CERT implementation, testing, documentation, approvals, and release. The user reviewed and approved the guide.
+- T120 Maintain Pre-release Check Docket — Added a candidate list of verification tasks; the user approved the draft. The docket does not start or authorize those checks.
+- T125 Add a goal-based workout planner — Added guided web and mobile planning by goal, compatible equipment, and a seven-position weekly Workout Day/Rest Day schedule. Generated plans cap at six sessions and show a recovery reminder for six-session plans. The user validated the schedule.
+- T130 Add recovery-aware quick workouts — Added history-informed, editable quick-workout suggestions with estimated muscle recovery and equipment compatibility. The user validated this task.
+- T133 Add exercise variety options to generated plans — Added random compatible exercise selection, non-overlapping routines within each week, Standard weekly routines, and High variety variants that rotate every two weeks. The user validated the variety behavior and saved routine order.
+- T139 Add quick workout muscle focus — Body pump can balance the six show muscles or focus one; Strength offers checkboxes for all muscle groups; Full body, Energy, and Cardio do not expose muscle choices. Cardio suggestions use compatible cardio machines when the selected setup includes machines. The user validated this task.
+- T129 Add Time-Aware Program Planning — Added session-time estimates and an optional ten-minute cardio block for non-cardio goals. The option enables when at least one compatible cardio exercise is available; the planner reuses compatible exercises across sessions when needed. The user validated that the option enables and the plan generates.
+- T140 Rive Muscle Heatmap — Replaced the hand-drawn Quick workout recovery figures with an interactive front/back SVG atlas that colors mapped muscle groups by estimated recovery and supports temporary manual fatigue estimates. The user approved the SVG alternative to the task's Rive request.
+
+### Changed
+
+- T51 Filter exercises by gym equipment — Exercise search respects the selected gym equipment, with an option to clear the gym filter or create a custom exercise when no match exists. The user validated this task.
+- T134 Refine heatmap — Replaced the block-style Body comparison with front and back atlas views using profile-specific silhouettes. The user retested and approved the final ponytail color and placement; highlighted circumference changes remain proxies, not direct measures of muscle mass.
+
+### Fixed
+
+- T145 Preserve Hypertrophy Muscle Focus — Kept at least one compatible exercise for the selected Body pump muscle when equipment and duration allow, while selecting remaining exercises by recovery and coverage. If no matching focus exercise is available, the draft explains the fallback. The user validated this task.
+
+### Testing and sign-off
+
+- Focused tests passed: quick-workout planner (12), workout planner (16), routine order (4), Body heatmap (6), Quick workout recovery map (4), and profile age (4). The full workspace typecheck passed. The production web build passed with existing sourcemap and large-chunk warnings.
+- The user retested and approved T134's final Body map silhouette, ponytail color, and placement; the six focused Body heatmap tests passed.
+- The user validated T51, T117, T120, T125, T129, T130, T133, T134, T139, and T145, and approved the SVG alternative for T140. The saved High variety API integration test passed against the confirmed development/test database. The signed-in Quick workout map and Workout Log could not be visually verified in preview because the browser showed the sign-in page. The user confirmed plan saving works after the development database schema was synced.
+
 ## S-20261221 - Released 2026-12-21 (tag S-20261221)
 
 **Summary:** This sprint expands Profile progress and password controls, lets users choose units independently, improves recent-history access, and removes obsolete body-measurement and exercise-modality fields.

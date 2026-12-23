@@ -1,4 +1,12 @@
-import { useListPrograms, useListRoutines, useUpdateProgram } from "@workspace/api-client-react";
+import {
+  getProgramOverviewSummary,
+  getProgramRotationSchedule,
+  goalLabel,
+  orderProgramRoutines,
+  useListPrograms,
+  useListRoutines,
+  useUpdateProgram,
+} from "@workspace/api-client-react";
 import { Feather, MaterialCommunityIcons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import React, { useState } from "react";
@@ -17,6 +25,7 @@ import {
 
 import { useColors } from "@/hooks/useColors";
 import { RoutineEditorModal } from "@/components/RoutineEditorModal";
+import { ProgramPlannerModal } from "./ProgramPlannerModal";
 
 function ProgramCard({
   program,
@@ -80,7 +89,17 @@ function ProgramCard({
           )}
           <Text style={[styles.cardMeta, { color: colors.mutedForeground }]}>
             {program.daysPerWeek} days/week · {program.routineCount} routines
+            {program.goal ? ` · ${goalLabel(program.goal)}` : ""}
+            {program.mesocycleWeeks ? ` · ${program.mesocycleWeeks}-week block` : ""}
+            {program.mesocycleWeeks && !program.exerciseVariety
+              ? ` · ${program.routineCount > program.daysPerWeek ? "High variety" : "Standard variety"}`
+              : ""}
           </Text>
+          {program.exerciseVariety && (
+            <Text testID={`program-plan-summary-${program.id}`} style={[styles.cardMeta, { color: colors.mutedForeground }]}>
+              {getProgramOverviewSummary(program).join(" · ")}
+            </Text>
+          )}
         </View>
         <Feather
           name={isExpanded ? "chevron-up" : "chevron-down"}
@@ -93,6 +112,11 @@ function ProgramCard({
         <View
           style={[styles.routineList, { borderTopColor: colors.border }]}
         >
+          {program.exerciseVariety === "high" && getProgramRotationSchedule(routinesForProgram).map((phase) => (
+            <Text key={phase} style={[styles.cardMeta, { color: colors.primary, fontFamily: "Inter_600SemiBold" }]}>
+              {phase}
+            </Text>
+          ))}
           {routinesForProgram.map((routine: any, idx: number) => (
             <View
               key={routine.id}
@@ -193,11 +217,15 @@ export default function ProgramsScreen() {
     updateProgram.mutate({ id: programId, data: { isActive: true } }, {
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: ["/api/programs"] });
-        const firstRoutine = routines?.find((routine) => routine.programId === programId);
+        const program = list.find((item) => item.id === programId);
+        const programRoutines = orderProgramRoutines(
+          (routines ?? []).filter((routine) => routine.programId === programId),
+          program ?? { daysPerWeek: 0, routineCount: 0 },
+        );
+        const firstRoutine = programRoutines[0];
         if (firstRoutine) {
           router.push({ pathname: "/workout-new", params: { routineId: String(firstRoutine.id) } });
         } else {
-          const program = list.find((item) => item.id === programId);
           router.push({ pathname: "/workout-new", params: { programName: program?.name ?? "Training Program" } });
         }
       },
@@ -236,6 +264,9 @@ export default function ProgramsScreen() {
 
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
+      <View style={{ paddingHorizontal: 12, paddingTop: 12 }}>
+        <ProgramPlannerModal />
+      </View>
       {isLoading ? (
         <ActivityIndicator
           color={colors.primary}
@@ -252,7 +283,7 @@ export default function ProgramsScreen() {
             No programs yet
           </Text>
           <Text style={[styles.emptyText, { color: colors.mutedForeground }]}>
-            Create a training program on the web app to see it here
+            Build a goal-based plan here, or create a manual program on the web app
           </Text>
         </View>
       ) : (
@@ -273,7 +304,10 @@ export default function ProgramsScreen() {
               isStarting={updateProgram.isPending || routinesLoading}
               onStart={() => startProgram(item.id)}
               onEdit={() => openEditor(item)}
-              routinesForProgram={(routines as any[] | undefined)?.filter((routine) => routine.programId === item.id) ?? []}
+              routinesForProgram={orderProgramRoutines(
+                (routines as any[] | undefined)?.filter((routine) => routine.programId === item.id) ?? [],
+                item,
+              )}
               onAddRoutine={() => setEditingRoutine({ programId: item.id, routine: null })}
               onEditRoutine={(routine) => setEditingRoutine({ programId: item.id, routine })}
               onStartRoutine={(routineId) => router.push({ pathname: "/workout-new", params: { routineId: String(routineId) } })}

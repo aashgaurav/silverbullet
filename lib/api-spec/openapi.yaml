@@ -345,6 +345,25 @@ paths:
               schema:
                 $ref: "#/components/schemas/Program"
 
+  /programs/planned:
+    post:
+      operationId: createPlannedProgram
+      tags: [programs]
+      summary: Create a goal-based program and its routines atomically
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlannedProgramInput"
+      responses:
+        "201":
+          description: Created with all routines
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Program"
+
   /programs/{id}:
     get:
       operationId: getProgram
@@ -1395,6 +1414,20 @@ components:
           type: integer
         isActive:
           type: boolean
+        goal:
+          type: ["string", "null"]
+          enum: [weight_loss, muscle_gain, muscle_maintenance, muscle_endurance, cardio_capacity, null]
+        mesocycleWeeks:
+          type: ["integer", "null"]
+        exerciseVariety:
+          type: ["string", "null"]
+          enum: [standard, high, null]
+        sessionMinutes:
+          type: ["integer", "null"]
+        equipmentContext:
+          oneOf:
+            - $ref: "#/components/schemas/ProgramEquipmentContext"
+            - type: "null"
         routineCount:
           type: integer
         createdAt:
@@ -1428,6 +1461,82 @@ components:
           type: integer
         isActive:
           type: boolean
+
+    ProgramEquipmentContext:
+      type: object
+      properties:
+        setupType:
+          type: string
+          enum: [saved_profile, bodyweight, home_gym, full_commercial_gym]
+        gymProfileId:
+          type: ["integer", "null"]
+        profileName:
+          type: ["string", "null"]
+        availableEquipment:
+          type: array
+          items:
+            type: string
+            enum: [barbell, dumbbell, kettlebell, macebell, rings, bodyweight, "bodyweight+weight", cable, machine, bands, trx, sandbag, plate, landmine, "foam roller", "mini band/glute loop", "heavy bag", "double-ended bag", cardio, other]
+      required: [setupType, gymProfileId, profileName, availableEquipment]
+
+    PlannedProgramInput:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        description:
+          type: string
+          maxLength: 2000
+        daysPerWeek:
+          type: integer
+          minimum: 1
+          maximum: 6
+          description: Generated plans support at most six workout sessions per week so each schedule includes a full rest day.
+        goal:
+          type: string
+          enum: [weight_loss, muscle_gain, muscle_maintenance, muscle_endurance, cardio_capacity]
+        mesocycleWeeks:
+          type: integer
+          minimum: 4
+          maximum: 12
+        exerciseVariety:
+          type: string
+          enum: [standard, high]
+          description: Exercise selection schedule for generated routines.
+        sessionMinutes:
+          type: integer
+          minimum: 15
+          maximum: 120
+          description: Planned duration for each generated session.
+        equipmentContext:
+          $ref: "#/components/schemas/ProgramEquipmentContext"
+        routines:
+          type: array
+          minItems: 1
+          maxItems: 36
+          items:
+            $ref: "#/components/schemas/PlannedRoutineInput"
+      required: [name, daysPerWeek, goal, mesocycleWeeks, equipmentContext, routines]
+
+    PlannedRoutineInput:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        dayOfWeek:
+          type: string
+          maxLength: 40
+        exercises:
+          type: array
+          minItems: 1
+          maxItems: 30
+          items:
+            $ref: "#/components/schemas/RoutineExerciseInput"
+      required: [name, exercises]
 
     Routine:
       type: object
