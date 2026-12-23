@@ -326,6 +326,9 @@ export default function Programs() {
                         {[
                           program.goal ? goalLabel(program.goal) : null,
                           program.mesocycleWeeks ? `${program.mesocycleWeeks}-week block` : null,
+                          program.mesocycleWeeks
+                            ? program.routineCount > program.daysPerWeek ? "High variety" : "Standard variety"
+                            : null,
                           program.equipmentContext?.profileName
                             ?? program.equipmentContext?.setupType?.replaceAll("_", " "),
                         ].filter(Boolean).join(" · ")}

@@ -394,7 +394,7 @@ export const createPlannedProgramBodyRoutinesItemExercisesMin = 1;
 export const createPlannedProgramBodyRoutinesItemExercisesMax = 30;
 
 export const createPlannedProgramBodyRoutinesMin = 1;
-export const createPlannedProgramBodyRoutinesMax = 7;
+export const createPlannedProgramBodyRoutinesMax = 42;
 
 
 

@@ -19,6 +19,7 @@ import {
 import type {
   PlannerEquipment,
   PlannerEquipmentContext,
+  PlannerExerciseVariety,
   PlannerGoal,
   PlannerSetupType,
 } from "@workspace/api-client-react";
@@ -52,6 +53,10 @@ const setups: { value: PlannerSetupType; label: string }[] = [
   { value: "full_commercial_gym", label: "Full gym" },
 ];
 const frequencies = [1, 2, 3, 4, 5, 6, 7];
+const exerciseVarieties: { value: PlannerExerciseVariety; label: string; description: string }[] = [
+  { value: "standard", label: "Standard", description: "Distinct sessions each week, reused through the program." },
+  { value: "high", label: "High variety", description: "Distinct sessions each week, with new exercise lists every two weeks." },
+];
 const healthQuestions = [
   { key: "highBloodPressure", label: "Do you have high blood pressure?" },
   { key: "heartOrCirculatoryCondition", label: "Do you have a heart or circulatory condition?" },
@@ -100,6 +105,7 @@ export function ProgramPlannerModal({ onSaved }: { onSaved?: (programId: number)
   const [goal, setGoal] = useState<PlannerGoal>("muscle_gain");
   const [daysPerWeek, setDaysPerWeek] = useState(3);
   const [sessionMinutes, setSessionMinutes] = useState("35");
+  const [exerciseVariety, setExerciseVariety] = useState<PlannerExerciseVariety>("standard");
   const [includeCardio, setIncludeCardio] = useState(false);
   const [setupType, setSetupType] = useState<PlannerSetupType>("bodyweight");
   const [selectedProfileId, setSelectedProfileId] = useState<number | null>(null);
@@ -119,6 +125,7 @@ export function ProgramPlannerModal({ onSaved }: { onSaved?: (programId: number)
     if (!exercisesQuery.data) return null;
     return buildWorkoutPlan({
       goal,
+      exerciseVariety,
       daysPerWeek,
       sessionMinutes: Number(sessionMinutes),
       includeCardio,
@@ -130,7 +137,7 @@ export function ProgramPlannerModal({ onSaved }: { onSaved?: (programId: number)
       },
       exercises: exercisesQuery.data,
     });
-  }, [availableEquipment, daysPerWeek, exercisesQuery.data, goal, includeCardio, selectedProfile, sessionMinutes, setupType]);
+  }, [availableEquipment, daysPerWeek, exercisesQuery.data, exerciseVariety, goal, includeCardio, selectedProfile, sessionMinutes, setupType]);
 
   useEffect(() => {
     if (!profiles.length) return;
@@ -175,7 +182,7 @@ export function ProgramPlannerModal({ onSaved }: { onSaved?: (programId: number)
       : null
     : { setupType, gymProfileId: null, profileName: null, availableEquipment };
   const hasCompatibleCardio = goal !== "cardio_capacity"
-    && compatibleCardioExerciseCount(availableEquipment, exercisesQuery.data ?? []) > 0;
+    && compatibleCardioExerciseCount(availableEquipment, exercisesQuery.data ?? []) >= daysPerWeek;
 
   const save = () => {
     if (!planResult?.plan || !equipmentContext) return;
@@ -277,6 +284,22 @@ export function ProgramPlannerModal({ onSaved }: { onSaved?: (programId: number)
                       Enter a whole number from {PLANNER_SESSION_MINUTES.min} to {PLANNER_SESSION_MINUTES.max}.
                     </Text>
                   )}
+
+                  <Text style={[styles.sectionTitle, { color: colors.foreground }]}>Exercise variety</Text>
+                  <View style={styles.choiceWrap}>
+                    {exerciseVarieties.map((option) => (
+                      <Choice
+                        key={option.value}
+                        label={option.label}
+                        selected={exerciseVariety === option.value}
+                        onPress={() => { setExerciseVariety(option.value); setPreview(false); }}
+                        colors={colors}
+                      />
+                    ))}
+                  </View>
+                  <Text style={[styles.helper, { color: colors.mutedForeground }]}>
+                    {exerciseVarieties.find((option) => option.value === exerciseVariety)?.description}
+                  </Text>
 
                   <Text style={[styles.sectionTitle, { color: colors.foreground }]}>Available equipment</Text>
                   <View style={styles.choiceWrap}>
@@ -382,6 +405,14 @@ export function ProgramPlannerModal({ onSaved }: { onSaved?: (programId: number)
                       Only {planResult.availableExerciseCount} compatible exercises are available. Choose a different setup or enable more equipment to continue; the planner will not substitute exercises that do not match.
                     </Text>
                   )}
+                  {planResult?.reason === "insufficient_variety" && (
+                    <Text testID="insufficient-planner-variety" accessibilityRole="alert" style={[styles.errorText, { color: colors.destructive }]}>
+                      {exerciseVariety === "high"
+                        ? "High variety needs at least one more compatible exercise than the distinct weekly sessions, so it can rotate routines every two weeks."
+                        : "There are not enough compatible exercises to keep each weekly session distinct."}
+                      {" "}Enable more equipment, add compatible exercises, or choose fewer sessions.
+                    </Text>
+                  )}
                   <Pressable
                     testID="preview-program-plan"
                     onPress={() => { setProgramName(`${goalLabel(goal)} plan`); setPreview(true); }}
@@ -397,6 +428,7 @@ export function ProgramPlannerModal({ onSaved }: { onSaved?: (programId: number)
               ) : planResult?.plan ? (
                 <>
                   <Text style={[styles.helper, { color: colors.mutedForeground }]}>{goalLabel(goal)} · {planResult.plan.mesocycleWeeks} weeks · {daysPerWeek} sessions per week · {sessionMinutes} min per session</Text>
+                  <Text style={[styles.helper, { color: colors.mutedForeground }]}>Exercise variety: {planResult.plan.exerciseVariety === "high" ? "High" : "Standard"}</Text>
                   <Text style={[styles.helper, { color: colors.mutedForeground }]}>{planResult.plan.mesocycleRationale}</Text>
                   <Text style={[styles.sectionTitle, { color: colors.foreground }]}>Program name</Text>
                   <TextInput

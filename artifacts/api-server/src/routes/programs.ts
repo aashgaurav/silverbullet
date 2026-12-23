@@ -181,9 +181,34 @@ router.post("/programs/planned", async (req, res): Promise<void> => {
     res.status(400).json({ error: parsed.error.message });
     return;
   }
-  if (parsed.data.routines.length !== parsed.data.daysPerWeek) {
-    res.status(400).json({ error: "The number of planned routines must match days per week." });
+  const standardRoutineCount = parsed.data.daysPerWeek;
+  const highVarietyRoutineCount = parsed.data.daysPerWeek * Math.ceil(parsed.data.mesocycleWeeks / 2);
+  if (parsed.data.routines.length !== standardRoutineCount
+    && parsed.data.routines.length !== highVarietyRoutineCount) {
+    res.status(400).json({ error: "The planned routines must match either the weekly schedule or its two-week rotations." });
     return;
+  }
+  const isHighVariety = parsed.data.routines.length === highVarietyRoutineCount
+    && highVarietyRoutineCount !== standardRoutineCount;
+  for (let blockStart = 0; blockStart < parsed.data.routines.length; blockStart += parsed.data.daysPerWeek) {
+    const block = parsed.data.routines.slice(blockStart, blockStart + parsed.data.daysPerWeek);
+    const blockExerciseIds = block.flatMap((routine) => routine.exercises.map((exercise) => exercise.exerciseId));
+    if (new Set(blockExerciseIds).size !== blockExerciseIds.length) {
+      res.status(400).json({ error: "Each week's sessions must use distinct exercises." });
+      return;
+    }
+    if (isHighVariety && blockStart > 0) {
+      const previousBlock = parsed.data.routines.slice(blockStart - parsed.data.daysPerWeek, blockStart);
+      const everyRoutineChanged = block.every((routine, index) => {
+        const currentIds = routine.exercises.map((exercise) => exercise.exerciseId).sort((a, b) => a - b);
+        const previousIds = previousBlock[index].exercises.map((exercise) => exercise.exerciseId).sort((a, b) => a - b);
+        return currentIds.length !== previousIds.length || currentIds.some((id, exerciseIndex) => id !== previousIds[exerciseIndex]);
+      });
+      if (!everyRoutineChanged) {
+        res.status(400).json({ error: "High-variety routines must change between two-week blocks." });
+        return;
+      }
+    }
   }
 
   const userId = req.appUser!.clerkUserId;

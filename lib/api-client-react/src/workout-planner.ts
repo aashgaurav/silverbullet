@@ -7,6 +7,8 @@ export type PlannerGoal =
   | "muscle_endurance"
   | "cardio_capacity";
 
+export type PlannerExerciseVariety = "standard" | "high";
+
 export type PlannerSetupType =
   | "saved_profile"
   | "bodyweight"
@@ -71,6 +73,7 @@ export interface PlannerTimeEstimate {
 
 export interface PlannerPlan {
   goal: PlannerGoal;
+  exerciseVariety: PlannerExerciseVariety;
   daysPerWeek: number;
   timeEstimateAssumptions: string;
   mesocycleWeeks: number;
@@ -83,7 +86,7 @@ export interface PlannerPlan {
 
 export interface PlannerResult {
   plan: PlannerPlan | null;
-  reason: "frequency" | "duration" | "insufficient_equipment" | null;
+  reason: "frequency" | "duration" | "insufficient_equipment" | "insufficient_variety" | null;
   availableExerciseCount: number;
   requiredExerciseCount: number;
   compatibleCardioExerciseCount: number;
@@ -372,14 +375,38 @@ function buildResistanceRoutine(
   return selected.map((item, order) => ({ ...item, order }));
 }
 
+function shuffled<T>(items: T[], random: () => number): T[] {
+  const result = [...items];
+  for (let index = result.length - 1; index > 0; index -= 1) {
+    const swapIndex = Math.floor(random() * (index + 1));
+    [result[index], result[swapIndex]] = [result[swapIndex], result[index]];
+  }
+  return result;
+}
+
+function sessionLetter(index: number): string {
+  let current = index + 1;
+  let label = "";
+  while (current > 0) {
+    const remainder = (current - 1) % 26;
+    label = String.fromCharCode(65 + remainder) + label;
+    current = Math.floor((current - 1) / 26);
+  }
+  return label;
+}
+
 export function buildWorkoutPlan(input: {
   goal: PlannerGoal;
+  exerciseVariety?: PlannerExerciseVariety;
   daysPerWeek: number;
   sessionMinutes: number;
   includeCardio?: boolean;
   equipmentContext: PlannerEquipmentContext;
   exercises: Exercise[];
+  random?: () => number;
 }): PlannerResult {
+  const exerciseVariety = input.exerciseVariety ?? "standard";
+  const random = input.random ?? Math.random;
   if (!Number.isInteger(input.daysPerWeek) || input.daysPerWeek < 1 || input.daysPerWeek > 7) {
     return {
       plan: null,
@@ -401,18 +428,35 @@ export function buildWorkoutPlan(input: {
     };
   }
   const available = new Set(input.equipmentContext.availableEquipment.map(normalize));
-  const candidates = selectExercises(input.exercises, input.goal, available);
-  const compatibleCardio = input.exercises.filter((exercise) =>
-    equipmentMatches(exercise, available) && (exercise.modality === "cardio" || exercise.modality === "hiit"));
+  const candidates = shuffled(selectExercises(input.exercises, input.goal, available), random);
+  const compatibleCardio = shuffled(input.exercises.filter((exercise) =>
+    equipmentMatches(exercise, available) && (exercise.modality === "cardio" || exercise.modality === "hiit")), random);
   const compatibleCardioCount = compatibleCardio.length;
+  const rule = goalRules[input.goal];
+  const rotationCount = exerciseVariety === "high" ? Math.ceil(rule.weeks / 2) : 1;
+  const requiredPerWorkout = rule.mode === "cardio" ? 2 : 3;
+  const requiredWeeklyExercises = requiredPerWorkout * input.daysPerWeek;
   const selectedCardio = input.includeCardio && input.goal !== "cardio_capacity" ? compatibleCardio : [];
-  const requiredPerWorkout = goalRules[input.goal].mode === "cardio" ? 2 : 3;
   if (candidates.length < requiredPerWorkout) {
     return {
       plan: null,
       reason: "insufficient_equipment",
       availableExerciseCount: candidates.length,
       requiredExerciseCount: requiredPerWorkout,
+      compatibleCardioExerciseCount: compatibleCardioCount,
+    };
+  }
+  const requiredExerciseCount = requiredWeeklyExercises
+    + (exerciseVariety === "high" ? 1 : 0)
+    + (input.includeCardio && input.goal !== "cardio_capacity" ? input.daysPerWeek : 0);
+  if (candidates.length < requiredWeeklyExercises
+    || (exerciseVariety === "high" && candidates.length <= requiredWeeklyExercises)
+    || (input.includeCardio && input.goal !== "cardio_capacity" && selectedCardio.length < input.daysPerWeek)) {
+    return {
+      plan: null,
+      reason: "insufficient_variety",
+      availableExerciseCount: candidates.length + selectedCardio.length,
+      requiredExerciseCount,
       compatibleCardioExerciseCount: compatibleCardioCount,
     };
   }
@@ -424,40 +468,59 @@ export function buildWorkoutPlan(input: {
       : input.goal === "weight_loss"
         ? selectedCardio.length ? "Strength + cardio" : "Strength"
         : selectedCardio.length ? "Full body + cardio" : "Full body";
-  const routines = Array.from({ length: input.daysPerWeek }, (_, dayIndex) => {
-    const start = (dayIndex * requiredPerWorkout) % candidates.length;
-    let prescriptions: PlannerExercise[];
-    if (goalRules[input.goal].mode === "cardio") {
-      const selected = Array.from({ length: requiredPerWorkout }, (_, index) =>
-        candidates[(start + index) % candidates.length]);
-      const transitions = Math.max(0, selected.length - 1) * TRANSITION_MINUTES * 60;
-      const availableCardioSeconds = Math.max(
-        60,
-        input.sessionMinutes * 60 - WARMUP_MINUTES * 60 - transitions,
-      );
-      const secondsPerExercise = Math.floor(availableCardioSeconds / selected.length);
-      prescriptions = selected.map((exercise, order) =>
-        exercisePrescription(exercise, input.goal, order, { durationSeconds: secondsPerExercise }));
-    } else {
-      const cardioExercise = selectedCardio.length ? selectedCardio[dayIndex % selectedCardio.length] : undefined;
-      prescriptions = buildResistanceRoutine(input.goal, candidates, start, input.sessionMinutes, cardioExercise);
-    }
-    return {
-      name: `${routineNoun} ${String.fromCharCode(65 + (dayIndex % 3))}`,
-      dayOfWeek: scheduleNames[dayIndex],
-      exercises: prescriptions,
-      timeEstimate: estimateRoutineTime(prescriptions, input.sessionMinutes),
-    };
-  });
-  const rule = goalRules[input.goal];
+  const routines = Array.from({ length: rotationCount }, (_, rotationIndex) => {
+    const offset = exerciseVariety === "high" ? rotationIndex % candidates.length : 0;
+    const rotatedCandidates = [...candidates.slice(offset), ...candidates.slice(0, offset)];
+    const sessionPools = Array.from({ length: input.daysPerWeek }, () => [] as Exercise[]);
+    rotatedCandidates.forEach((exercise, index) => sessionPools[index % input.daysPerWeek].push(exercise));
+
+    const cardioOffset = exerciseVariety === "high" && selectedCardio.length
+      ? rotationIndex % selectedCardio.length
+      : 0;
+    const rotatedCardio = [...selectedCardio.slice(cardioOffset), ...selectedCardio.slice(0, cardioOffset)];
+    const weekStart = rotationIndex * 2 + 1;
+    const weekEnd = Math.min(weekStart + 1, rule.weeks);
+    return sessionPools.map((sessionPool, dayIndex) => {
+      let prescriptions: PlannerExercise[];
+      if (rule.mode === "cardio") {
+        const selected = sessionPool.slice(0, requiredPerWorkout);
+        const transitions = Math.max(0, selected.length - 1) * TRANSITION_MINUTES * 60;
+        const availableCardioSeconds = Math.max(
+          60,
+          input.sessionMinutes * 60 - WARMUP_MINUTES * 60 - transitions,
+        );
+        const secondsPerExercise = Math.floor(availableCardioSeconds / selected.length);
+        prescriptions = selected.map((exercise, order) =>
+          exercisePrescription(exercise, input.goal, order, { durationSeconds: secondsPerExercise }));
+      } else {
+        prescriptions = buildResistanceRoutine(
+          input.goal,
+          sessionPool,
+          0,
+          input.sessionMinutes,
+          rotatedCardio[dayIndex],
+        );
+      }
+      const routineIndex = rotationIndex * input.daysPerWeek + dayIndex;
+      return {
+        name: `${routineNoun} ${sessionLetter(routineIndex)}`,
+        dayOfWeek: exerciseVariety === "high"
+          ? `Weeks ${weekStart}–${weekEnd} · ${scheduleNames[dayIndex]}`
+          : scheduleNames[dayIndex],
+        exercises: prescriptions,
+        timeEstimate: estimateRoutineTime(prescriptions, input.sessionMinutes),
+      };
+    });
+  }).flat();
   return {
     plan: {
       goal: input.goal,
+      exerciseVariety,
       daysPerWeek: input.daysPerWeek,
       timeEstimateAssumptions: `Approximate estimate: ${WARMUP_MINUTES} minutes for warm-up, ${SECONDS_PER_REP} seconds per repetition, prescribed rest between sets, and ${TRANSITION_MINUTES} minute between exercises. Actual sessions vary by pace, setup, and individual rest needs.`,
       mesocycleWeeks: rule.weeks,
       mesocycleRationale: `${rule.weeks} weeks is a practical review interval selected for this goal, not an evidence-established optimal duration or a prediction of results.`,
-      weeklyStructure: `${input.daysPerWeek} ${input.daysPerWeek === 1 ? "session" : "sessions"} per week, scheduled ${input.daysPerWeek <= 2 ? "as full-body sessions with recovery days between when possible" : "across the week with at least one non-training day where practical"}. The same weekly structure repeats for ${rule.weeks} weeks.`,
+      weeklyStructure: `${input.daysPerWeek} ${input.daysPerWeek === 1 ? "session" : "sessions"} per week, scheduled ${input.daysPerWeek <= 2 ? "as full-body sessions with recovery days between when possible" : "across the week with at least one non-training day where practical"}. ${exerciseVariety === "high" ? `Exercise lists rotate every two weeks across ${rotationCount} blocks; sessions in each week use different exercises.` : "The same distinct weekly routines repeat through the training block."}`,
       progression: rule.progression,
       recovery: "Allow recovery between demanding sessions, adjust or skip a session when you need more recovery, and keep at least one non-training day where your schedule permits. The planner does not adapt automatically to workout performance.",
       routines,

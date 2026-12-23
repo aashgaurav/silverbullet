@@ -64,6 +64,7 @@ test("planned programs save atomically, enforce ownership, and omit transient he
       { userId, name: "Plan Test Push Up", muscleGroup: "chest", category: "compound", modality: "strength", equipment: "bodyweight", primaryEquipment: "bodyweight", isCustom: true },
       { userId, name: "Plan Test Squat", muscleGroup: "legs", category: "compound", modality: "strength", equipment: "bodyweight", primaryEquipment: "bodyweight", isCustom: true },
       { userId, name: "Plan Test Bridge", muscleGroup: "glutes", category: "compound", modality: "strength", equipment: "bodyweight", primaryEquipment: "bodyweight", isCustom: true },
+      { userId, name: "Plan Test Lunge", muscleGroup: "legs", category: "compound", modality: "strength", equipment: "bodyweight", primaryEquipment: "bodyweight", isCustom: true },
       { userId: otherUserId, name: "Private Other Exercise", muscleGroup: "chest", category: "compound", modality: "strength", equipment: "bodyweight", primaryEquipment: "bodyweight", isCustom: true },
     ]).returning({ id: exercisesTable.id, userId: exercisesTable.userId });
     const ownedExerciseIds = seeded.filter((row) => row.userId === userId).map((row) => row.id);
@@ -98,7 +99,7 @@ test("planned programs save atomically, enforce ownership, and omit transient he
     server = app.listen(0, "127.0.0.1");
     await new Promise<void>((resolve) => server!.once("listening", resolve));
 
-    const savedResponse = await postPlan(programInput(ownedExerciseIds));
+    const savedResponse = await postPlan(programInput(ownedExerciseIds.slice(0, 3)));
     assert.equal(savedResponse.status, 201);
     const saved = await savedResponse.json() as Record<string, any>;
     programIds.push(saved.id);
@@ -131,6 +132,62 @@ test("planned programs save atomically, enforce ownership, and omit transient he
     ));
     assert.equal(savedRoutines.length, 1);
     assert.equal((savedRoutines[0].exercises as Array<Record<string, unknown>>).length, 3);
+
+    const routineExercises = [
+      ownedExerciseIds.slice(0, 3),
+      [ownedExerciseIds[1], ownedExerciseIds[2], ownedExerciseIds[3]],
+      [ownedExerciseIds[2], ownedExerciseIds[3], ownedExerciseIds[0]],
+      [ownedExerciseIds[3], ownedExerciseIds[0], ownedExerciseIds[1]],
+    ];
+    const highVarietyPayload = {
+      ...programInput(ownedExerciseIds.slice(0, 3)),
+      routines: routineExercises.map((ids, blockIndex) => ({
+        name: `Full body ${String.fromCharCode(65 + blockIndex)}`,
+        dayOfWeek: `Weeks ${blockIndex * 2 + 1}–${blockIndex * 2 + 2} · Monday`,
+        exercises: ids.map((exerciseId, order) => ({
+          exerciseId,
+          sets: 3,
+          reps: "8–12",
+          restSeconds: 90,
+          order,
+        })),
+      })),
+    };
+    const highVarietyResponse = await postPlan(highVarietyPayload);
+    assert.equal(highVarietyResponse.status, 201);
+    const highVarietyProgram = await highVarietyResponse.json() as Record<string, any>;
+    programIds.push(highVarietyProgram.id);
+    assert.equal(highVarietyProgram.routineCount, 4);
+    const highVarietyRoutines = await db.select().from(routinesTable).where(and(
+      eq(routinesTable.programId, highVarietyProgram.id),
+      eq(routinesTable.userId, userId),
+    ));
+    assert.equal(highVarietyRoutines.length, 4, "the API saves all two-week routine variants");
+
+    const repeatedWithinWeek = await postPlan({
+      ...programInput(ownedExerciseIds.slice(0, 3)),
+      routines: [{
+        name: "Repeated session",
+        dayOfWeek: "Monday",
+        exercises: [ownedExerciseIds[0], ownedExerciseIds[0], ownedExerciseIds[1]].map((exerciseId, order) => ({
+          exerciseId,
+          sets: 3,
+          reps: "8–12",
+          order,
+        })),
+      }],
+    });
+    assert.equal(repeatedWithinWeek.status, 400, "the API rejects duplicate exercises in a weekly session");
+
+    const unchangedHighVariety = await postPlan({
+      ...highVarietyPayload,
+      routines: highVarietyPayload.routines.map((routine, blockIndex) => ({
+        ...routine,
+        name: `Repeated ${blockIndex}`,
+        exercises: highVarietyPayload.routines[0].exercises,
+      })),
+    });
+    assert.equal(unchangedHighVariety.status, 400, "the API rejects high-variety routines that do not change between blocks");
 
     const unauthorizedProfileResponse = await postPlan(programInput(ownedExerciseIds, {
       setupType: "saved_profile",

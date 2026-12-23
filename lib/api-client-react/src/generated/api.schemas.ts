@@ -393,7 +393,7 @@ export interface PlannedProgramInput {
   equipmentContext: ProgramEquipmentContext;
   /**
      * @minItems 1
-     * @maxItems 7
+     * @maxItems 42
      */
   routines: PlannedRoutineInput[];
 }

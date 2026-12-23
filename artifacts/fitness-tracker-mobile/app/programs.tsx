@@ -83,6 +83,7 @@ function ProgramCard({
             {program.daysPerWeek} days/week · {program.routineCount} routines
             {program.goal ? ` · ${goalLabel(program.goal)}` : ""}
             {program.mesocycleWeeks ? ` · ${program.mesocycleWeeks}-week block` : ""}
+            {program.mesocycleWeeks ? ` · ${program.routineCount > program.daysPerWeek ? "High variety" : "Standard variety"}` : ""}
           </Text>
         </View>
         <Feather

@@ -20,6 +20,7 @@ import {
 import type {
   PlannedProgramInput,
   PlannerEquipment,
+  PlannerExerciseVariety,
   PlannerGoal,
   PlannerSetupType,
 } from "@workspace/api-client-react";
@@ -58,6 +59,10 @@ const goals: PlannerGoal[] = [
   "muscle_endurance",
   "cardio_capacity",
 ];
+const exerciseVarieties: { value: PlannerExerciseVariety; label: string; description: string }[] = [
+  { value: "standard", label: "Standard", description: "Use distinct sessions each week, then repeat those routines through the program." },
+  { value: "high", label: "High variety", description: "Use distinct sessions each week and rotate exercise lists every two weeks." },
+];
 const setupLabels: Record<PlannerSetupType, string> = {
   saved_profile: "Saved gym profile",
   bodyweight: "Bodyweight",
@@ -82,6 +87,7 @@ export default function ProgramPlannerDialog() {
   const [goal, setGoal] = useState<PlannerGoal>("muscle_gain");
   const [daysPerWeek, setDaysPerWeek] = useState("3");
   const [sessionMinutes, setSessionMinutes] = useState("35");
+  const [exerciseVariety, setExerciseVariety] = useState<PlannerExerciseVariety>("standard");
   const [includeCardio, setIncludeCardio] = useState(false);
   const [setupType, setSetupType] = useState<PlannerSetupType>("bodyweight");
   const [gymProfileId, setGymProfileId] = useState("");
@@ -98,13 +104,14 @@ export default function ProgramPlannerDialog() {
   );
   const hasHealthFlag = hasHealthLimitation(health);
   const hasCompatibleCardio = goal !== "cardio_capacity"
-    && compatibleCardioExerciseCount(equipment, exercises ?? []) > 0;
+    && compatibleCardioExerciseCount(equipment, exercises ?? []) >= Number(daysPerWeek);
 
   const resetDialog = () => {
     setStep("inputs");
     setGoal("muscle_gain");
     setDaysPerWeek("3");
     setSessionMinutes("35");
+    setExerciseVariety("standard");
     setIncludeCardio(false);
     setSetupType("bodyweight");
     setGymProfileId("");
@@ -157,6 +164,7 @@ export default function ProgramPlannerDialog() {
         };
     const result = buildWorkoutPlan({
       goal,
+      exerciseVariety,
       daysPerWeek: frequency,
       sessionMinutes: duration,
       includeCardio,
@@ -290,6 +298,15 @@ export default function ProgramPlannerDialog() {
                 </div>
               </section>
 
+              <section className="space-y-2">
+                <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground" htmlFor="planner-exercise-variety">Exercise variety</label>
+                <Select value={exerciseVariety} onValueChange={(value) => { setExerciseVariety(value as PlannerExerciseVariety); setPlanResult(null); }}>
+                  <SelectTrigger id="planner-exercise-variety" data-testid="select-planner-exercise-variety"><SelectValue /></SelectTrigger>
+                  <SelectContent>{exerciseVarieties.map((option) => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}</SelectContent>
+                </Select>
+                <p className="text-xs leading-relaxed text-muted-foreground">{exerciseVarieties.find((option) => option.value === exerciseVariety)?.description}</p>
+              </section>
+
               <section className="space-y-3 rounded-xl border border-border/70 bg-card p-4 sm:p-5">
                 <div>
                   <h3 className="text-sm font-bold">Where will you train?</h3>
@@ -409,6 +426,17 @@ export default function ProgramPlannerDialog() {
                   </p>
                 </div>
               )}
+              {planResult?.reason === "insufficient_variety" && (
+                <div role="alert" data-testid="status-insufficient-variety" className="rounded-xl border border-accent-border bg-accent/60 p-4 text-sm">
+                  <p className="font-bold">Not enough compatible exercises for this variety setting</p>
+                  <p className="mt-1 text-muted-foreground">
+                    {exerciseVariety === "high"
+                      ? "High variety needs at least one additional compatible exercise beyond the distinct weekly sessions so it can change the routines between two-week blocks."
+                      : "This schedule needs enough compatible exercises to keep all sessions distinct within the week."}
+                    {" "}Select more equipment, add compatible exercises to your library, or choose fewer sessions. No plan has been created.
+                  </p>
+                </div>
+              )}
               {planResult?.reason === "frequency" && (
                 <p role="alert" className="text-sm text-destructive">Choose between 1 and 7 sessions per week.</p>
               )}
@@ -426,10 +454,11 @@ export default function ProgramPlannerDialog() {
             </>
           ) : planResult?.plan ? (
             <>
-              <div className="grid gap-3 sm:grid-cols-3">
+              <div className="grid gap-3 sm:grid-cols-4">
                 <div className="rounded-xl bg-secondary/55 p-4"><p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Goal</p><p className="mt-1 font-bold">{goalLabel(planResult.plan.goal)}</p></div>
                 <div className="rounded-xl bg-secondary/55 p-4"><p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Weekly rhythm</p><p className="mt-1 font-bold">{planResult.plan.daysPerWeek} sessions / week</p></div>
                 <div className="rounded-xl bg-secondary/55 p-4"><p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Training block</p><p className="mt-1 font-bold">{planResult.plan.mesocycleWeeks} weeks</p></div>
+                <div className="rounded-xl bg-secondary/55 p-4"><p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Exercise variety</p><p className="mt-1 font-bold">{planResult.plan.exerciseVariety === "high" ? "High" : "Standard"}</p></div>
               </div>
               <p className="text-xs leading-relaxed text-muted-foreground">{planResult.plan.mesocycleRationale}</p>
               <section className="space-y-2 rounded-xl border border-primary/20 bg-primary/5 p-4">

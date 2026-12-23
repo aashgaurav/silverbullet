@@ -21,6 +21,7 @@ export {
 export type {
   PlannerEquipment,
   PlannerEquipmentContext,
+  PlannerExerciseVariety,
   PlannerGoal,
   PlannerPlan,
   PlannerResult,
