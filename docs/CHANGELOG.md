@@ -24,7 +24,7 @@
 
 ### Not released
 
-- T129 Add Time-Aware Program Planning — The user validated session timing and program structure but could not validate the optional cardio behavior because its control was hidden when compatible equipment was insufficient. The control now remains visible on web and mobile, explains the compatible-equipment and per-session exercise requirements, and disables inclusion when unavailable. Retest pending.
+- T129 Add Time-Aware Program Planning — The user validated session timing and program structure. After the cardio option remained disabled with two compatible exercises for three weekly sessions, the planner was changed to enable it whenever at least one compatible exercise exists and reuse available exercises across sessions. Retest pending.
 
 ### Testing and sign-off
 
@@ -35,7 +35,7 @@
 - The user retested and approved T134's final Body map silhouette, ponytail color, and placement; the six focused Body heatmap tests passed.
 - The API integration test for saving and validating High variety routines was not run.
 - The signed-in Workout Log could not be visually verified in preview because the browser showed the sign-in page.
-- The user validated T51, T117, T120, T125, T130, T133, T134, T139, and T145. T129 session timing and structure passed; optional-cardio UI retest remains open. The user confirmed plan saving works after the development database schema was synced.
+- The user validated T51, T117, T120, T125, T130, T133, T134, T139, and T145. T129 session timing and structure passed; optional-cardio retest remains open after the selection rule changed. The user confirmed plan saving works after the development database schema was synced.
 
 ## S-20261221 - Released 2026-12-21 (tag S-20261221)
 
