@@ -36,6 +36,28 @@ export type {
   PlannerSetupType,
   PlannerTimeEstimate,
 } from "./workout-planner";
+export {
+  buildQuickWorkout,
+  canonicalMuscleGroup,
+  deriveMuscleRecovery,
+  mapExerciseMuscles,
+  MUSCLE_GROUPS,
+  parseQuickWorkoutDraft,
+  quickWorkoutDraftPath,
+  QUICK_WORKOUT_GOALS,
+} from "./quick-workout-planner";
+export type {
+  LoggedWorkoutForRecovery,
+  MuscleExposure,
+  MuscleGroup,
+  MuscleRecovery,
+  MuscleRecoveryState,
+  MuscleView,
+  QuickWorkoutDraft,
+  QuickWorkoutGoal,
+  QuickWorkoutPrescription,
+  QuickWorkoutResult,
+} from "./quick-workout-planner";
 export { formatExercisePickerName } from "./exercise-display";
 export {
   correctTimedHoldDuration,

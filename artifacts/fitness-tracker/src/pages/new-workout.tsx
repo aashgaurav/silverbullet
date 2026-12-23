@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { calculatePlateLoad, fromMetricDistance, fromMetricWeight, getDistanceUnit, getWeightUnit, toMetricDistance, toMetricWeight, type DistanceUnit, type WeightUnit } from "@workspace/body-composition";
-import { correctTimedHoldDuration, formatExercisePickerName, formatTimedHoldDuration, getTimedHoldCountdownCue, getTimedHoldElapsedSeconds, getTimedHoldStopCue, matchesExerciseSearch, matchesGymEquipment, useCreateWorkout, useListExercises, useGetProfile, useGetRoutine, useListGymProfiles, getGetRoutineQueryKey, getListExercisesQueryKey, getListWorkoutsQueryKey, getGetDashboardSummaryQueryKey, getGetRecentActivityQueryKey } from "@workspace/api-client-react";
+import { correctTimedHoldDuration, formatExercisePickerName, formatTimedHoldDuration, getTimedHoldCountdownCue, getTimedHoldElapsedSeconds, getTimedHoldStopCue, matchesExerciseSearch, matchesGymEquipment, parseQuickWorkoutDraft, useCreateWorkout, useListExercises, useGetProfile, useGetRoutine, useListGymProfiles, getGetRoutineQueryKey, getListExercisesQueryKey, getListWorkoutsQueryKey, getGetDashboardSummaryQueryKey, getGetRecentActivityQueryKey } from "@workspace/api-client-react";
 import type { Exercise, GymProfile, Workout } from "@workspace/api-client-react";
 import type { WorkoutSetup, WorkoutSetupSegment, WorkoutSetInput } from "@workspace/api-client-react";
 import { assembleWorkoutSetupSegments } from "@workspace/api-zod";
@@ -552,6 +552,8 @@ export default function NewWorkout() {
   const params = new URLSearchParams(search);
   const routineId = params.get("routineId") ? parseInt(params.get("routineId")!) : null;
   const programName = params.get("programName");
+  const quickPlanValue = params.get("quickPlan");
+  const quickPlan = parseQuickWorkoutDraft(quickPlanValue);
 
   const queryClient = useQueryClient();
   const createWorkout = useCreateWorkout();
@@ -605,6 +607,7 @@ export default function NewWorkout() {
   const forTimeStart = useRef<number | null>(null);
   const [createExerciseOpen, setCreateExerciseOpen] = useState(false);
   const [customExerciseName, setCustomExerciseName] = useState("");
+  const [quickPlanWarning, setQuickPlanWarning] = useState("");
   const [initialized, setInitialized] = useState(false);
   const [startTime] = useState(Date.now());
   const [elapsedSec, setElapsedSec] = useState(0);
@@ -979,6 +982,44 @@ export default function NewWorkout() {
 
   // Pre-load from routine once we have both routine and exercises
   useEffect(() => {
+    if (quickPlanValue !== null) {
+      if (initialized || !exercises || !profile) return;
+      if (!quickPlan) {
+        setQuickPlanWarning("This quick-workout draft could not be read. You can continue building a manual workout.");
+        setInitialized(true);
+        return;
+      }
+      const loadedGroups: ExerciseGroup[] = quickPlan.exercises.flatMap((item) => {
+        const exercise = exercises.find((candidate) => candidate.id === item.exerciseId);
+        if (!exercise) return [];
+        const modality = exercise.modality ?? "strength";
+        const numReps = item.reps ? parseInt(item.reps, 10) || defaultReps : defaultReps;
+        return [{
+          exerciseId: exercise.id,
+          exerciseName: exercise.name,
+          modality,
+          equipment: exercise.equipment,
+          primaryEquipment: exercise.primaryEquipment,
+          sets: Array.from({ length: item.sets }, () => ({
+            weight: "",
+            reps: numReps,
+            durationSeconds: item.durationSeconds ?? "",
+            distanceKm: "",
+            completed: false,
+          })),
+        }];
+      });
+      setGroups(loadedGroups);
+      if (quickPlan.gymProfileId) {
+        setGymProfileId(quickPlan.gymProfileId);
+        gymDefaultInitialized.current = true;
+      }
+      if (loadedGroups.length !== quickPlan.exercises.length) {
+        setQuickPlanWarning("Some suggested exercises are no longer available. Add replacements before saving.");
+      }
+      setInitialized(true);
+      return;
+    }
     if (!routineId || initialized || !routine || !exercises || !profile) return;
     const routineExercises = (routine.exercises as any[]) || [];
     if (routineExercises.length === 0) { setInitialized(true); return; }
@@ -1006,7 +1047,7 @@ export default function NewWorkout() {
     });
     setGroups(loadedGroups);
     setInitialized(true);
-  }, [routine, exercises, profile, routineId, initialized, defaultSets, defaultReps, weightUnit, distanceUnit]);
+  }, [routine, exercises, profile, routineId, initialized, defaultSets, defaultReps, weightUnit, distanceUnit, quickPlan, quickPlanValue]);
 
   const addExercise = (ex: Exercise) => {
     const modality = ex.modality ?? "strength";
@@ -1390,7 +1431,7 @@ export default function NewWorkout() {
     startRestTimer();
   };
 
-  const workoutName = routine ? routine.name : programName || "Custom Workout";
+  const workoutName = routine ? routine.name : quickPlan ? "Quick Workout Draft" : programName || "Custom Workout";
 
   return (
     <div className="space-y-6 animate-in fade-in duration-500 max-w-2xl mx-auto">
@@ -1407,6 +1448,7 @@ export default function NewWorkout() {
           </Button>
           <div>
             <h2 data-testid="text-workout-title" className="text-2xl font-black tracking-tight uppercase">{workoutName}</h2>
+            {quickPlan && <p data-testid="text-quick-workout-draft" className="mt-1 text-xs font-medium text-muted-foreground">Suggested {quickPlan.durationMinutes}-minute planning target · editable before you save</p>}
             <div className="flex items-center gap-2 mt-1 text-sm text-muted-foreground font-medium">
               <Timer className="h-3.5 w-3.5" />
               <span data-testid="text-workout-elapsed">{formatElapsed(elapsedSec)}</span>
@@ -1427,6 +1469,8 @@ export default function NewWorkout() {
           {createWorkout.isPending ? "Saving…" : <><Save className="mr-2 h-4 w-4" /> Finish</>}
         </Button>
       </div>
+
+      {quickPlanWarning && <p role="status" data-testid="status-quick-workout-draft" className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-sm text-amber-700 dark:text-amber-300">{quickPlanWarning}</p>}
 
       {/* Date + duration */}
       <Card className="border-border/50 shadow-sm bg-card">

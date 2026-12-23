@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Dumbbell, Plus, Trash2, Calendar, Clock, Settings2, Play, ChevronRight, Zap, MapPin } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import QuickWorkoutPlannerDialog from "@/components/QuickWorkoutPlannerDialog";
 
 type Routine = {
   id: number;
@@ -271,6 +272,8 @@ export default function Workouts() {
           </CardContent>
         </Card>
       )}
+
+      <QuickWorkoutPlannerDialog />
 
       {/* Custom workout card */}
       <Link href="/workouts/new">

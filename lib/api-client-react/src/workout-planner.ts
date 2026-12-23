@@ -212,7 +212,7 @@ const normalize = (value: string) => value
   .replace(/\s+/g, " ")
   .trim();
 
-function equipmentMatches(exercise: Exercise, available: Set<string>) {
+export function equipmentMatches(exercise: Exercise, available: Set<string>) {
   const equipmentText = [exercise.primaryEquipment, exercise.equipment]
     .filter((value): value is string => typeof value === "string" && value.trim().length > 0)
     .flatMap((value) => value.split(/[,;/|]+/))

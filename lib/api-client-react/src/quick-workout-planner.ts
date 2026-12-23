@@ -1,0 +1,472 @@
+import type { Exercise } from "./generated/api.schemas";
+import type { PlannerEquipment } from "./workout-planner";
+import { equipmentMatches } from "./workout-planner";
+
+export const QUICK_WORKOUT_GOALS = [
+  "full_body",
+  "strength",
+  "body_pump",
+  "energy",
+  "cardio",
+] as const;
+
+export type QuickWorkoutGoal = typeof QUICK_WORKOUT_GOALS[number];
+export type MuscleGroup =
+  | "chest" | "shoulders" | "biceps" | "triceps" | "forearms"
+  | "abs" | "obliques" | "lats" | "upperBack" | "lowerBack"
+  | "quads" | "glutes" | "hamstrings" | "adductors" | "calves";
+export type MuscleView = "anterior" | "posterior";
+export type MuscleRecoveryState = "recent" | "partial" | "rested" | "unknown" | "no_history";
+
+export const MUSCLE_GROUPS: { id: MuscleGroup; label: string; view: MuscleView }[] = [
+  { id: "chest", label: "Chest", view: "anterior" },
+  { id: "shoulders", label: "Shoulders", view: "anterior" },
+  { id: "biceps", label: "Biceps", view: "anterior" },
+  { id: "triceps", label: "Triceps", view: "posterior" },
+  { id: "forearms", label: "Forearms", view: "anterior" },
+  { id: "abs", label: "Abdominals", view: "anterior" },
+  { id: "obliques", label: "Obliques", view: "anterior" },
+  { id: "lats", label: "Lats", view: "posterior" },
+  { id: "upperBack", label: "Upper back", view: "posterior" },
+  { id: "lowerBack", label: "Lower back", view: "posterior" },
+  { id: "quads", label: "Quadriceps", view: "anterior" },
+  { id: "glutes", label: "Glutes", view: "posterior" },
+  { id: "hamstrings", label: "Hamstrings", view: "posterior" },
+  { id: "adductors", label: "Adductors", view: "anterior" },
+  { id: "calves", label: "Calves", view: "posterior" },
+];
+
+const normalizeMuscle = (value: string) => value
+  .toLocaleLowerCase()
+  .replace(/[_-]+/g, " ")
+  .replace(/[^\p{L}\p{N}\s]/gu, " ")
+  .replace(/\s+/g, " ")
+  .trim();
+
+const muscleAliases: Record<string, MuscleGroup> = {
+  chest: "chest", pectoral: "chest", pectorals: "chest", "pectoralis major": "chest",
+  "upper chest": "chest", "lower chest": "chest",
+  shoulder: "shoulders", shoulders: "shoulders", deltoid: "shoulders", deltoids: "shoulders",
+  "front deltoid": "shoulders", "rear deltoid": "shoulders", "lateral deltoid": "shoulders",
+  bicep: "biceps", biceps: "biceps", tricep: "triceps", triceps: "triceps",
+  forearm: "forearms", forearms: "forearms", brachialis: "forearms",
+  abs: "abs", abdominal: "abs", abdominals: "abs", "rectus abdominis": "abs", core: "abs",
+  oblique: "obliques", obliques: "obliques", "external obliques": "obliques", "internal obliques": "obliques",
+  lat: "lats", lats: "lats", "latissimus dorsi": "lats",
+  "upper back": "upperBack", traps: "upperBack", trapezius: "upperBack", "middle back": "upperBack",
+  rhomboids: "upperBack", "rhomboid major": "upperBack",
+  "lower back": "lowerBack", "erector spinae": "lowerBack", spinal: "lowerBack",
+  quad: "quads", quads: "quads", quadriceps: "quads", "quadriceps femoris": "quads",
+  glute: "glutes", glutes: "glutes", "gluteus maximus": "glutes", "gluteus medius": "glutes",
+  hamstring: "hamstrings", hamstrings: "hamstrings", "biceps femoris": "hamstrings",
+  adductor: "adductors", adductors: "adductors", "inner thigh": "adductors",
+  calf: "calves", calves: "calves", gastrocnemius: "calves", soleus: "calves",
+};
+
+export function canonicalMuscleGroup(value: string | null | undefined): MuscleGroup | null {
+  return value ? muscleAliases[normalizeMuscle(value)] ?? null : null;
+}
+
+export function mapExerciseMuscles(exercise: Pick<Exercise, "muscleGroup" | "targetMuscleGroup" | "secondaryMuscles">): {
+  groups: MuscleGroup[];
+  hasUnmappedMetadata: boolean;
+} {
+  const primary = [exercise.targetMuscleGroup, exercise.muscleGroup]
+    .filter((value): value is string => Boolean(value?.trim()));
+  const secondary = exercise.secondaryMuscles ?? [];
+  const groups = new Set<MuscleGroup>();
+  for (const value of [...primary, ...secondary]) {
+    const group = canonicalMuscleGroup(value);
+    if (group) groups.add(group);
+  }
+  const unmappedPrimary = primary.length > 0 && !primary.some((value) => canonicalMuscleGroup(value));
+  const unmappedSecondary = secondary.some((value) => !canonicalMuscleGroup(value));
+  return { groups: [...groups], hasUnmappedMetadata: unmappedPrimary || unmappedSecondary || primary.length === 0 };
+}
+
+export type LoggedWorkoutForRecovery = {
+  date: string;
+  createdAt: string;
+  sets: { exerciseId: number; completed?: boolean }[];
+};
+
+export type MuscleExposure = {
+  group: MuscleGroup;
+  occurredAt: string;
+  recoveryHours: 24 | 48;
+  classification: "compound" | "isolation" | "unknown";
+};
+
+export type MuscleRecovery = {
+  group: MuscleGroup;
+  label: string;
+  view: MuscleView;
+  state: MuscleRecoveryState;
+  lastExposure: MuscleExposure | null;
+  hoursSinceExposure: number | null;
+  recoveryHours: number | null;
+};
+
+const exerciseClassification = (exercise: Exercise): MuscleExposure["classification"] => {
+  const category = normalizeMuscle(exercise.category);
+  if (category === "compound") return "compound";
+  if (category === "isolation" || category === "isolated") return "isolation";
+  return "unknown";
+};
+
+function workoutTimestamp(workout: LoggedWorkoutForRecovery): string {
+  const created = Date.parse(workout.createdAt);
+  if (Number.isFinite(created)) return new Date(created).toISOString();
+  const date = Date.parse(`${workout.date}T12:00:00`);
+  return Number.isFinite(date) ? new Date(date).toISOString() : new Date(0).toISOString();
+}
+
+export function deriveMuscleRecovery(
+  workouts: LoggedWorkoutForRecovery[],
+  exercises: Exercise[],
+  now = Date.now(),
+): { groups: MuscleRecovery[]; unmappedExerciseCount: number; latestWorkout: LoggedWorkoutForRecovery | null } {
+  const exerciseById = new Map(exercises.map((exercise) => [exercise.id, exercise]));
+  const latestByGroup = new Map<MuscleGroup, MuscleExposure>();
+  let unmappedExerciseCount = 0;
+
+  for (const workout of workouts) {
+    const timestamp = workoutTimestamp(workout);
+    const exerciseIds = [...new Set(workout.sets
+      .filter((set) => set.completed !== false)
+      .map((set) => set.exerciseId))];
+    for (const exerciseId of exerciseIds) {
+      const exercise = exerciseById.get(exerciseId);
+      if (!exercise) {
+        unmappedExerciseCount += 1;
+        continue;
+      }
+      const mapping = mapExerciseMuscles(exercise);
+      const classification = exerciseClassification(exercise);
+      if (mapping.hasUnmappedMetadata || classification === "unknown") unmappedExerciseCount += 1;
+      if (!mapping.groups.length) continue;
+      const exposure: MuscleExposure = {
+        group: mapping.groups[0],
+        occurredAt: timestamp,
+        recoveryHours: classification === "isolation" ? 24 : 48,
+        classification,
+      };
+      for (const group of mapping.groups) {
+        const previous = latestByGroup.get(group);
+        const time = Date.parse(timestamp);
+        const previousTime = previous ? Date.parse(previous.occurredAt) : -Infinity;
+        if (!previous || time > previousTime
+          || (time === previousTime && exposure.recoveryHours > previous.recoveryHours)) {
+          latestByGroup.set(group, { ...exposure, group });
+        }
+      }
+    }
+  }
+
+  const latestWorkout = workouts.reduce<LoggedWorkoutForRecovery | null>((latest, workout) => {
+    if (!latest) return workout;
+    return Date.parse(workoutTimestamp(workout)) > Date.parse(workoutTimestamp(latest)) ? workout : latest;
+  }, null);
+
+  return {
+    unmappedExerciseCount,
+    latestWorkout,
+    groups: MUSCLE_GROUPS.map(({ id, label, view }) => {
+      const lastExposure = latestByGroup.get(id) ?? null;
+      const hoursSinceExposure = lastExposure
+        ? Math.max(0, (now - Date.parse(lastExposure.occurredAt)) / 3_600_000)
+        : null;
+      const recoveryHours = lastExposure?.recoveryHours ?? null;
+      const state: MuscleRecoveryState = !lastExposure
+        ? unmappedExerciseCount > 0 ? "unknown" : "no_history"
+        : hoursSinceExposure! < recoveryHours! / 2
+          ? "recent"
+          : hoursSinceExposure! < recoveryHours!
+            ? "partial"
+            : "rested";
+      return { group: id, label, view, state, lastExposure, hoursSinceExposure, recoveryHours };
+    }),
+  };
+}
+
+export type QuickWorkoutPrescription = {
+  exerciseId: number;
+  exerciseName: string;
+  sets: number;
+  reps?: string;
+  durationSeconds?: number;
+  restSeconds?: number;
+  order: number;
+};
+
+export type QuickWorkoutDraft = {
+  goal: QuickWorkoutGoal;
+  durationMinutes: number;
+  estimatedMinutes: number;
+  gymProfileId?: number;
+  exercises: QuickWorkoutPrescription[];
+};
+
+export type QuickWorkoutResult = {
+  plan: QuickWorkoutDraft | null;
+  reason: "duration" | "no_compatible_exercises" | "insufficient_goal_mix" | null;
+  availableExerciseCount: number;
+  note: string | null;
+};
+
+const showMuscles = new Set<MuscleGroup>(["biceps", "triceps", "chest", "lats", "quads", "glutes"]);
+const resistanceModalities = new Set(["strength", "power", "hypertrophy"]);
+const isResistance = (exercise: Exercise) => resistanceModalities.has(exercise.modality ?? "strength");
+
+function scoreExercise(
+  exercise: Exercise,
+  recoveryByGroup: Map<MuscleGroup, MuscleRecovery>,
+  random: () => number,
+): number {
+  const mapping = mapExerciseMuscles(exercise);
+  if (!mapping.groups.length) return -100;
+  const values = mapping.groups.map((group) => recoveryByGroup.get(group)?.state ?? "unknown");
+  const score = values.reduce((total, state) => total + ({
+    rested: 3,
+    partial: 0,
+    recent: -4,
+    unknown: -1,
+    no_history: 2,
+  }[state]), 0) / values.length;
+  return score + random() * 0.01;
+}
+
+function estimateExerciseMinutes(exercise: Exercise, goal: QuickWorkoutGoal): number {
+  if (exercise.modality === "cardio" || exercise.modality === "hiit") return goal === "cardio" ? 0 : goal === "energy" ? 3 : 5;
+  const classification = exerciseClassification(exercise);
+  if (goal === "energy") return (2 * 8 * 4 + 45) / 60;
+  const sets = goal === "body_pump" && classification === "isolation" ? 2 : 3;
+  const reps = goal === "body_pump" ? 12 : 10;
+  const rest = goal === "body_pump" ? 45 : 75;
+  return (sets * reps * 4 + Math.max(0, sets - 1) * rest) / 60;
+}
+
+function prescription(exercise: Exercise, order: number, goal: QuickWorkoutGoal, durationSeconds?: number): QuickWorkoutPrescription {
+  if (exercise.modality === "cardio" || exercise.modality === "hiit") {
+    return { exerciseId: exercise.id, exerciseName: exercise.name, sets: 1, durationSeconds: durationSeconds ?? 300, order };
+  }
+  const isolation = exerciseClassification(exercise) === "isolation";
+  return {
+    exerciseId: exercise.id,
+    exerciseName: exercise.name,
+    sets: goal === "energy" ? 2 : goal === "body_pump" && isolation ? 2 : 3,
+    reps: goal === "body_pump" ? "12–15" : "8–12",
+    restSeconds: goal === "body_pump" || goal === "energy" ? 45 : 75,
+    order,
+  };
+}
+
+export function buildQuickWorkout(input: {
+  goal: QuickWorkoutGoal;
+  durationMinutes: number;
+  equipment: PlannerEquipment[];
+  exercises: Exercise[];
+  recovery: MuscleRecovery[];
+  random?: () => number;
+}): QuickWorkoutResult {
+  if (!Number.isInteger(input.durationMinutes) || input.durationMinutes < 10 || input.durationMinutes > 120) {
+    return { plan: null, reason: "duration", availableExerciseCount: 0, note: null };
+  }
+  const { goal, durationMinutes } = input;
+  const available = new Set(input.equipment.map(normalizeMuscle));
+  const recoveryByGroup = new Map(input.recovery.map((item) => [item.group, item]));
+  const random = input.random ?? Math.random;
+  const compatible = input.exercises.filter((exercise) => equipmentMatches(exercise, available));
+  let candidates: Exercise[];
+  let note: string | null = null;
+
+  if (goal === "cardio") {
+    candidates = compatible.filter((exercise) => exercise.modality === "cardio");
+  } else if (goal === "energy") {
+    candidates = compatible.filter((exercise) => exercise.modality === "hiit" || isResistance(exercise));
+  } else {
+    candidates = compatible.filter(isResistance);
+    if (goal === "strength") {
+      candidates = candidates.filter((exercise) => exerciseClassification(exercise) === "compound");
+    } else if (goal === "body_pump") {
+      const hasIsolation = candidates.some((exercise) => exerciseClassification(exercise) === "isolation");
+      const hasCompound = candidates.some((exercise) => exerciseClassification(exercise) === "compound");
+      if (!hasIsolation || !hasCompound) {
+        note = "The available library cannot provide both isolation and compound movements for a full mix.";
+      }
+    }
+  }
+
+  const scored = candidates
+    .filter((exercise) => mapExerciseMuscles(exercise).groups.length > 0 || goal === "cardio" || exercise.modality === "hiit")
+    .map((exercise) => ({ exercise, score: scoreExercise(exercise, recoveryByGroup, random) }))
+    .sort((left, right) => right.score - left.score || left.exercise.id - right.exercise.id)
+    .map(({ exercise }) => exercise);
+  if (!scored.length) {
+    return {
+      plan: null,
+      reason: "no_compatible_exercises",
+      availableExerciseCount: compatible.length,
+      note,
+    };
+  }
+
+  if (goal === "cardio") {
+    const exercise = scored[0];
+    return {
+      plan: {
+        goal,
+        durationMinutes,
+        estimatedMinutes: durationMinutes,
+        exercises: [prescription(exercise, 0, goal, Math.max(60, (durationMinutes - 3) * 60))],
+      },
+      reason: null,
+      availableExerciseCount: scored.length,
+      note,
+    };
+  }
+
+  const strengthCandidates = scored.filter(isResistance);
+  const hiitCandidates = scored.filter((exercise) => exercise.modality === "hiit");
+  if (goal === "energy" && (!strengthCandidates.length || !hiitCandidates.length)) {
+    return {
+      plan: null,
+      reason: "insufficient_goal_mix",
+      availableExerciseCount: scored.length,
+      note: "Energy needs at least one compatible HIIT-style exercise and one resistance exercise.",
+    };
+  }
+
+  const targetCount = Math.min(6, Math.max(1, Math.floor((durationMinutes - 4) / 3)));
+  const selected: Exercise[] = [];
+  if (goal === "energy" && hiitCandidates.length && strengthCandidates.length) {
+    selected.push(hiitCandidates[0], strengthCandidates[0]);
+  }
+  const showIsolation = scored.filter((exercise) =>
+    exerciseClassification(exercise) === "isolation"
+      && mapExerciseMuscles(exercise).groups.some((group) => showMuscles.has(group)));
+  const otherIsolation = scored.filter((exercise) => exerciseClassification(exercise) === "isolation" && !showIsolation.includes(exercise));
+  const compounds = scored.filter((exercise) => exerciseClassification(exercise) === "compound");
+  const remainingCandidates = goal === "body_pump"
+    ? [...showIsolation, ...otherIsolation, ...compounds]
+    : goal === "energy"
+      ? scored
+      : [...scored];
+  if (goal === "full_body") {
+    const pool = [...remainingCandidates];
+    while (selected.length < targetCount && pool.length) {
+      const coveredGroups = new Set(selected.flatMap((item) => mapExerciseMuscles(item).groups));
+      pool.sort((left, right) => {
+        const selectionScore = (exercise: Exercise) => {
+          const groups = mapExerciseMuscles(exercise).groups;
+          const newGroups = groups.filter((group) => !coveredGroups.has(group)).length;
+          const overlap = groups.length - newGroups;
+          return scoreExercise(exercise, recoveryByGroup, () => 0) + newGroups * 0.15 - overlap * 0.05;
+        };
+        return selectionScore(right) - selectionScore(left) || left.id - right.id;
+      });
+      const next = pool.shift()!;
+      selected.push(next);
+    }
+  } else {
+    for (const exercise of remainingCandidates) {
+      if (selected.length >= targetCount) break;
+      if (!selected.some((item) => item.id === exercise.id)) selected.push(exercise);
+    }
+  }
+
+  if (goal === "energy" && hiitCandidates.length && strengthCandidates.length) {
+    const energySelected = selected.some((exercise) => exercise.modality === "hiit")
+      && selected.some(isResistance);
+    if (!energySelected) {
+      return { plan: null, reason: "insufficient_goal_mix", availableExerciseCount: scored.length, note };
+    }
+  }
+  if (goal === "body_pump") {
+    let isolationCount = selected.filter((exercise) => exerciseClassification(exercise) === "isolation").length;
+    if (isolationCount < Math.ceil(selected.length / 2) && (showIsolation.length || otherIsolation.length)) {
+      const favored = [...showIsolation, ...otherIsolation];
+      for (const exercise of favored) {
+        if (selected.some((item) => item.id === exercise.id)) continue;
+        if (isolationCount >= Math.ceil(selected.length / 2) || selected.length <= isolationCount) break;
+        const replaceAt = selected.findIndex((item) => exerciseClassification(item) !== "isolation");
+        if (replaceAt < 0) break;
+        selected[replaceAt] = exercise;
+        isolationCount += 1;
+      }
+    }
+  }
+
+  let usedMinutes = 4;
+  const timeLimited = selected.filter((exercise) => {
+    const minutes = estimateExerciseMinutes(exercise, goal) + 1;
+    if (usedMinutes + minutes > durationMinutes && selected.length > 1) return false;
+    usedMinutes += minutes;
+    return true;
+  });
+  const finalSelection = timeLimited.length ? timeLimited : selected.slice(0, 1);
+  const isolationSelected = finalSelection.filter((exercise) => exerciseClassification(exercise) === "isolation").length;
+  if (goal === "body_pump" && isolationSelected < Math.ceil(finalSelection.length / 2) && (showIsolation.length || otherIsolation.length)) {
+    for (const exercise of [...showIsolation, ...otherIsolation]) {
+      if (isolationSelected >= Math.ceil(finalSelection.length / 2)) break;
+      if (finalSelection.some((item) => item.id === exercise.id)) continue;
+      const replaceAt = finalSelection.findIndex((item) => exerciseClassification(item) !== "isolation");
+      if (replaceAt >= 0) finalSelection[replaceAt] = exercise;
+    }
+  }
+
+  return {
+    plan: {
+      goal,
+      durationMinutes,
+      estimatedMinutes: Math.min(durationMinutes, Math.ceil(usedMinutes)),
+      exercises: finalSelection.map((exercise, order) => prescription(exercise, order, goal)),
+    },
+    reason: null,
+    availableExerciseCount: scored.length,
+    note,
+  };
+}
+
+export function parseQuickWorkoutDraft(value: string | null | undefined): QuickWorkoutDraft | null {
+  if (!value) return null;
+  try {
+    const parsed = JSON.parse(value);
+    if (!parsed || !QUICK_WORKOUT_GOALS.includes(parsed.goal) || !Number.isInteger(parsed.durationMinutes)
+      || parsed.durationMinutes < 15 || parsed.durationMinutes > 90
+      || !Number.isInteger(parsed.estimatedMinutes) || parsed.estimatedMinutes < 1 || parsed.estimatedMinutes > parsed.durationMinutes
+      || (parsed.gymProfileId !== undefined && (!Number.isInteger(parsed.gymProfileId) || parsed.gymProfileId <= 0))
+      || !Array.isArray(parsed.exercises) || parsed.exercises.length === 0) return null;
+    const exercises = parsed.exercises.map((item: any, order: number) => {
+      if (!Number.isInteger(item.exerciseId) || item.exerciseId <= 0
+        || !Number.isInteger(item.sets) || item.sets < 1 || item.sets > 20
+        || (item.reps !== undefined && typeof item.reps !== "string")
+        || (item.durationSeconds !== undefined && (!Number.isInteger(item.durationSeconds) || item.durationSeconds < 1))) {
+        return null;
+      }
+      return {
+        exerciseId: item.exerciseId,
+        exerciseName: typeof item.exerciseName === "string" ? item.exerciseName : "Exercise",
+        sets: item.sets,
+        ...(item.reps === undefined ? {} : { reps: item.reps }),
+        ...(item.durationSeconds === undefined ? {} : { durationSeconds: item.durationSeconds }),
+        ...(Number.isInteger(item.restSeconds) ? { restSeconds: item.restSeconds } : {}),
+        order,
+      };
+    });
+    if (exercises.some((item: QuickWorkoutPrescription | null) => item === null)) return null;
+    return {
+      goal: parsed.goal,
+      durationMinutes: parsed.durationMinutes,
+      estimatedMinutes: parsed.estimatedMinutes,
+      ...(parsed.gymProfileId === undefined ? {} : { gymProfileId: parsed.gymProfileId }),
+      exercises,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function quickWorkoutDraftPath(draft: QuickWorkoutDraft): string {
+  return `/workouts/new?quickPlan=${encodeURIComponent(JSON.stringify(draft))}`;
+}
