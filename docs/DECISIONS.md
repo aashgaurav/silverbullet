@@ -1,5 +1,14 @@
 # Decision Records
 
+## D-016 - Show rest days in generated weekly schedules (S-20261223, T125)
+
+- **Context:** Generated plans listed workout sessions without showing how workout and rest days should be distributed across a week.
+- **Options considered:** Continue labeling sessions with consecutive weekday names, or show a repeating seven-position schedule using workout and rest labels.
+- **Decision:** Show generic Workout Day and Rest Day labels, use balanced weekly patterns for one through six sessions, and cap generated plans at six sessions so every pattern includes a full rest day.
+- **Reasoning:** The user asked to call out workout days and rest days rather than weekday names, gave three- and four-session examples, and chose to cap plans at six sessions.
+- **Consequences:** Seven-session generated plans are unavailable. Six-session plans have one full rest day and display a reminder that rest between workouts supports muscle recovery. Manual program creation remains unchanged.
+- **Status:** Draft — pending user validation.
+
 ## D-015 - Generate distinct weekly routines by variety setting (S-20261223, T133)
 
 - **Context:** Generated plans were selecting the same first exercises repeatedly and did not let users choose how often routine lists should change.

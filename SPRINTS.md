@@ -3,7 +3,7 @@
 ## S-20261223 - In progress
 - Tasks: T51, T117, T120, T125, T129, T133
 - Started: 2026-12-23   Signed off:   Tag:
-- Notes: Carried forward all unreleased CERT work, including the S-20261221 release-status update. Task #51 was user-validated; carried work still needs its appropriate testing and sign-off. Task #129 is approved for the current batch. Task #133 adds user-selected exercise variety to generated plans and is approved for this sprint.
+- Notes: Carried forward all unreleased CERT work, including the S-20261221 release-status update. Task #51 was user-validated; carried work still needs its appropriate testing and sign-off. Task #125 adds generic workout/rest-day schedules to generated plans, with a six-session maximum. Task #129 is approved for the current batch. Task #133 adds user-selected exercise variety to generated plans; its saved-routine ordering was retested successfully.
 
 ## S-20261221 - Released
 - Tasks: T14, T78, T82, T88, T94, T95, T97, T98, T99, T106, T109
