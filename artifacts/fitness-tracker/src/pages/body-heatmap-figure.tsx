@@ -25,6 +25,8 @@ export type BodyHeatmapChanges = Record<MeasurementKey, BodyHeatmapChange>;
 type ViewSideName = "anterior" | "posterior";
 type BodyMusclesModule = typeof import("@emmorts/body-muscles");
 
+const svgNamespace = "http://www.w3.org/2000/svg";
+
 const measurementLabels: Record<MeasurementKey, string> = {
   chest: "Chest circumference",
   shoulders: "Shoulder circumference",
@@ -66,9 +68,9 @@ function labelFor(changes: BodyHeatmapChanges, id: string, fallback: string): st
 
 function modelScaleForRegion(model: HeatmapModel, id: string): number {
   if (model === "female") {
-    if (id.startsWith("shoulder-") || id.startsWith("deltoid-rear-")) return 0.94;
-    if (id.startsWith("traps-")) return 0.94;
-    if (id.startsWith("chest-")) return 0.96;
+    if (id.startsWith("shoulder-") || id.startsWith("deltoid-rear-")) return 0.98;
+    if (id.startsWith("traps-")) return 0.97;
+    if (id.startsWith("chest-")) return 0.98;
     if (
       id.startsWith("abs-")
       || id.startsWith("obliques-")
@@ -76,10 +78,10 @@ function modelScaleForRegion(model: HeatmapModel, id: string): number {
       || id.startsWith("lats-")
       || id.startsWith("lower-back-")
       || id === "spine"
-    ) return 0.84;
-    if (id.startsWith("gluteus-")) return 1.2;
-    if (id.startsWith("adductors-")) return 1.16;
-    if (id.startsWith("quads-")) return 1.1;
+    ) return 0.94;
+    if (id.startsWith("gluteus-")) return 1.07;
+    if (id.startsWith("adductors-")) return 1.05;
+    if (id.startsWith("quads-")) return 1.02;
     return 1;
   }
 
@@ -101,6 +103,41 @@ function modelScaleForRegion(model: HeatmapModel, id: string): number {
     return 0.97;
   }
   return 1;
+}
+
+function addFemaleHair(svg: SVGSVGElement, anterior: boolean): void {
+  const hair = svg.ownerDocument.createElementNS(svgNamespace, "g");
+  hair.setAttribute("aria-hidden", "true");
+  hair.setAttribute("pointer-events", "none");
+  hair.setAttribute("fill", "#929d9e");
+  hair.setAttribute("stroke", "#748181");
+  hair.setAttribute("stroke-width", "0.28");
+  hair.setAttribute("stroke-linejoin", "round");
+
+  const backHair = [
+    "M47.3 6.2 C46.9 3.2 48.3 1.1 50.6 0.45",
+    "C52.6 -0.1 55.2 0.15 57.2 1.6 C58.8 2.8 58.7 5.6 58 8.4",
+    "L57.1 13.4 C56.7 15.4 57.8 17.1 59.8 18.2",
+    "C57.6 18 56.1 16.4 55.7 14.4 L55.2 7.5",
+    "C53.4 8.8 51.2 8.7 49.2 7.7 L48.5 14.1",
+    "C48.2 16 47.1 17.4 45.1 18.2",
+    "C46.6 15.5 46.6 12.2 46.8 9.7 Z",
+  ].join(" ");
+  const frontHair = [
+    "M10.8 5.8 C10.2 3.1 11.6 1 13.8 0.45",
+    "C16 -0.1 18.7 0.15 20.5 1.7 C21.9 2.9 21.8 5.7 21.1 8.4",
+    "L20.4 13.4 C20.1 15.4 21.2 17.1 23.2 18.2",
+    "C21 18 19.5 16.4 19.1 14.4 L18.6 7.5",
+    "C16.8 8.8 14.6 8.7 12.6 7.7 L11.9 14.1",
+    "C11.6 16 10.5 17.4 8.5 18.2",
+    "C10 15.5 10 12.2 10.2 9.7 Z",
+  ].join(" ");
+  const shape = svg.ownerDocument.createElementNS(svgNamespace, "path");
+  shape.setAttribute("d", anterior ? frontHair : backHair);
+  hair.appendChild(shape);
+
+  const firstMuscle = svg.querySelector(".body-chart-muscle");
+  svg.insertBefore(hair, firstMuscle);
 }
 
 function BodyView({
@@ -169,6 +206,7 @@ function BodyView({
       if (svg) {
         svg.setAttribute("aria-labelledby", titleId);
         svg.setAttribute("aria-describedby", descriptionId);
+        if (model === "female") addFemaleHair(svg, anterior);
       }
     } catch {
       setMapFailed(true);
