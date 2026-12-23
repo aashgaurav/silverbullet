@@ -24,7 +24,10 @@ function getWeekBlockStart(dayOfWeek: string | null | undefined): number | null 
   return match ? Number(match[1]) : null;
 }
 
-function getWeekdayOrder(dayOfWeek: string | null | undefined): number | null {
+function getSessionOrder(dayOfWeek: string | null | undefined): number | null {
+  const workoutDayMatch = dayOfWeek?.match(/·\s*Workout Day\s+(\d+)\s*$/i);
+  if (workoutDayMatch) return Number(workoutDayMatch[1]);
+
   const match = dayOfWeek?.match(/·\s*(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\s*$/i);
   return match ? WEEKDAY_ORDER.get(match[1].toLowerCase()) ?? null : null;
 }
@@ -55,12 +58,12 @@ export function orderProgramRoutines<T extends ProgramRoutineOrderItem>(
       routine,
       originalIndex,
       weekBlockStart: getWeekBlockStart(routine.dayOfWeek) ?? Number.MAX_SAFE_INTEGER,
-      weekdayOrder: getWeekdayOrder(routine.dayOfWeek) ?? Number.MAX_SAFE_INTEGER,
+      sessionOrder: getSessionOrder(routine.dayOfWeek) ?? Number.MAX_SAFE_INTEGER,
       routineLetterOrder: getRoutineLetterOrder(routine.name) ?? Number.MAX_SAFE_INTEGER,
     }))
     .sort((left, right) =>
       left.weekBlockStart - right.weekBlockStart
-      || left.weekdayOrder - right.weekdayOrder
+      || left.sessionOrder - right.sessionOrder
       || left.routineLetterOrder - right.routineLetterOrder
       || left.originalIndex - right.originalIndex,
     )

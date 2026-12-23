@@ -274,9 +274,14 @@ export default function ProgramPlannerDialog() {
                   <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground" htmlFor="planner-frequency">Sessions each week</label>
                   <Select value={daysPerWeek} onValueChange={(value) => { setDaysPerWeek(value); setPlanResult(null); }}>
                     <SelectTrigger id="planner-frequency" data-testid="select-planner-frequency"><SelectValue /></SelectTrigger>
-                    <SelectContent>{Array.from({ length: 7 }, (_, index) => String(index + 1)).map((value) => <SelectItem key={value} value={value}>{value} {value === "1" ? "session" : "sessions"}</SelectItem>)}</SelectContent>
+                    <SelectContent>{Array.from({ length: 6 }, (_, index) => String(index + 1)).map((value) => <SelectItem key={value} value={value}>{value} {value === "1" ? "session" : "sessions"}</SelectItem>)}</SelectContent>
                   </Select>
                   <p className="text-xs leading-relaxed text-muted-foreground">Pick a rhythm you can return to consistently.</p>
+                  {Number(daysPerWeek) === 6 && (
+                    <p data-testid="note-six-session-recovery" className="text-xs leading-relaxed text-muted-foreground">
+                      With six workouts per week, rest days between workouts are recommended to let your muscles recover. This schedule includes one full rest day; choose fewer sessions if you need more recovery.
+                    </p>
+                  )}
                 </div>
                 <div className="space-y-2">
                   <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground" htmlFor="planner-session-minutes">Minutes per session</label>
@@ -438,7 +443,7 @@ export default function ProgramPlannerDialog() {
                 </div>
               )}
               {planResult?.reason === "frequency" && (
-                <p role="alert" className="text-sm text-destructive">Choose between 1 and 7 sessions per week.</p>
+                <p role="alert" className="text-sm text-destructive">Choose between 1 and 6 sessions per week.</p>
               )}
               {planResult?.reason === "duration" && (
                 <p role="alert" data-testid="status-invalid-session-minutes" className="text-sm text-destructive">

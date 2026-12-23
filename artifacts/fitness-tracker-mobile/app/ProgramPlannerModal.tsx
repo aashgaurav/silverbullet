@@ -52,7 +52,7 @@ const setups: { value: PlannerSetupType; label: string }[] = [
   { value: "home_gym", label: "Home gym" },
   { value: "full_commercial_gym", label: "Full gym" },
 ];
-const frequencies = [1, 2, 3, 4, 5, 6, 7];
+const frequencies = [1, 2, 3, 4, 5, 6];
 const exerciseVarieties: { value: PlannerExerciseVariety; label: string; description: string }[] = [
   { value: "standard", label: "Standard", description: "Distinct sessions each week, reused through the program." },
   { value: "high", label: "High variety", description: "Distinct sessions each week, with new exercise lists every two weeks." },
@@ -264,6 +264,11 @@ export function ProgramPlannerModal({ onSaved }: { onSaved?: (programId: number)
                       <Choice key={frequency} label={`${frequency}`} selected={daysPerWeek === frequency} onPress={() => { setDaysPerWeek(frequency); setPreview(false); }} colors={colors} />
                     ))}
                   </View>
+                  {daysPerWeek === 6 && (
+                    <Text testID="note-six-session-recovery" style={[styles.helper, { color: colors.mutedForeground }]}>
+                      With six workouts per week, rest days between workouts are recommended to let your muscles recover. This schedule includes one full rest day; choose fewer sessions if you need more recovery.
+                    </Text>
+                  )}
 
                   <Text style={[styles.sectionTitle, { color: colors.foreground }]}>Minutes per session</Text>
                   <TextInput

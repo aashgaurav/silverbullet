@@ -18,8 +18,9 @@ export interface PlannedProgramInput {
   /** @maxLength 2000 */
   description?: string;
   /**
+     * Generated plans support at most six workout sessions per week so each schedule includes a full rest day.
      * @minimum 1
-     * @maximum 7
+     * @maximum 6
      */
   daysPerWeek: number;
   goal: PlannedProgramInputGoal;
@@ -31,7 +32,7 @@ export interface PlannedProgramInput {
   equipmentContext: ProgramEquipmentContext;
   /**
      * @minItems 1
-     * @maxItems 42
+     * @maxItems 36
      */
   routines: PlannedRoutineInput[];
 }

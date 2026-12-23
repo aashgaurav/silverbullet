@@ -380,7 +380,7 @@ export const createPlannedProgramBodyNameMax = 100;
 export const createPlannedProgramBodyDescriptionMax = 2000;
 
 export const createPlannedProgramBodyDaysPerWeekMin = 1;
-export const createPlannedProgramBodyDaysPerWeekMax = 7;
+export const createPlannedProgramBodyDaysPerWeekMax = 6;
 
 export const createPlannedProgramBodyMesocycleWeeksMin = 4;
 export const createPlannedProgramBodyMesocycleWeeksMax = 12;
@@ -394,14 +394,14 @@ export const createPlannedProgramBodyRoutinesItemExercisesMin = 1;
 export const createPlannedProgramBodyRoutinesItemExercisesMax = 30;
 
 export const createPlannedProgramBodyRoutinesMin = 1;
-export const createPlannedProgramBodyRoutinesMax = 42;
+export const createPlannedProgramBodyRoutinesMax = 36;
 
 
 
 export const CreatePlannedProgramBody = zod.object({
   "name": zod.string().min(createPlannedProgramBodyNameMin).max(createPlannedProgramBodyNameMax),
   "description": zod.string().max(createPlannedProgramBodyDescriptionMax).optional(),
-  "daysPerWeek": zod.int().min(createPlannedProgramBodyDaysPerWeekMin).max(createPlannedProgramBodyDaysPerWeekMax),
+  "daysPerWeek": zod.int().min(createPlannedProgramBodyDaysPerWeekMin).max(createPlannedProgramBodyDaysPerWeekMax).describe('Generated plans support at most six workout sessions per week so each schedule includes a full rest day.'),
   "goal": zod.enum(['weight_loss', 'muscle_gain', 'muscle_maintenance', 'muscle_endurance', 'cardio_capacity']),
   "mesocycleWeeks": zod.int().min(createPlannedProgramBodyMesocycleWeeksMin).max(createPlannedProgramBodyMesocycleWeeksMax),
   "equipmentContext": zod.object({

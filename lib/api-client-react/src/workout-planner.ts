@@ -75,6 +75,7 @@ export interface PlannerPlan {
   goal: PlannerGoal;
   exerciseVariety: PlannerExerciseVariety;
   daysPerWeek: number;
+  weeklySchedule: string[];
   timeEstimateAssumptions: string;
   mesocycleWeeks: number;
   mesocycleRationale: string;
@@ -181,7 +182,22 @@ const goalRules: Record<PlannerGoal, { weeks: number; sets: number; reps: string
   },
 };
 
-const scheduleNames = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+const weeklyWorkoutPositions: Record<number, number[]> = {
+  1: [0],
+  2: [0, 3],
+  3: [0, 2, 4],
+  4: [0, 1, 3, 4],
+  5: [0, 1, 2, 4, 5],
+  6: [0, 1, 2, 4, 5, 6],
+};
+
+function buildWeeklySchedule(daysPerWeek: number): string[] {
+  const workoutPositions = new Set(weeklyWorkoutPositions[daysPerWeek]);
+  let workoutIndex = 0;
+  return Array.from({ length: 7 }, (_, dayIndex) =>
+    workoutPositions.has(dayIndex) ? `Workout Day ${++workoutIndex}` : "Rest Day");
+}
+
 export const PLANNER_SESSION_MINUTES = { min: 15, max: 120 } as const;
 const WARMUP_MINUTES = 5;
 const TRANSITION_MINUTES = 1;
@@ -407,7 +423,7 @@ export function buildWorkoutPlan(input: {
 }): PlannerResult {
   const exerciseVariety = input.exerciseVariety ?? "standard";
   const random = input.random ?? Math.random;
-  if (!Number.isInteger(input.daysPerWeek) || input.daysPerWeek < 1 || input.daysPerWeek > 7) {
+  if (!Number.isInteger(input.daysPerWeek) || input.daysPerWeek < 1 || input.daysPerWeek > 6) {
     return {
       plan: null,
       reason: "frequency",
@@ -468,6 +484,11 @@ export function buildWorkoutPlan(input: {
       : input.goal === "weight_loss"
         ? selectedCardio.length ? "Strength + cardio" : "Strength"
         : selectedCardio.length ? "Full body + cardio" : "Full body";
+  const weeklySchedule = buildWeeklySchedule(input.daysPerWeek);
+  const workoutDayLabels = weeklySchedule.filter((label) => label.startsWith("Workout Day"));
+  const sixWorkoutRecoveryNote = input.daysPerWeek === 6
+    ? "With six workouts per week, rest days between workouts are recommended to allow muscles to recover. This schedule includes one full rest day; consider fewer sessions if you need more recovery."
+    : "";
   const routines = Array.from({ length: rotationCount }, (_, rotationIndex) => {
     const offset = exerciseVariety === "high" ? rotationIndex % candidates.length : 0;
     const rotatedCandidates = [...candidates.slice(offset), ...candidates.slice(0, offset)];
@@ -505,8 +526,8 @@ export function buildWorkoutPlan(input: {
       return {
         name: `${routineNoun} ${sessionLetter(routineIndex)}`,
         dayOfWeek: exerciseVariety === "high"
-          ? `Weeks ${weekStart}–${weekEnd} · ${scheduleNames[dayIndex]}`
-          : scheduleNames[dayIndex],
+          ? `Weeks ${weekStart}–${weekEnd} · ${workoutDayLabels[dayIndex]}`
+          : workoutDayLabels[dayIndex],
         exercises: prescriptions,
         timeEstimate: estimateRoutineTime(prescriptions, input.sessionMinutes),
       };
@@ -517,12 +538,13 @@ export function buildWorkoutPlan(input: {
       goal: input.goal,
       exerciseVariety,
       daysPerWeek: input.daysPerWeek,
+      weeklySchedule,
       timeEstimateAssumptions: `Approximate estimate: ${WARMUP_MINUTES} minutes for warm-up, ${SECONDS_PER_REP} seconds per repetition, prescribed rest between sets, and ${TRANSITION_MINUTES} minute between exercises. Actual sessions vary by pace, setup, and individual rest needs.`,
       mesocycleWeeks: rule.weeks,
       mesocycleRationale: `${rule.weeks} weeks is a practical review interval selected for this goal, not an evidence-established optimal duration or a prediction of results.`,
-      weeklyStructure: `${input.daysPerWeek} ${input.daysPerWeek === 1 ? "session" : "sessions"} per week, scheduled ${input.daysPerWeek <= 2 ? "as full-body sessions with recovery days between when possible" : "across the week with at least one non-training day where practical"}. ${exerciseVariety === "high" ? `Exercise lists rotate every two weeks across ${rotationCount} blocks; sessions in each week use different exercises.` : "The same distinct weekly routines repeat through the training block."}`,
+      weeklyStructure: `${input.daysPerWeek} ${input.daysPerWeek === 1 ? "workout" : "workouts"} per week. Weekly schedule: ${weeklySchedule.join(" · ")}. ${exerciseVariety === "high" ? `Exercise lists rotate every two weeks across ${rotationCount} blocks; sessions in each week use different exercises.` : "The same distinct weekly routines repeat through the training block."} ${sixWorkoutRecoveryNote}`.trim(),
       progression: rule.progression,
-      recovery: "Allow recovery between demanding sessions, adjust or skip a session when you need more recovery, and keep at least one non-training day where your schedule permits. The planner does not adapt automatically to workout performance.",
+      recovery: `${input.daysPerWeek === 6 ? sixWorkoutRecoveryNote : "Use the listed rest days to support recovery."} Adjust or skip a session when you need more recovery. The planner does not adapt automatically to workout performance.`,
       routines,
     },
     reason: null,
