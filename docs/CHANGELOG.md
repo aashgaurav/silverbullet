@@ -2,17 +2,16 @@
 
 ## S-20261223 - Draft
 
-**Summary:** Draft for the current CERT batch. It carries forward exercise filtering, release-process documentation, the pre-release docket, and the goal-based planner, with time-aware planning, selectable exercise variety, recovery-aware quick workouts, and an atlas-based Body progress map. The batch has not been released.
+**Summary:** Draft for the current CERT batch: it carries forward gym filtering, release-process documentation, workout planning and variety, recovery-aware quick workouts, focused muscle coverage, and the Body progress map. T129 remains excluded pending optional-cardio retest; nothing has been released.
 
 ### Added
 
-- T117 Document SilverBullet Release Workflow — Added a repository guide for task selection, CERT implementation, testing, documentation, approvals, and release.
-- T120 Maintain Pre-release Check Docket — Added a draft candidate list of verification tasks; the docket does not start or authorize those checks.
-- T125 Add a goal-based workout planner — Added guided web and mobile planning by goal, compatible equipment, and a seven-position weekly Workout Day/Rest Day schedule. Generated plans now cap at six sessions and show a recovery reminder for six-session plans. Awaiting user validation.
-- T129 Add Time-Aware Program Planning — Added a session-length input, estimated warm-up/work/rest/transitions, goal-aligned exercise and set scaling, and an opt-in compatible cardio block. Awaiting user validation.
-- T130 Add recovery-aware quick workouts — Added history-informed, editable quick-workout suggestions with estimated muscle recovery and equipment compatibility. Awaiting user validation.
-- T133 Add exercise variety options to generated plans — Added random compatible exercise selection, non-overlapping routines within each week, Standard weekly routines, and High variety variants that rotate every two weeks. Saved High variety routines sort by week block and session order; the user retested and accepted the ordering.
-- T139 Add quick workout muscle focus — Body pump can balance the six show muscles or focus one; Strength offers checkboxes for all muscle groups; Full body, Energy, and Cardio do not expose muscle choices. Cardio suggestions now use compatible cardio machines when the selected setup includes machines. Kept the compact Quick workout button below Start Workout and above active-program routines. Awaiting final sprint review.
+- T117 Document SilverBullet Release Workflow — Added a repository guide for task selection, CERT implementation, testing, documentation, approvals, and release. The user reviewed and approved the guide.
+- T120 Maintain Pre-release Check Docket — Added a candidate list of verification tasks; the user approved the draft. The docket does not start or authorize those checks.
+- T125 Add a goal-based workout planner — Added guided web and mobile planning by goal, compatible equipment, and a seven-position weekly Workout Day/Rest Day schedule. Generated plans cap at six sessions and show a recovery reminder for six-session plans. The user validated the schedule.
+- T130 Add recovery-aware quick workouts — Added history-informed, editable quick-workout suggestions with estimated muscle recovery and equipment compatibility. The user validated this task.
+- T133 Add exercise variety options to generated plans — Added random compatible exercise selection, non-overlapping routines within each week, Standard weekly routines, and High variety variants that rotate every two weeks. The user validated the variety behavior and saved routine order.
+- T139 Add quick workout muscle focus — Body pump can balance the six show muscles or focus one; Strength offers checkboxes for all muscle groups; Full body, Energy, and Cardio do not expose muscle choices. Cardio suggestions use compatible cardio machines when the selected setup includes machines. The user validated this task.
 
 ### Changed
 
@@ -21,19 +20,22 @@
 
 ### Fixed
 
-- T145 Preserve Hypertrophy Muscle Focus — Kept at least one compatible exercise for the selected Body pump muscle when equipment and duration allow, while selecting remaining exercises by recovery and coverage. If no matching focus exercise is available, the draft explains the fallback. Retest pending.
+- T145 Preserve Hypertrophy Muscle Focus — Kept at least one compatible exercise for the selected Body pump muscle when equipment and duration allow, while selecting remaining exercises by recovery and coverage. If no matching focus exercise is available, the draft explains the fallback. The user validated this task.
+
+### Not released
+
+- T129 Add Time-Aware Program Planning — The user validated session timing and program structure but could not validate the optional cardio behavior because its control was hidden when compatible equipment was insufficient. The control now remains visible on web and mobile, explains the compatible-equipment and per-session exercise requirements, and disables inclusion when unavailable. Retest pending.
 
 ### Testing and sign-off
 
 - Shared planner and routine-order tests passed (17 tests); shared-library, API, web, and mobile typechecks passed.
 - Planner tests passed (10 tests), including a Body pump regression where the selected muscle has worse recovery than other groups; shared-library and web typechecks passed.
-- User testing found saved High variety routines interleaving week blocks; the ordering fix was retested and accepted. Rest-day scheduling is awaiting user validation.
-- Release-readiness reruns passed: quick-workout planner tests (12), workout planning/routine-order/Body heatmap tests (24), quick-workout recovery-map tests (4), and the web typecheck. The production web build also passed with existing sourcemap and large-chunk warnings.
+- User testing found saved High variety routines interleaving week blocks; the ordering fix was retested and accepted. The user has now validated the rest-day schedule and the remaining quick-workout focus behavior.
+- Focused tests passed: quick-workout planner (12), workout planner (15), routine order (4), Body heatmap (6), quick-workout recovery map (4), and profile age (4). The full workspace typecheck passed after the test-import configuration fix. The production web build passed with existing sourcemap and large-chunk warnings.
 - The user retested and approved T134's final Body map silhouette, ponytail color, and placement; the six focused Body heatmap tests passed.
-- The full workspace typecheck now passes, including the scripts package's source and TypeScript tests. The profile-age test suite passed (4 tests).
 - The API integration test for saving and validating High variety routines was not run.
 - The signed-in Workout Log could not be visually verified in preview because the browser showed the sign-in page.
-- Tasks #51 and #134 were user-validated. The user confirmed plan saving works after the development database schema was synced. Tasks #117, #120, #125, #129, #130, #133, #139, and #145 still need their remaining validation and sprint-level sign-off.
+- The user validated T51, T117, T120, T125, T130, T133, T134, T139, and T145. T129 session timing and structure passed; optional-cardio UI retest remains open. The user confirmed plan saving works after the development database schema was synced.
 
 ## S-20261221 - Released 2026-12-21 (tag S-20261221)
 

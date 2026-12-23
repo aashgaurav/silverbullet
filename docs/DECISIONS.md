@@ -16,7 +16,7 @@
 - **Decision:** Show generic Workout Day and Rest Day labels, use balanced weekly patterns for one through six sessions, and cap generated plans at six sessions so every pattern includes a full rest day.
 - **Reasoning:** The user asked to call out workout days and rest days rather than weekday names, gave three- and four-session examples, and chose to cap plans at six sessions.
 - **Consequences:** Seven-session generated plans are unavailable. Six-session plans have one full rest day and display a reminder that rest between workouts supports muscle recovery. Manual program creation remains unchanged.
-- **Status:** Draft — pending user validation.
+- **Status:** Accepted (S-20261223, T125).
 
 ## D-017 - Balance quick-workout muscle coverage (S-20261223, T139)
 
@@ -25,7 +25,7 @@
 - **Decision:** Body pump can balance the six show muscles or focus one. Strength uses a multi-select checklist across all muscle groups, selected all by default. Full body and Energy use automatic broad coverage; Cardio has no muscle control and favors machine activities when machines are available.
 - **Reasoning:** The user requested show-muscle choices for hypertrophy/pump, all-muscle checkboxes for Strength, automatic full-body routines for Full body and Energy, and better use of commercial-gym cardio options.
 - **Consequences:** Resistance exercises use two sets. Body pump plans with a selected muscle reserve one compatible focus exercise; broad plans may omit groups when time, equipment, or exercise metadata limits coverage.
-- **Status:** Draft — pending user validation.
+- **Status:** Accepted (S-20261223, T139).
 
 ## D-018 - Keep the selected Body pump muscle in the draft (S-20261223, T145)
 
@@ -34,7 +34,7 @@
 - **Decision:** Include at least one compatible exercise for the selected Body pump muscle whenever one fits the selected equipment and duration. Select the remaining exercises using recovery and coverage. If no compatible focus exercise exists, keep the other compatible exercises and explain why the focus was omitted.
 - **Reasoning:** The user reported a Biceps-focused hypertrophy workout containing no biceps exercises and asked to restore the intended focus behavior.
 - **Consequences:** A focus exercise can be included even when its estimated recovery score is lower than other groups. The remaining recommendations continue to favor recovery and broad coverage.
-- **Status:** Draft — pending user validation.
+- **Status:** Accepted (S-20261223, T145).
 
 ## D-015 - Generate distinct weekly routines by variety setting (S-20261223, T133)
 
@@ -43,7 +43,7 @@
 - **Decision:** Randomly select equipment-compatible exercises, keep sessions within each week non-overlapping, and offer Standard routines that repeat weekly or High variety routines that change every two-week block.
 - **Reasoning:** The user requested both a Standard option that can repeat A/B/C through the mesocycle and a High variety option with distinct sessions and exercise-list changes every two weeks.
 - **Consequences:** High variety saves multiple labeled routines for the block; programs with too few compatible exercises cannot be generated at the requested variety. Users select the labeled routine to start; the planner does not automatically advance a calendar schedule.
-- **Status:** Draft — pending user validation.
+- **Status:** Accepted (S-20261223, T133).
 
 ## D-014 - Size generated routines to available session time (S-20261223, T129)
 
@@ -52,7 +52,7 @@
 - **Decision:** Use a five-minute warm-up allowance, four seconds per repetition, prescribed rest between sets, and one minute between exercises. Add a ten-minute dedicated cardio block only when the user opts in and compatible cardio equipment exists. Keep cardio-capacity plans focused on cardio. If the minimum goal-aligned plan exceeds the target, preserve it and show the overage instead of cutting below the minimum.
 - **Reasoning:** Task #129 asks the planner to size routines to available minutes, make 35- and 50-minute sessions meaningfully different, and let users choose whether dedicated cardio belongs in non-cardio plans.
 - **Consequences:** Estimates are approximate and shown with their assumptions. The selected time and cardio preference are not added to the saved-program schema; the existing exercise prescription contract remains unchanged.
-- **Status:** Draft — pending user validation.
+- **Status:** Accepted for session timing; optional-cardio behavior remains pending retest (S-20261223, T129).
 
 ## D-008 - Store unit preferences per category (S-20261221, T14, T98, T99)
 
