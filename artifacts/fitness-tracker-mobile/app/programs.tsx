@@ -1,4 +1,4 @@
-import { goalLabel, useListPrograms, useListRoutines, useUpdateProgram } from "@workspace/api-client-react";
+import { goalLabel, orderProgramRoutines, useListPrograms, useListRoutines, useUpdateProgram } from "@workspace/api-client-react";
 import { Feather, MaterialCommunityIcons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import React, { useState } from "react";
@@ -197,11 +197,15 @@ export default function ProgramsScreen() {
     updateProgram.mutate({ id: programId, data: { isActive: true } }, {
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: ["/api/programs"] });
-        const firstRoutine = routines?.find((routine) => routine.programId === programId);
+        const program = list.find((item) => item.id === programId);
+        const programRoutines = orderProgramRoutines(
+          (routines ?? []).filter((routine) => routine.programId === programId),
+          program ?? { daysPerWeek: 0, routineCount: 0 },
+        );
+        const firstRoutine = programRoutines[0];
         if (firstRoutine) {
           router.push({ pathname: "/workout-new", params: { routineId: String(firstRoutine.id) } });
         } else {
-          const program = list.find((item) => item.id === programId);
           router.push({ pathname: "/workout-new", params: { programName: program?.name ?? "Training Program" } });
         }
       },
@@ -280,7 +284,10 @@ export default function ProgramsScreen() {
               isStarting={updateProgram.isPending || routinesLoading}
               onStart={() => startProgram(item.id)}
               onEdit={() => openEditor(item)}
-              routinesForProgram={(routines as any[] | undefined)?.filter((routine) => routine.programId === item.id) ?? []}
+              routinesForProgram={orderProgramRoutines(
+                (routines as any[] | undefined)?.filter((routine) => routine.programId === item.id) ?? [],
+                item,
+              )}
               onAddRoutine={() => setEditingRoutine({ programId: item.id, routine: null })}
               onEditRoutine={(routine) => setEditingRoutine({ programId: item.id, routine })}
               onStartRoutine={(routineId) => router.push({ pathname: "/workout-new", params: { routineId: String(routineId) } })}

@@ -16,6 +16,7 @@ import {
   getListRoutinesQueryKey,
   getListExercisesQueryKey,
   goalLabel,
+  orderProgramRoutines,
 } from "@workspace/api-client-react";
 import type { Exercise } from "@workspace/api-client-react";
 import { fromMetricDistance, fromMetricWeight, getDistanceUnit, getWeightUnit, toMetricDistance, toMetricWeight } from "@workspace/body-composition";
@@ -137,10 +138,15 @@ export default function Programs() {
     updateProgram.mutate({ id: programId, data: { isActive: true } }, {
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: getListProgramsQueryKey() });
-        const firstRoutine = routines?.find(routine => routine.programId === programId);
+        const program = programs?.find(item => item.id === programId);
+        const programRoutines = orderProgramRoutines(
+          (routines ?? []).filter(routine => routine.programId === programId),
+          program ?? { daysPerWeek: 0, routineCount: 0 },
+        );
+        const firstRoutine = programRoutines[0];
         setLocation(firstRoutine
           ? `/workouts/new?routineId=${firstRoutine.id}`
-          : `/workouts/new?programName=${encodeURIComponent(programs?.find(program => program.id === programId)?.name ?? "Training Program")}`);
+          : `/workouts/new?programName=${encodeURIComponent(program?.name ?? "Training Program")}`);
       },
       onError: () => setStartError("Could not start this program. Please try again."),
     });
@@ -341,7 +347,10 @@ export default function Programs() {
                   </div>
                 </div>
                 <div className="mb-5 space-y-2">
-                  {(routines ?? []).filter(routine => routine.programId === program.id).map(routine => (
+                  {orderProgramRoutines(
+                    (routines ?? []).filter(routine => routine.programId === program.id),
+                    program,
+                  ).map(routine => (
                     <div key={routine.id} className="flex items-center gap-2 rounded-lg border border-border/50 bg-secondary/20 p-2">
                       <Dumbbell className="h-4 w-4 shrink-0 text-primary" />
                       <div className="min-w-0 flex-1">
