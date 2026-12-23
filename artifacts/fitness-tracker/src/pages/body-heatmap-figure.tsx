@@ -1,12 +1,5 @@
-import { useEffect, useMemo, useRef } from "react";
-import {
-  BodyChart,
-  filterMuscles,
-  MUSCLE_MAP,
-  MUSCLE_METADATA,
-  ViewSide,
-  type BodyState,
-} from "@emmorts/body-muscles";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { BodyChart as BodyChartInstance, BodyState } from "@emmorts/body-muscles";
 import {
   getBodyHeatmapChange,
   selectHeatmapModel,
@@ -30,6 +23,7 @@ type MeasurementKey =
 
 export type BodyHeatmapChanges = Record<MeasurementKey, BodyHeatmapChange>;
 type ViewSideName = "anterior" | "posterior";
+type BodyMusclesModule = typeof import("@emmorts/body-muscles");
 
 const measurementLabels: Record<MeasurementKey, string> = {
   chest: "Chest circumference",
@@ -47,19 +41,17 @@ const measurementLabels: Record<MeasurementKey, string> = {
 };
 
 function measurementForRegion(id: string): MeasurementKey | null {
-  const meta = MUSCLE_METADATA[id as keyof typeof MUSCLE_METADATA];
-  if (!meta) return null;
-  const { side } = meta;
+  const side = id.endsWith("-left") ? "left" : id.endsWith("-right") ? "right" : null;
   if (id.startsWith("chest-")) return "chest";
   if (id.startsWith("shoulder-") || id.startsWith("deltoid-rear-")) return "shoulders";
-  if (id.startsWith("biceps-") && side !== "central") return `${side}Biceps` as MeasurementKey;
-  if (id.startsWith("triceps-") && side !== "central") return `${side}Triceps` as MeasurementKey;
-  if (id.startsWith("forearm-") && side !== "central") return `${side}Forearm` as MeasurementKey;
+  if (id.startsWith("biceps-") && side) return `${side}Biceps` as MeasurementKey;
+  if (id.startsWith("triceps-") && side) return `${side}Triceps` as MeasurementKey;
+  if (id.startsWith("forearm-") && side) return `${side}Forearm` as MeasurementKey;
   if (
     (id.startsWith("quads-") || id.startsWith("hamstrings-") || id.startsWith("adductors-"))
-    && side !== "central"
+    && side
   ) return `${side}Thigh` as MeasurementKey;
-  if ((id.startsWith("calves-") || id.startsWith("tibialis-anterior-")) && side !== "central") {
+  if ((id.startsWith("calves-") || id.startsWith("tibialis-anterior-")) && side) {
     return `${side}Calf` as MeasurementKey;
   }
   return null;
@@ -121,51 +113,79 @@ function BodyView({
   changes: BodyHeatmapChanges;
 }) {
   const anterior = view === "anterior";
-  const libraryView = anterior ? ViewSide.FRONT : ViewSide.BACK;
   const titleId = `body-map-${model}-${view}-title`;
   const descriptionId = `body-map-${model}-${view}-description`;
   const mountRef = useRef<HTMLDivElement>(null);
-  const chartRef = useRef<BodyChart | null>(null);
+  const chartRef = useRef<BodyChartInstance | null>(null);
   const changesRef = useRef(changes);
   changesRef.current = changes;
+  const [mapModule, setMapModule] = useState<BodyMusclesModule | null>(null);
+  const [mapFailed, setMapFailed] = useState(false);
+  const libraryView = mapModule
+    ? (anterior ? mapModule.ViewSide.FRONT : mapModule.ViewSide.BACK)
+    : null;
 
-  const state = useMemo<BodyState>(() => Object.fromEntries(
-    MUSCLE_MAP.filter((muscle) => muscle.view === libraryView)
-      .map((muscle) => [muscle.id, { intensity: 0, selected: false }]),
-  ), [libraryView]);
+  const state = useMemo<BodyState>(() => {
+    if (!mapModule || libraryView === null) return {};
+    return Object.fromEntries(
+      mapModule.MUSCLE_MAP.filter((muscle) => muscle.view === libraryView)
+        .map((muscle) => [muscle.id, { intensity: 0, selected: false }]),
+    ) as BodyState;
+  }, [libraryView, mapModule]);
 
   useEffect(() => {
-    if (!mountRef.current) return;
-    const chart = new BodyChart(mountRef.current, {
-      view: libraryView,
-      bodyState: state,
-      interactive: false,
-      showTooltip: false,
-      showViewLabel: false,
-      enableTransitions: false,
-      ariaLabel: `${model === "male" ? "Male" : "Female"} ${anterior ? "front" : "back"} circumference comparison map`,
-      intensityColor: () => "#e8edef",
-      labels: {
-        region: (muscle) => labelFor(changesRef.current, muscle.id, muscle.name),
-      },
-    });
-    chartRef.current = chart;
-    const svg = mountRef.current.querySelector("svg");
-    if (svg) {
-      svg.setAttribute("aria-labelledby", titleId);
-      svg.setAttribute("aria-describedby", descriptionId);
+    let mounted = true;
+    void import("@emmorts/body-muscles")
+      .then((module) => {
+        if (mounted) setMapModule(module);
+      })
+      .catch(() => {
+        if (mounted) setMapFailed(true);
+      });
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!mapModule || libraryView === null || mapFailed || !mountRef.current) return;
+    let chart: BodyChartInstance | null = null;
+    try {
+      chart = new mapModule.BodyChart(mountRef.current, {
+        view: libraryView,
+        bodyState: state,
+        interactive: false,
+        showTooltip: false,
+        showViewLabel: false,
+        enableTransitions: false,
+        ariaLabel: `${model === "male" ? "Male" : "Female"} ${anterior ? "front" : "back"} circumference comparison map`,
+        intensityColor: () => "#e8edef",
+        labels: {
+          region: (muscle) => labelFor(changesRef.current, muscle.id, muscle.name),
+        },
+      });
+      chartRef.current = chart;
+      const svg = mountRef.current.querySelector("svg");
+      if (svg) {
+        svg.setAttribute("aria-labelledby", titleId);
+        svg.setAttribute("aria-describedby", descriptionId);
+      }
+    } catch {
+      setMapFailed(true);
+      return;
     }
     return () => {
-      chart.destroy();
+      chart?.destroy();
       chartRef.current = null;
     };
-  }, [anterior, descriptionId, libraryView, model, state]);
+  }, [anterior, descriptionId, libraryView, mapFailed, mapModule, model, state, titleId]);
 
   useEffect(() => {
+    if (!mapModule || libraryView === null) return;
     const svg = mountRef.current?.querySelector("svg");
     if (!svg) return;
     const paths = Array.from(svg.querySelectorAll<SVGPathElement>(".body-chart-muscle"));
-    filterMuscles(libraryView).forEach((muscle, index) => {
+    mapModule.filterMuscles(libraryView).forEach((muscle, index) => {
       const path = paths[index];
       if (!path) return;
       const key = measurementForRegion(muscle.id);
@@ -174,24 +194,43 @@ function BodyView({
       if (scale === 1) {
         path.removeAttribute("transform");
       } else {
-        const center = libraryView === ViewSide.FRONT ? 17.5 : 54.5;
+        const center = libraryView === mapModule.ViewSide.FRONT ? 17.5 : 54.5;
         path.setAttribute(
           "transform",
           `translate(${center} 0) scale(${scale} 1) translate(${-center} 0)`,
         );
       }
     });
-  }, [changes, libraryView, model]);
+  }, [changes, libraryView, mapModule, model]);
 
   return (
     <figure className="min-w-0" data-testid={`body-heatmap-${view}`}>
       <div className="relative mx-auto w-full max-w-[142px] overflow-hidden rounded-[1.35rem] border border-border/75 bg-card/75 px-1 pb-1 pt-2 shadow-[0_8px_20px_-18px_rgba(34,48,42,.5)]">
         <div className="relative mx-auto aspect-[35/93] w-full max-w-[134px]">
-          <div
-            ref={mountRef}
-            className="body-heatmap-library-map relative h-full w-full [--bm-padding:0] [--bm-max-height:100%] [--bm-max-width:100%] [--bm-svg-shadow:none] [--bm-region-stroke:#73817d] [--bm-region-stroke-width:0.12] [--bm-background-opacity:0]"
-            data-testid={`body-heatmap-anatomy-${view}`}
-          />
+          {mapFailed ? (
+            <div
+              data-testid={`status-body-heatmap-error-${view}`}
+              role="status"
+              className="flex h-full items-center justify-center px-2 text-center text-[11px] leading-relaxed text-muted-foreground"
+            >
+              Anatomy map unavailable. Measurement changes remain listed beside the map.
+            </div>
+          ) : (
+            <div
+              ref={mountRef}
+              className="body-heatmap-library-map relative h-full w-full [--bm-padding:0] [--bm-max-height:100%] [--bm-max-width:100%] [--bm-svg-shadow:none] [--bm-region-stroke:#73817d] [--bm-region-stroke-width:0.12] [--bm-background-opacity:0]"
+              data-testid={`body-heatmap-anatomy-${view}`}
+            >
+              {!mapModule && (
+                <div
+                  role="status"
+                  className="flex h-full animate-pulse items-center justify-center text-[11px] font-medium text-muted-foreground"
+                >
+                  Loading anatomy
+                </div>
+              )}
+            </div>
+          )}
         </div>
         <div className="mt-1 flex items-center justify-center gap-1.5" aria-hidden="true">
           {anterior ? (
