@@ -10,7 +10,7 @@
 - T120 Maintain Pre-release Check Docket — Added a draft candidate list of verification tasks; the docket does not start or authorize those checks.
 - T125 Add a Goal-Based Workout Planner — Added guided web and mobile planning by training goal, weekly frequency, and compatible equipment. Awaiting user validation.
 - T129 Add Time-Aware Program Planning — Added a session-length input, estimated warm-up/work/rest/transitions, goal-aligned exercise and set scaling, and an opt-in compatible cardio block. Awaiting user validation.
-- T133 Add exercise variety options to generated plans — Added random compatible exercise selection, non-overlapping routines within each week, Standard weekly routines, and High variety variants that rotate every two weeks. Awaiting user validation.
+- T133 Add exercise variety options to generated plans — Added random compatible exercise selection, non-overlapping routines within each week, Standard weekly routines, and High variety variants that rotate every two weeks. Saved High variety routines now sort by week block and session day, and Start selects the first routine in the earliest block. Awaiting user retest.
 
 ### Changed
 
@@ -18,7 +18,8 @@
 
 ### Testing and sign-off
 
-- The shared workout-planner tests passed (11 tests); shared-library, API, web, and mobile typechecks passed.
+- Shared planner and routine-order tests passed (14 tests); shared-library, web, and mobile typechecks passed.
+- User testing found saved High variety routines interleaving week blocks; the ordering fix is ready for retest.
 - The full workspace typecheck still reports unrelated `scripts` package errors in the profile-age test imports.
 - The API integration test for saving and validating High variety routines was added but could not be run because this workspace has no `tsx` test runner.
 - Task #51 was user-validated. The user confirmed plan saving works after the development database schema was synced. Tasks #117, #120, #125, #129, and #133 still need sprint-level review and sign-off.
