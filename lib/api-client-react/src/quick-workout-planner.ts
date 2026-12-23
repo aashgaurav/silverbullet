@@ -403,6 +403,8 @@ export function buildQuickWorkout(input: {
 
   const focusAvailable = muscleFocus
     ? candidates.some((exercise) => (goal === "energy" ? isResistance(exercise) : true)
+      && (goal !== "body_pump"
+        || ["compound", "isolation"].includes(exerciseClassification(exercise)))
       && mapExerciseMuscles(exercise).groups.includes(muscleFocus))
     : true;
   if (muscleFocus && !focusAvailable) {
@@ -458,12 +460,6 @@ export function buildQuickWorkout(input: {
 
   const targetCount = Math.min(6, Math.max(1, Math.floor((durationMinutes - 4) / 3)));
   const selected: Exercise[] = [];
-  const focusedBodyPumpExercise = goal === "body_pump" && muscleFocus
-    ? scored.find((exercise) => exerciseClassification(exercise) === "isolation"
-      && mapExerciseMuscles(exercise).groups.includes(muscleFocus))
-      ?? scored.find((exercise) => mapExerciseMuscles(exercise).groups.includes(muscleFocus))
-    : undefined;
-  if (focusedBodyPumpExercise) selected.push(focusedBodyPumpExercise);
   if (goal === "energy" && hiitCandidates.length && strengthCandidates.length) {
     selected.push(
       hiitCandidates[0],
@@ -480,9 +476,32 @@ export function buildQuickWorkout(input: {
     : goal === "energy"
       ? scored
       : [...scored];
+  let reservedBodyPumpFocus: Exercise | undefined;
+  if (goal === "body_pump" && muscleFocus && focusAvailable) {
+    const focusCandidates = remainingCandidates.filter((exercise) =>
+      mapExerciseMuscles(exercise).groups.includes(muscleFocus),
+    );
+    const focusIsolations = focusCandidates.filter((exercise) =>
+      exerciseClassification(exercise) === "isolation",
+    );
+    const hasIsolation = showIsolation.length > 0 || otherIsolation.length > 0;
+    const canFitTwoExercises = focusCandidates.length > 0
+      && 4 + 2 * (estimateExerciseMinutes(focusCandidates[0], goal) + 1) <= durationMinutes;
+
+    // A single-exercise Body pump plan must use isolation when the library can
+    // provide it. Otherwise, reserve the focus before recovery ranking or
+    // style balancing can remove it.
+    if (!hasIsolation || canFitTwoExercises || focusIsolations.length) {
+      reservedBodyPumpFocus = !canFitTwoExercises && hasIsolation
+        ? focusIsolations[0]
+        : focusCandidates[0];
+    }
+  }
   const availableToSelect = remainingCandidates.filter((exercise) =>
-    !selected.some((item) => item.id === exercise.id),
+    !selected.some((item) => item.id === exercise.id)
+      && exercise.id !== reservedBodyPumpFocus?.id,
   );
+  if (reservedBodyPumpFocus) selected.push(reservedBodyPumpFocus);
   selected.push(...chooseMuscleBalanced(
     availableToSelect,
     Math.max(0, targetCount - selected.length),
@@ -507,8 +526,10 @@ export function buildQuickWorkout(input: {
       for (const exercise of favored) {
         if (selected.some((item) => item.id === exercise.id)) continue;
         if (isolationCount >= Math.ceil(selected.length / 2) || selected.length <= isolationCount) break;
-        const replaceAt = selected.findIndex((item) => exerciseClassification(item) !== "isolation"
-          && item.id !== focusedBodyPumpExercise?.id);
+        const replaceAt = selected.findIndex((item) =>
+          item.id !== reservedBodyPumpFocus?.id
+            && exerciseClassification(item) !== "isolation",
+        );
         if (replaceAt < 0) break;
         selected[replaceAt] = exercise;
         isolationCount += 1;
@@ -529,20 +550,15 @@ export function buildQuickWorkout(input: {
     for (const exercise of [...showIsolation, ...otherIsolation]) {
       if (isolationSelected >= Math.ceil(finalSelection.length / 2)) break;
       if (finalSelection.some((item) => item.id === exercise.id)) continue;
-      const replaceAt = finalSelection.findIndex((item) => exerciseClassification(item) !== "isolation"
-        && item.id !== focusedBodyPumpExercise?.id);
+      const replaceAt = finalSelection.findIndex((item) =>
+        item.id !== reservedBodyPumpFocus?.id
+          && exerciseClassification(item) !== "isolation",
+      );
       if (replaceAt >= 0) {
         finalSelection[replaceAt] = exercise;
         isolationSelected += 1;
       }
     }
-  }
-  if (focusedBodyPumpExercise && !finalSelection.some((exercise) =>
-    mapExerciseMuscles(exercise).groups.includes(muscleFocus!),
-  )) {
-    const replaceAt = finalSelection.findIndex((exercise) => exercise.id !== focusedBodyPumpExercise.id);
-    if (replaceAt >= 0) finalSelection[replaceAt] = focusedBodyPumpExercise;
-    else finalSelection.push(focusedBodyPumpExercise);
   }
   const covered = new Set(finalSelection.flatMap((exercise) => mapExerciseMuscles(exercise).groups));
   const omitted = targetMuscles
@@ -555,7 +571,11 @@ export function buildQuickWorkout(input: {
   }
   if (muscleFocus && focusAvailable
     && !finalSelection.some((exercise) => mapExerciseMuscles(exercise).groups.includes(muscleFocus))) {
-    note = [note, "The selected focus group could not fit within this session's recovery and duration constraints."]
+    const focusLabel = MUSCLE_GROUPS.find((item) => item.id === muscleFocus)?.label ?? muscleFocus;
+    const focusNote = goal === "body_pump"
+      ? `The selected ${focusLabel.toLowerCase()} focus could not fit within the duration while keeping the Body pump exercise mix. Other compatible exercises were used when possible.`
+      : "The selected focus group could not fit within this session's recovery and duration constraints.";
+    note = [note, focusNote]
       .filter(Boolean)
       .join(" ");
   }

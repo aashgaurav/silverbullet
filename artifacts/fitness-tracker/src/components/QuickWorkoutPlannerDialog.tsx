@@ -396,8 +396,10 @@ export default function QuickWorkoutPlannerDialog() {
                     </Select>
                     <p className="text-[11px] leading-relaxed text-slate-400 sm:text-xs">
                       {muscleFocus === "none"
-                        ? "Recommendations spread work across biceps, triceps, chest, shoulders, quads, and abs when recovery, equipment, and time allow."
-                        : "The session includes at least one compatible exercise for this muscle, then balances the remaining slots by recovery and coverage."}
+                        ? "Recommendations spread work across biceps, triceps, chest, shoulders, quads, and abs when your style, recovery, equipment, and time allow."
+                        : goal === "body_pump"
+                          ? "A compatible exercise for this group is included when it fits the session and Body pump mix. Recovery ranking guides the remaining exercises."
+                          : "This group gets extra priority when compatible exercises fit your style, recovery estimates, equipment, and time."}
                     </p>
                   </div>
                 )}
