@@ -284,9 +284,9 @@ export function getOptionalCardioAvailability(
     canInclude: showOption
       && Number.isInteger(daysPerWeek)
       && daysPerWeek > 0
-      && compatibleExerciseCount >= daysPerWeek,
+      && compatibleExerciseCount > 0,
     compatibleExerciseCount,
-    requiredExerciseCount: daysPerWeek,
+    requiredExerciseCount: 1,
   };
 }
 
@@ -498,10 +498,10 @@ export function buildWorkoutPlan(input: {
   }
   const requiredExerciseCount = requiredWeeklyExercises
     + (exerciseVariety === "high" ? 1 : 0)
-    + (input.includeCardio && input.goal !== "cardio_capacity" ? input.daysPerWeek : 0);
+    + (input.includeCardio && input.goal !== "cardio_capacity" ? 1 : 0);
   if (candidates.length < requiredWeeklyExercises
     || (exerciseVariety === "high" && candidates.length <= requiredWeeklyExercises)
-    || (input.includeCardio && input.goal !== "cardio_capacity" && selectedCardio.length < input.daysPerWeek)) {
+    || (input.includeCardio && input.goal !== "cardio_capacity" && selectedCardio.length === 0)) {
     return {
       plan: null,
       reason: "insufficient_variety",
@@ -552,7 +552,7 @@ export function buildWorkoutPlan(input: {
           sessionPool,
           0,
           input.sessionMinutes,
-          rotatedCardio[dayIndex],
+          rotatedCardio.length ? rotatedCardio[dayIndex % rotatedCardio.length] : undefined,
         );
       }
       const routineIndex = rotationIndex * input.daysPerWeek + dayIndex;

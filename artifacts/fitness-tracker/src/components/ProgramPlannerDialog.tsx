@@ -401,11 +401,9 @@ export default function ProgramPlannerDialog() {
                       ? "Checking compatible cardio exercises…"
                       : exercisesError
                         ? "Could not check cardio availability. Retry loading exercises to enable this option."
-                        : cardioAvailability.canInclude
-                          ? `Your setup has enough compatible cardio exercises for all ${cardioAvailability.requiredExerciseCount} weekly sessions.`
-                          : cardioAvailability.compatibleExerciseCount === 0
-                            ? "No compatible cardio exercises are available in this setup. Choose a setup with cardio equipment or adjust available equipment to see this option."
-                            : `Only ${cardioAvailability.compatibleExerciseCount} compatible cardio exercises are available; ${cardioAvailability.requiredExerciseCount} are needed to add one to every weekly session. Choose a setup with more compatible equipment.`}
+                        : cardioAvailability.compatibleExerciseCount > 0
+                          ? `${cardioAvailability.compatibleExerciseCount} compatible cardio ${cardioAvailability.compatibleExerciseCount === 1 ? "exercise is" : "exercises are"} available. The planner reuses them across weekly sessions as needed.`
+                          : "No compatible cardio exercises are available in this setup. Choose a setup with cardio equipment or adjust available equipment to enable this option."}
                   </p>
                 </section>
               )}
