@@ -11,11 +11,11 @@
 
 ## D-017 - Balance quick-workout muscle coverage (S-20261223, T139)
 
-- **Context:** Quick-workout suggestions could repeatedly select chest exercises, while the user wanted a balanced default and an explicit way to focus one muscle.
-- **Options considered:** Keep recovery scoring as the only selection rule, or balance coverage across the requested show muscles and allow an optional single-muscle focus.
-- **Decision:** Default to biceps, triceps, chest, shoulders, quads, and abs; let users select one of those muscles as the focus. Keep the quick-workout action compact and place it beneath Start Workout, before active-program routines.
-- **Reasoning:** The user requested that individual muscle focus be optional and that the default cover all listed show muscles.
-- **Consequences:** Balanced plans use compact two-set prescriptions to make broader coverage fit the selected session length; focused plans retain their three-set prescription. When duration, equipment, or exercise metadata prevents full coverage, the draft names the omitted muscles.
+- **Context:** A universal muscle-focus control made Full body and Energy appear optional, while Strength needed multiple selectable targets and Cardio was reusing jump rope even when machine equipment was selected.
+- **Options considered:** Keep one muscle dropdown for every workout style, or expose controls only for styles where users need muscle selection and use equipment-aware cardio recommendations.
+- **Decision:** Body pump can balance the six show muscles or focus one. Strength uses a multi-select checklist across all muscle groups, selected all by default. Full body and Energy use automatic broad coverage; Cardio has no muscle control and favors machine activities when machines are available.
+- **Reasoning:** The user requested show-muscle choices for hypertrophy/pump, all-muscle checkboxes for Strength, automatic full-body routines for Full body and Energy, and better use of commercial-gym cardio options.
+- **Consequences:** Broad plans use two-set prescriptions, while a single-target Strength plan uses three sets. If equipment, duration, or exercise metadata limits the selected muscle groups, the draft identifies those omissions.
 - **Status:** Draft — pending user validation.
 
 ## D-015 - Generate distinct weekly routines by variety setting (S-20261223, T133)

@@ -12,7 +12,7 @@
 - T129 Add Time-Aware Program Planning — Added a session-length input, estimated warm-up/work/rest/transitions, goal-aligned exercise and set scaling, and an opt-in compatible cardio block. Awaiting user validation.
 - T130 Add recovery-aware quick workouts — Added history-informed, editable quick-workout suggestions with estimated muscle recovery and equipment compatibility. Awaiting user validation.
 - T133 Add exercise variety options to generated plans — Added random compatible exercise selection, non-overlapping routines within each week, Standard weekly routines, and High variety variants that rotate every two weeks. Saved High variety routines sort by week block and session order; the user retested and accepted the ordering.
-- T139 Add quick workout muscle focus — Balanced suggestions now spread across biceps, triceps, chest, shoulders, quads, and abs by default; users can choose one muscle to focus. Replaced the large planner call-to-action with a compact Quick workout button below Start Workout and above active-program routines. Awaiting user validation.
+- T139 Add quick workout muscle focus — Body pump can balance the six show muscles or focus one; Strength offers checkboxes for all muscle groups; Full body, Energy, and Cardio do not expose muscle choices. Cardio suggestions now use compatible cardio machines when the selected setup includes machines. Kept the compact Quick workout button below Start Workout and above active-program routines. Awaiting final user validation.
 
 ### Changed
 
@@ -21,7 +21,7 @@
 ### Testing and sign-off
 
 - Shared planner and routine-order tests passed (17 tests); shared-library, API, web, and mobile typechecks passed.
-- Task #139 planner tests passed (7 tests), including six-muscle coverage and single-muscle focus; the web package typecheck passed.
+- Task #139 planner tests passed (9 tests), including six-muscle coverage, single and multiple muscle selection, and commercial-versus-home cardio equipment; the web package typecheck passed.
 - User testing found saved High variety routines interleaving week blocks; the ordering fix was retested and accepted. Rest-day scheduling is awaiting user validation.
 - The full workspace typecheck still reports `scripts` package errors in the profile-age test imports; the shared libraries and web app pass their focused typechecks.
 - The API integration test for saving and validating High variety routines was not run.
