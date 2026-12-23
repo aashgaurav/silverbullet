@@ -79,9 +79,11 @@ function modelScaleForRegion(model: HeatmapModel, id: string): number {
       || id.startsWith("lower-back-")
       || id === "spine"
     ) return 0.94;
-    if (id.startsWith("gluteus-")) return 1.07;
+    if (id.startsWith("gluteus-")) return 1.03;
     if (id.startsWith("adductors-")) return 1.05;
     if (id.startsWith("quads-")) return 1.02;
+    if (id.startsWith("hand-back-")) return 1.1;
+    if (id.startsWith("forearm-")) return 1.025;
     return 1;
   }
 
@@ -109,28 +111,30 @@ function addFemaleHair(svg: SVGSVGElement, anterior: boolean): void {
   const hair = svg.ownerDocument.createElementNS(svgNamespace, "g");
   hair.setAttribute("aria-hidden", "true");
   hair.setAttribute("pointer-events", "none");
-  hair.setAttribute("fill", "#929d9e");
-  hair.setAttribute("stroke", "#748181");
-  hair.setAttribute("stroke-width", "0.28");
+  hair.setAttribute("fill", "#e8edef");
+  hair.setAttribute("stroke", "#73817d");
+  hair.setAttribute("stroke-width", "0.12");
   hair.setAttribute("stroke-linejoin", "round");
 
   const backHair = [
-    "M47.3 6.2 C46.9 3.2 48.3 1.1 50.6 0.45",
-    "C52.6 -0.1 55.2 0.15 57.2 1.6 C58.8 2.8 58.7 5.6 58 8.4",
-    "L57.1 13.4 C56.7 15.4 57.8 17.1 59.8 18.2",
-    "C57.6 18 56.1 16.4 55.7 14.4 L55.2 7.5",
-    "C53.4 8.8 51.2 8.7 49.2 7.7 L48.5 14.1",
-    "C48.2 16 47.1 17.4 45.1 18.2",
-    "C46.6 15.5 46.6 12.2 46.8 9.7 Z",
+    "M48.1 5.5 C47.1 8 47.8 10.8 46.9 13.4",
+    "C46.1 15.7 44.6 17.3 42.9 18.5",
+    "C45.2 18.1 47.2 16.7 48.4 14.9",
+    "C49.5 13.1 49 9.3 49.4 6.8 Z",
+    "M56.9 5.5 C57.9 8 57.2 10.8 58.1 13.4",
+    "C58.9 15.7 60.4 17.3 62.1 18.5",
+    "C59.8 18.1 57.8 16.7 56.6 14.9",
+    "C55.5 13.1 56 9.3 55.6 6.8 Z",
   ].join(" ");
   const frontHair = [
-    "M10.8 5.8 C10.2 3.1 11.6 1 13.8 0.45",
-    "C16 -0.1 18.7 0.15 20.5 1.7 C21.9 2.9 21.8 5.7 21.1 8.4",
-    "L20.4 13.4 C20.1 15.4 21.2 17.1 23.2 18.2",
-    "C21 18 19.5 16.4 19.1 14.4 L18.6 7.5",
-    "C16.8 8.8 14.6 8.7 12.6 7.7 L11.9 14.1",
-    "C11.6 16 10.5 17.4 8.5 18.2",
-    "C10 15.5 10 12.2 10.2 9.7 Z",
+    "M11.1 5.1 C10.3 7.3 10.8 9.8 10.2 12",
+    "C9.8 14.1 8.8 15.9 7.7 17.4",
+    "C9.7 17 11.2 15.5 11.8 13.6",
+    "C12.4 11.8 11.9 8.4 12.2 6.3 Z",
+    "M20.9 5.1 C21.7 7.3 21.2 9.8 21.8 12",
+    "C22.2 14.1 23.2 15.9 24.3 17.4",
+    "C22.3 17 20.8 15.5 20.2 13.6",
+    "C19.6 11.8 20.1 8.4 19.8 6.3 Z",
   ].join(" ");
   const shape = svg.ownerDocument.createElementNS(svgNamespace, "path");
   shape.setAttribute("d", anterior ? frontHair : backHair);
