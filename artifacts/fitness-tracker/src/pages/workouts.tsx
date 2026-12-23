@@ -219,9 +219,12 @@ export default function Workouts() {
           <Button variant="outline" size="icon" onClick={() => setSettingsOpen(true)} className="h-11 w-11 rounded-full">
             <Settings2 className="h-4 w-4" />
           </Button>
-          <Link href="/workouts/new" className="inline-flex items-center justify-center gap-2 h-11 px-6 rounded-full bg-primary text-primary-foreground font-bold uppercase tracking-wider shadow-lg shadow-primary/20 hover:bg-primary/90 transition-colors text-sm">
-            <Plus className="h-4 w-4" /> Start Workout
-          </Link>
+          <div className="flex flex-col items-start gap-2">
+            <Link data-testid="link-start-workout" href="/workouts/new" className="inline-flex items-center justify-center gap-2 h-11 px-6 rounded-full bg-primary text-primary-foreground font-bold uppercase tracking-wider shadow-lg shadow-primary/20 hover:bg-primary/90 transition-colors text-sm">
+              <Plus className="h-4 w-4" /> Start Workout
+            </Link>
+            <QuickWorkoutPlannerDialog />
+          </div>
         </div>
       </div>
 
@@ -272,8 +275,6 @@ export default function Workouts() {
           </CardContent>
         </Card>
       )}
-
-      <QuickWorkoutPlannerDialog />
 
       {/* Custom workout card */}
       <Link href="/workouts/new">

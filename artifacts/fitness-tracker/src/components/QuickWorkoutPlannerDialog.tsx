@@ -8,12 +8,14 @@ import {
   PLANNER_ADVISORY,
   PLANNER_EQUIPMENT_OPTIONS,
   PLANNER_EQUIPMENT_PRESETS,
+  MUSCLE_GROUPS,
+  QUICK_WORKOUT_SHOW_MUSCLES,
   quickWorkoutDraftPath,
   useListExercises,
   useListGymProfiles,
   useListWorkouts,
 } from "@workspace/api-client-react";
-import type { MuscleGroup, MuscleRecoveryState, PlannerEquipment, QuickWorkoutGoal } from "@workspace/api-client-react";
+import type { MuscleGroup, MuscleRecoveryState, PlannerEquipment, QuickWorkoutGoal, QuickWorkoutMuscleFocus } from "@workspace/api-client-react";
 import { useLocation } from "wouter";
 import { Activity, AlertCircle, ArrowRight, Check, Clock3, Dumbbell, HeartPulse, LoaderCircle, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -130,6 +132,7 @@ export default function QuickWorkoutPlannerDialog() {
   const [, setLocation] = useLocation();
   const [open, setOpen] = useState(false);
   const [goal, setGoal] = useState<QuickWorkoutGoal>("full_body");
+  const [muscleFocus, setMuscleFocus] = useState<QuickWorkoutMuscleFocus>("balanced");
   const [durationMinutes, setDurationMinutes] = useState(30);
   const [setupType, setSetupType] = useState<"saved_profile" | "bodyweight" | "home_gym" | "full_commercial_gym">("bodyweight");
   const [gymProfileId, setGymProfileId] = useState("");
@@ -176,7 +179,7 @@ export default function QuickWorkoutPlannerDialog() {
 
   const generate = () => {
     if (!exercises) return;
-    const generated = buildQuickWorkout({ goal, durationMinutes, equipment, exercises, recovery: recovery.groups });
+    const generated = buildQuickWorkout({ goal, durationMinutes, equipment, exercises, recovery: recovery.groups, muscleFocus });
     setResult({
       ...generated,
       plan: generated.plan && setupType === "saved_profile" && selectedProfile
@@ -198,18 +201,16 @@ export default function QuickWorkoutPlannerDialog() {
 
   return (
     <Dialog open={open} onOpenChange={(nextOpen) => { setOpen(nextOpen); if (!nextOpen) setResult(null); }}>
-      <DialogTrigger asChild>
-        <Button data-testid="button-quick-workout-planner" className="group h-auto min-h-16 w-full justify-between rounded-2xl border border-primary/35 bg-[linear-gradient(105deg,hsl(var(--primary)/.13),hsl(var(--primary)/.04)_58%,transparent)] px-4 py-4 text-left text-foreground shadow-[0_8px_28px_rgba(26,49,39,.08)] transition-all hover:-translate-y-0.5 hover:border-primary/60 hover:bg-primary/10 sm:px-5">
-          <span className="flex items-center gap-3">
-            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[14px] bg-primary text-primary-foreground shadow-sm transition-transform group-hover:scale-[1.04]"><Activity className="h-5 w-5" /></span>
-            <span>
-              <span className="block text-sm font-black uppercase tracking-[.035em] sm:text-base">Plan a quick workout for me</span>
-              <span className="mt-1 block text-[11px] font-medium leading-relaxed text-muted-foreground sm:text-xs">Use recent workout history to guide one editable session</span>
-            </span>
-          </span>
-          <ArrowRight className="ml-2 h-5 w-5 shrink-0 text-primary transition-transform group-hover:translate-x-1" />
-        </Button>
-      </DialogTrigger>
+      <div className="flex flex-col items-start gap-1">
+        <DialogTrigger asChild>
+          <Button data-testid="button-quick-workout-planner" size="sm" className="h-9 rounded-full px-4 font-bold">
+            <Activity className="mr-2 h-4 w-4" /> Quick workout
+          </Button>
+        </DialogTrigger>
+        <p data-testid="text-quick-workout-planner-description" className="pl-1 text-xs text-muted-foreground">
+          Build one editable session using recent workout history.
+        </p>
+      </div>
       <DialogContent className="max-h-[94dvh] w-[calc(100vw-1rem)] max-w-7xl overflow-y-auto rounded-[22px] border-[#394958] bg-[#101820] p-0 text-slate-100 shadow-[0_28px_90px_rgba(0,0,0,.52)] sm:w-[calc(100vw-2rem)]">
         <div className="relative overflow-hidden border-b border-white/10 bg-[radial-gradient(ellipse_at_top_left,rgba(46,132,119,.16),transparent_48%),#0b1119] px-5 py-5 sm:px-7 sm:py-6">
           <div aria-hidden="true" className="pointer-events-none absolute -right-8 -top-16 h-52 w-52 rounded-full border border-teal-300/[.08] sm:h-64 sm:w-64" />
@@ -288,6 +289,25 @@ export default function QuickWorkoutPlannerDialog() {
                   </Select>
                   <p className="text-[11px] leading-relaxed text-slate-400 sm:text-xs">{goalOptions.find((option) => option.value === goal)?.description}</p>
                 </div>
+                {goal !== "cardio" && (
+                  <div className="space-y-2">
+                    <label htmlFor="quick-workout-muscle-focus" className="text-[10px] font-black uppercase tracking-[.14em] text-slate-400">Muscle focus</label>
+                    <Select value={muscleFocus} onValueChange={(value) => { setMuscleFocus(value as QuickWorkoutMuscleFocus); setResult(null); }}>
+                      <SelectTrigger id="quick-workout-muscle-focus" data-testid="select-quick-workout-muscle-focus" className="h-11 rounded-xl border-white/10 bg-[#0b1119] shadow-inner focus:ring-teal-300/30"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="balanced">All show muscles</SelectItem>
+                        {QUICK_WORKOUT_SHOW_MUSCLES.map((group) => (
+                          <SelectItem key={group} value={group}>
+                            {MUSCLE_GROUPS.find((item) => item.id === group)?.label ?? group}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <p className="text-[11px] leading-relaxed text-slate-400 sm:text-xs">
+                      Balanced plans spread work across biceps, triceps, chest, shoulders, quads, and abs. Choose one muscle to focus the session.
+                    </p>
+                  </div>
+                )}
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
                     <label htmlFor="quick-workout-duration" className="text-[10px] font-black uppercase tracking-[.14em] text-slate-400">Duration</label>
@@ -336,7 +356,7 @@ export default function QuickWorkoutPlannerDialog() {
             {result?.reason === "duration" && <p role="alert" className="text-sm text-rose-300">Choose a duration from 15 to 90 minutes.</p>}
             {result?.reason === "no_compatible_exercises" && (
               <p data-testid="status-no-quick-exercises" role="alert" className="rounded-xl border border-amber-400/20 bg-amber-400/5 p-3 text-xs leading-relaxed text-amber-100">
-                No exercises match this workout style and equipment selection. Try another setup or enable more equipment. No workout has been created.
+                {result.note ?? "No exercises match this workout style and equipment selection."} Try another setup, muscle focus, or enable more equipment. No workout has been created.
               </p>
             )}
             {result?.reason === "insufficient_goal_mix" && (

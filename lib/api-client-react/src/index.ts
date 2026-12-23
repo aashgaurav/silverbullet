@@ -45,6 +45,7 @@ export {
   parseQuickWorkoutDraft,
   quickWorkoutDraftPath,
   QUICK_WORKOUT_GOALS,
+  QUICK_WORKOUT_SHOW_MUSCLES,
 } from "./quick-workout-planner";
 export type {
   LoggedWorkoutForRecovery,
@@ -57,6 +58,7 @@ export type {
   QuickWorkoutGoal,
   QuickWorkoutPrescription,
   QuickWorkoutResult,
+  QuickWorkoutMuscleFocus,
 } from "./quick-workout-planner";
 export { formatExercisePickerName } from "./exercise-display";
 export {
