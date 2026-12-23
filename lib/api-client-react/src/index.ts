@@ -16,6 +16,7 @@ export {
   buildWorkoutPlan,
   compatibleCardioExerciseCount,
   equipmentContextFromProfile,
+  getOptionalCardioAvailability,
   goalLabel,
   hasHealthLimitation,
   PLANNER_ADVISORY,

@@ -265,6 +265,31 @@ export function compatibleCardioExerciseCount(equipment: PlannerEquipment[], exe
   }).length;
 }
 
+export function getOptionalCardioAvailability(
+  goal: PlannerGoal,
+  daysPerWeek: number,
+  equipment: PlannerEquipment[],
+  exercises: Exercise[],
+): {
+  showOption: boolean;
+  canInclude: boolean;
+  compatibleExerciseCount: number;
+  requiredExerciseCount: number;
+} {
+  const compatibleExerciseCount = compatibleCardioExerciseCount(equipment, exercises);
+  const showOption = goal !== "cardio_capacity";
+
+  return {
+    showOption,
+    canInclude: showOption
+      && Number.isInteger(daysPerWeek)
+      && daysPerWeek > 0
+      && compatibleExerciseCount >= daysPerWeek,
+    compatibleExerciseCount,
+    requiredExerciseCount: daysPerWeek,
+  };
+}
+
 function exercisePrescription(
   exercise: Exercise,
   goal: PlannerGoal,

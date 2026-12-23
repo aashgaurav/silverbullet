@@ -9,7 +9,7 @@ import {
   PLANNER_EQUIPMENT_PRESETS,
   PLANNER_SESSION_MINUTES,
   PLANNER_SOURCES,
-  compatibleCardioExerciseCount,
+  getOptionalCardioAvailability,
   useCreatePlannedProgram,
   useListExercises,
   useListGymProfiles,
@@ -75,23 +75,30 @@ function Choice({
   selected,
   onPress,
   colors,
+  disabled = false,
 }: {
   label: string;
   selected: boolean;
   onPress: () => void;
   colors: ReturnType<typeof useColors>;
+  disabled?: boolean;
 }) {
   return (
     <Pressable
+      disabled={disabled}
       accessibilityRole="button"
-      accessibilityState={{ selected }}
+      accessibilityState={{ selected, disabled }}
       onPress={onPress}
       style={[
         styles.choice,
-        { borderColor: selected ? colors.primary : colors.border, backgroundColor: selected ? `${colors.primary}18` : colors.card },
+        {
+          borderColor: selected ? colors.primary : colors.border,
+          backgroundColor: selected ? `${colors.primary}18` : colors.card,
+          opacity: disabled ? 0.55 : 1,
+        },
       ]}
     >
-      <Text style={[styles.choiceText, { color: selected ? colors.primary : colors.foreground }]}>{label}</Text>
+      <Text style={[styles.choiceText, { color: disabled ? colors.mutedForeground : selected ? colors.primary : colors.foreground }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -182,8 +189,12 @@ export function ProgramPlannerModal({ onSaved }: { onSaved?: (programId: number)
       ? equipmentContextFromProfile(selectedProfile, availableEquipment)
       : null
     : { setupType, gymProfileId: null, profileName: null, availableEquipment };
-  const hasCompatibleCardio = goal !== "cardio_capacity"
-    && compatibleCardioExerciseCount(availableEquipment, exercisesQuery.data ?? []) >= daysPerWeek;
+  const cardioAvailability = getOptionalCardioAvailability(
+    goal,
+    daysPerWeek,
+    availableEquipment,
+    exercisesQuery.data ?? [],
+  );
 
   const save = () => {
     if (!planResult?.plan || !equipmentContext) return;
@@ -377,14 +388,15 @@ export function ProgramPlannerModal({ onSaved }: { onSaved?: (programId: number)
                     </>
                   ) : null}
 
-                  {hasCompatibleCardio && (
+                  {cardioAvailability.showOption && (
                     <View style={styles.cardioChoice}>
                       <Text style={[styles.sectionTitle, { color: colors.foreground }]}>Dedicated cardio</Text>
-                      <Text style={[styles.helper, { color: colors.mutedForeground }]}>Choose whether a 10-minute cardio block belongs in these sessions.</Text>
+                      <Text style={[styles.helper, { color: colors.mutedForeground }]}>Choose whether to add a 10-minute cardio block to every weekly session.</Text>
                       <View style={styles.choiceWrap}>
                         <Choice
                           label="Include it"
                           selected={includeCardio}
+                          disabled={!cardioAvailability.canInclude && !includeCardio}
                           onPress={() => { setIncludeCardio(true); setPreview(false); }}
                           colors={colors}
                         />
@@ -395,6 +407,13 @@ export function ProgramPlannerModal({ onSaved }: { onSaved?: (programId: number)
                           colors={colors}
                         />
                       </View>
+                      <Text style={[styles.helper, { color: colors.mutedForeground }]}>
+                        {cardioAvailability.canInclude
+                          ? `Your setup has enough compatible cardio exercises for all ${cardioAvailability.requiredExerciseCount} weekly sessions.`
+                          : cardioAvailability.compatibleExerciseCount === 0
+                            ? "No compatible cardio exercises are available in this setup. Choose a setup with cardio equipment or adjust available equipment to see this option."
+                            : `Only ${cardioAvailability.compatibleExerciseCount} compatible cardio exercises are available; ${cardioAvailability.requiredExerciseCount} are needed to add one to every weekly session. Choose a setup with more compatible equipment.`}
+                      </Text>
                     </View>
                   )}
 

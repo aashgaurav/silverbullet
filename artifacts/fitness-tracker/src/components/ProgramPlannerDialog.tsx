@@ -10,7 +10,7 @@ import {
   PLANNER_EQUIPMENT_PRESETS,
   PLANNER_SESSION_MINUTES,
   PLANNER_SOURCES,
-  compatibleCardioExerciseCount,
+  getOptionalCardioAvailability,
   useCreatePlannedProgram,
   useListExercises,
   useListGymProfiles,
@@ -115,8 +115,7 @@ export default function ProgramPlannerDialog() {
     [equipment, selectedProfile, setupType],
   );
   const hasHealthFlag = hasHealthLimitation(health);
-  const hasCompatibleCardio = goal !== "cardio_capacity"
-    && compatibleCardioExerciseCount(equipment, exercises ?? []) >= Number(daysPerWeek);
+  const cardioAvailability = getOptionalCardioAvailability(goal, Number(daysPerWeek), equipment, exercises ?? []);
 
   const resetDialog = () => {
     setStep("inputs");
@@ -381,20 +380,34 @@ export default function ProgramPlannerDialog() {
                 </div>
               </section>
 
-              {hasCompatibleCardio && (
-                <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-border/70 bg-card p-4">
-                  <Checkbox
-                    data-testid="checkbox-planner-include-cardio"
-                    checked={includeCardio}
-                    onCheckedChange={(value) => { setIncludeCardio(value === true); setPlanResult(null); }}
-                  />
-                  <span>
-                    <span className="block text-sm font-semibold">Include a 10-minute cardio block</span>
-                    <span className="mt-1 block text-xs leading-relaxed text-muted-foreground">
-                      Leave this off to plan cardio separately from your {goalLabel(goal).toLowerCase()} workouts.
+              {cardioAvailability.showOption && (
+                <section className="space-y-2 rounded-xl border border-border/70 bg-card p-4">
+                  <label className="flex cursor-pointer items-start gap-3">
+                    <Checkbox
+                      data-testid="checkbox-planner-include-cardio"
+                      disabled={!cardioAvailability.canInclude && !includeCardio}
+                      checked={includeCardio}
+                      onCheckedChange={(value) => { setIncludeCardio(value === true); setPlanResult(null); }}
+                    />
+                    <span>
+                      <span className="block text-sm font-semibold">Include a 10-minute cardio block</span>
+                      <span className="mt-1 block text-xs leading-relaxed text-muted-foreground">
+                        Leave this off to plan cardio separately from your {goalLabel(goal).toLowerCase()} workouts.
+                      </span>
                     </span>
-                  </span>
-                </label>
+                  </label>
+                  <p className="pl-7 text-xs leading-relaxed text-muted-foreground">
+                    {exercisesLoading
+                      ? "Checking compatible cardio exercises…"
+                      : exercisesError
+                        ? "Could not check cardio availability. Retry loading exercises to enable this option."
+                        : cardioAvailability.canInclude
+                          ? `Your setup has enough compatible cardio exercises for all ${cardioAvailability.requiredExerciseCount} weekly sessions.`
+                          : cardioAvailability.compatibleExerciseCount === 0
+                            ? "No compatible cardio exercises are available in this setup. Choose a setup with cardio equipment or adjust available equipment to see this option."
+                            : `Only ${cardioAvailability.compatibleExerciseCount} compatible cardio exercises are available; ${cardioAvailability.requiredExerciseCount} are needed to add one to every weekly session. Choose a setup with more compatible equipment.`}
+                  </p>
+                </section>
               )}
 
               <section className="space-y-3">
