@@ -17,7 +17,7 @@ export type MuscleGroup =
   | "quads" | "glutes" | "hamstrings" | "adductors" | "calves";
 export type MuscleView = "anterior" | "posterior";
 export type MuscleRecoveryState = "recent" | "partial" | "rested" | "unknown" | "no_history";
-export type QuickWorkoutMuscleFocus = "balanced" | MuscleGroup;
+export type QuickWorkoutMuscleFocus = MuscleGroup;
 
 export const QUICK_WORKOUT_SHOW_MUSCLES: MuscleGroup[] = ["biceps", "triceps", "chest", "shoulders", "quads", "abs"];
 
@@ -242,14 +242,12 @@ function scoreExercise(
 function estimateExerciseMinutes(
   exercise: Exercise,
   goal: QuickWorkoutGoal,
-  muscleFocus: QuickWorkoutMuscleFocus,
 ): number {
   if (exercise.modality === "cardio" || exercise.modality === "hiit") return goal === "cardio" ? 0 : goal === "energy" ? 3 : 5;
-  const classification = exerciseClassification(exercise);
   if (goal === "energy") return (2 * 8 * 4 + 45) / 60;
-  const sets = muscleFocus === "balanced" || (goal === "body_pump" && classification === "isolation") ? 2 : 3;
+  const sets = 2;
   const reps = goal === "body_pump" ? 12 : 10;
-  const rest = goal === "body_pump" || muscleFocus === "balanced" ? 45 : 75;
+  const rest = 45;
   return (sets * reps * 4 + Math.max(0, sets - 1) * rest) / 60;
 }
 
@@ -258,18 +256,16 @@ function prescription(
   order: number,
   goal: QuickWorkoutGoal,
   durationSeconds?: number,
-  muscleFocus: QuickWorkoutMuscleFocus = "balanced",
 ): QuickWorkoutPrescription {
   if (exercise.modality === "cardio" || exercise.modality === "hiit") {
     return { exerciseId: exercise.id, exerciseName: exercise.name, sets: 1, durationSeconds: durationSeconds ?? 300, order };
   }
-  const isolation = exerciseClassification(exercise) === "isolation";
   return {
     exerciseId: exercise.id,
     exerciseName: exercise.name,
-    sets: goal === "energy" || muscleFocus === "balanced" || goal === "body_pump" && isolation ? 2 : 3,
+    sets: 2,
     reps: goal === "body_pump" ? "12–15" : "8–12",
-    restSeconds: goal === "body_pump" || goal === "energy" || muscleFocus === "balanced" ? 45 : 75,
+    restSeconds: 45,
     order,
   };
 }
@@ -296,16 +292,23 @@ function chooseMuscleBalanced(
   targetMuscles: MuscleGroup[],
   recoveryByGroup: Map<MuscleGroup, MuscleRecovery>,
   random: () => number,
+  muscleFocus?: QuickWorkoutMuscleFocus,
+  alreadySelected: Exercise[] = [],
 ): Exercise[] {
   const pool = [...candidates];
-  const selected: Exercise[] = [];
+  const selected: Exercise[] = [...alreadySelected];
+  const additions: Exercise[] = [];
   const recoveryScores = new Map(candidates.map((exercise) => [
     exercise.id,
     scoreExercise(exercise, recoveryByGroup, random),
   ]));
 
-  while (selected.length < targetCount && pool.length) {
+  while (additions.length < targetCount && pool.length) {
     const targetCounts = new Map(targetMuscles.map((group) => [group, 0]));
+    const focusCount = muscleFocus
+      ? selected.reduce((count, exercise) => count
+        + (mapExerciseMuscles(exercise).groups.includes(muscleFocus) ? 1 : 0), 0)
+      : 0;
     for (const exercise of selected) {
       for (const group of mapExerciseMuscles(exercise).groups) {
         if (targetCounts.has(group)) targetCounts.set(group, targetCounts.get(group)! + 1);
@@ -313,22 +316,37 @@ function chooseMuscleBalanced(
     }
     pool.sort((left, right) => {
       const diversity = (exercise: Exercise) => {
-        const groups = mapExerciseMuscles(exercise).groups.filter((group) => targetCounts.has(group));
+          const exerciseGroups = mapExerciseMuscles(exercise).groups;
+          const groups = exerciseGroups.filter((group) => targetCounts.has(group));
         const uncovered = groups.filter((group) => targetCounts.get(group) === 0).length;
         const balance = groups.reduce((total, group) => total + 1 / (1 + targetCounts.get(group)!), 0);
-        return { uncovered, balance, recovery: recoveryScores.get(exercise.id) ?? 0 };
+          const focusBonus = muscleFocus && focusCount === 0
+            && exerciseGroups.includes(muscleFocus) ? 2.5 : 0;
+          return {
+            uncovered,
+            balance,
+            recovery: (recoveryScores.get(exercise.id) ?? 0) + focusBonus,
+          };
       };
       const leftScore = diversity(left);
       const rightScore = diversity(right);
+      if (muscleFocus) {
+        return rightScore.recovery - leftScore.recovery
+          || rightScore.uncovered - leftScore.uncovered
+          || rightScore.balance - leftScore.balance
+          || left.id - right.id;
+      }
       return rightScore.uncovered - leftScore.uncovered
         || rightScore.balance - leftScore.balance
         || rightScore.recovery - leftScore.recovery
         || left.id - right.id;
     });
-    selected.push(pool.shift()!);
+    const next = pool.shift()!;
+    selected.push(next);
+    additions.push(next);
   }
 
-  return selected;
+  return additions;
 }
 
 export function buildQuickWorkout(input: {
@@ -345,12 +363,10 @@ export function buildQuickWorkout(input: {
     return { plan: null, reason: "duration", availableExerciseCount: 0, note: null };
   }
   const { goal, durationMinutes } = input;
-  const muscleFocus = input.muscleFocus ?? "balanced";
+  const muscleFocus = goal === "cardio" ? undefined : input.muscleFocus;
   const targetMuscles = goal === "strength"
-    ? [...new Set(input.muscleTargets ?? QUICK_WORKOUT_ALL_MUSCLES)]
-    : goal === "body_pump"
-      ? muscleFocus === "balanced" ? QUICK_WORKOUT_SHOW_MUSCLES : [muscleFocus]
-      : goal === "cardio" ? [] : QUICK_WORKOUT_ALL_MUSCLES;
+    ? [...new Set(input.muscleTargets ?? QUICK_WORKOUT_SHOW_MUSCLES)]
+    : goal === "cardio" ? [] : QUICK_WORKOUT_SHOW_MUSCLES;
   const available = new Set(input.equipment.map(normalizeMuscle));
   const recoveryByGroup = new Map(input.recovery.map((item) => [item.group, item]));
   const random = input.random ?? Math.random;
@@ -383,16 +399,15 @@ export function buildQuickWorkout(input: {
       ? candidates.filter((exercise) => mapExerciseMuscles(exercise).groups.some((group) => targetMuscles.includes(group)))
       : [];
     if (!targetMuscles.length) note = "Select at least one muscle group for a strength workout.";
-  } else if (goal === "body_pump" && muscleFocus !== "balanced") {
-    const focused = candidates.filter((exercise) =>
-      mapExerciseMuscles(exercise).groups.includes(muscleFocus)
-    );
-    if (!focused.some(isResistance)) {
-      note = `No compatible ${muscleFocus} exercises were found for this workout style and equipment.`;
-      candidates = [];
-    } else {
-      candidates = focused;
-    }
+  }
+
+  const focusAvailable = muscleFocus
+    ? candidates.some((exercise) => (goal === "energy" ? isResistance(exercise) : true)
+      && mapExerciseMuscles(exercise).groups.includes(muscleFocus))
+    : true;
+  if (muscleFocus && !focusAvailable) {
+    const label = MUSCLE_GROUPS.find((item) => item.id === muscleFocus)?.label ?? muscleFocus;
+    note = `No compatible ${label.toLowerCase()} exercises were available for this style, equipment, and selected muscle groups. Other compatible exercises were used when possible.`;
   }
 
   const scored = candidates
@@ -444,7 +459,10 @@ export function buildQuickWorkout(input: {
   const targetCount = Math.min(6, Math.max(1, Math.floor((durationMinutes - 4) / 3)));
   const selected: Exercise[] = [];
   if (goal === "energy" && hiitCandidates.length && strengthCandidates.length) {
-    selected.push(hiitCandidates[0], strengthCandidates[0]);
+    selected.push(
+      hiitCandidates[0],
+      chooseMuscleBalanced(strengthCandidates, 1, targetMuscles, recoveryByGroup, random, muscleFocus)[0],
+    );
   }
   const showIsolation = scored.filter((exercise) =>
     exerciseClassification(exercise) === "isolation"
@@ -465,6 +483,8 @@ export function buildQuickWorkout(input: {
     targetMuscles,
     recoveryByGroup,
     random,
+    muscleFocus,
+    selected,
   ));
 
   if (goal === "energy" && hiitCandidates.length && strengthCandidates.length) {
@@ -491,7 +511,7 @@ export function buildQuickWorkout(input: {
 
   let usedMinutes = 4;
   const timeLimited = selected.filter((exercise) => {
-    const minutes = estimateExerciseMinutes(exercise, goal, muscleFocus) + 1;
+    const minutes = estimateExerciseMinutes(exercise, goal) + 1;
     if (usedMinutes + minutes > durationMinutes && selected.length > 1) return false;
     usedMinutes += minutes;
     return true;
@@ -506,16 +526,20 @@ export function buildQuickWorkout(input: {
       if (replaceAt >= 0) finalSelection[replaceAt] = exercise;
     }
   }
-  if (goal === "body_pump" && muscleFocus === "balanced" || goal === "strength") {
-    const covered = new Set(finalSelection.flatMap((exercise) => mapExerciseMuscles(exercise).groups));
-    const omitted = targetMuscles
-      .filter((group) => !covered.has(group))
-      .map((group) => MUSCLE_GROUPS.find((item) => item.id === group)?.label ?? group);
-    if (omitted.length) {
-      note = [note, `This session could not include ${omitted.join(", ")} with the selected duration, equipment, and available exercise metadata.`]
-        .filter(Boolean)
-        .join(" ");
-    }
+  const covered = new Set(finalSelection.flatMap((exercise) => mapExerciseMuscles(exercise).groups));
+  const omitted = targetMuscles
+    .filter((group) => !covered.has(group))
+    .map((group) => MUSCLE_GROUPS.find((item) => item.id === group)?.label ?? group);
+  if (omitted.length) {
+    note = [note, `This session could not include ${omitted.join(", ")} with the selected duration, equipment, and available exercise metadata.`]
+      .filter(Boolean)
+      .join(" ");
+  }
+  if (muscleFocus && focusAvailable
+    && !finalSelection.some((exercise) => mapExerciseMuscles(exercise).groups.includes(muscleFocus))) {
+    note = [note, "The selected focus group could not fit within this session's recovery and duration constraints."]
+      .filter(Boolean)
+      .join(" ");
   }
 
   return {
@@ -523,7 +547,7 @@ export function buildQuickWorkout(input: {
       goal,
       durationMinutes,
       estimatedMinutes: Math.min(durationMinutes, Math.ceil(usedMinutes)),
-      exercises: finalSelection.map((exercise, order) => prescription(exercise, order, goal, undefined, muscleFocus)),
+      exercises: finalSelection.map((exercise, order) => prescription(exercise, order, goal)),
     },
     reason: null,
     availableExerciseCount: scored.length,

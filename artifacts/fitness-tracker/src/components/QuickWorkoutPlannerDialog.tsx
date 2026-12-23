@@ -135,8 +135,8 @@ export default function QuickWorkoutPlannerDialog() {
   const [, setLocation] = useLocation();
   const [open, setOpen] = useState(false);
   const [goal, setGoal] = useState<QuickWorkoutGoal>("full_body");
-  const [muscleFocus, setMuscleFocus] = useState<QuickWorkoutMuscleFocus>("balanced");
-  const [strengthMuscleTargets, setStrengthMuscleTargets] = useState<MuscleGroup[]>([...QUICK_WORKOUT_ALL_MUSCLES]);
+  const [muscleFocus, setMuscleFocus] = useState<QuickWorkoutMuscleFocus | "none">("none");
+  const [strengthMuscleTargets, setStrengthMuscleTargets] = useState<MuscleGroup[]>([...QUICK_WORKOUT_SHOW_MUSCLES]);
   const [durationMinutes, setDurationMinutes] = useState(30);
   const [setupType, setSetupType] = useState<"saved_profile" | "bodyweight" | "home_gym" | "full_commercial_gym">("bodyweight");
   const [gymProfileId, setGymProfileId] = useState("");
@@ -200,11 +200,7 @@ export default function QuickWorkoutPlannerDialog() {
       equipment,
       exercises,
       recovery: displayedRecoveryGroups,
-      muscleFocus: goal === "body_pump"
-        ? muscleFocus
-        : goal === "strength" && strengthMuscleTargets.length === 1
-          ? strengthMuscleTargets[0]
-          : "balanced",
+      ...(goal !== "cardio" && muscleFocus !== "none" ? { muscleFocus } : {}),
       ...(goal === "strength" ? { muscleTargets: strengthMuscleTargets } : {}),
     });
     setResult({
@@ -240,18 +236,16 @@ export default function QuickWorkoutPlannerDialog() {
         clearManualFatigue();
       }
     }}>
-      <DialogTrigger asChild>
-        <Button data-testid="button-quick-workout-planner" className="group h-auto min-h-16 w-full justify-between rounded-2xl border border-primary/35 bg-[linear-gradient(105deg,hsl(var(--primary)/.13),hsl(var(--primary)/.04)_58%,transparent)] px-4 py-4 text-left text-foreground shadow-[0_8px_28px_rgba(26,49,39,.08)] transition-all hover:-translate-y-0.5 hover:border-primary/60 hover:bg-primary/10 sm:px-5">
-          <span className="flex items-center gap-3">
-            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[14px] bg-primary text-primary-foreground shadow-sm transition-transform group-hover:scale-[1.04]"><Activity className="h-5 w-5" /></span>
-            <span>
-              <span className="block text-sm font-black uppercase tracking-[.035em] sm:text-base">Plan a quick workout for me</span>
-              <span className="mt-1 block text-[11px] font-medium leading-relaxed text-muted-foreground sm:text-xs">Use recent workout history to guide one editable session</span>
-            </span>
-          </span>
-          <ArrowRight className="ml-2 h-5 w-5 shrink-0 text-primary transition-transform group-hover:translate-x-1" />
-        </Button>
-      </DialogTrigger>
+      <div className="flex flex-col items-start gap-1.5">
+        <DialogTrigger asChild>
+          <Button data-testid="button-quick-workout-planner" variant="outline" className="group h-9 justify-start gap-2 rounded-full border-primary/35 px-3.5 text-xs font-bold transition-colors hover:border-primary/60 hover:bg-primary/10">
+            <Activity className="h-4 w-4 text-primary" />
+            Plan a quick workout
+            <ArrowRight className="h-3.5 w-3.5 text-primary transition-transform group-hover:translate-x-0.5" />
+          </Button>
+        </DialogTrigger>
+        <span className="pl-1 text-[11px] leading-relaxed text-muted-foreground">Get one editable recommendation guided by recent workout history.</span>
+      </div>
       <DialogContent className="max-h-[94dvh] w-[calc(100vw-1rem)] max-w-7xl overflow-y-auto rounded-[22px] border-[#394958] bg-[#101820] p-0 text-slate-100 shadow-[0_28px_90px_rgba(0,0,0,.52)] sm:w-[calc(100vw-2rem)]">
         <div className="relative overflow-hidden border-b border-white/10 bg-[radial-gradient(ellipse_at_top_left,rgba(46,132,119,.16),transparent_48%),#0b1119] px-5 py-5 sm:px-7 sm:py-6">
           <div aria-hidden="true" className="pointer-events-none absolute -right-8 -top-16 h-52 w-52 rounded-full border border-teal-300/[.08] sm:h-64 sm:w-64" />
@@ -386,22 +380,24 @@ export default function QuickWorkoutPlannerDialog() {
                   </Select>
                   <p className="text-[11px] leading-relaxed text-slate-400 sm:text-xs">{goalOptions.find((option) => option.value === goal)?.description}</p>
                 </div>
-                {goal === "body_pump" && (
+                {goal !== "cardio" && (
                   <div className="space-y-2">
-                    <label htmlFor="quick-workout-muscle-focus" className="text-[10px] font-black uppercase tracking-[.14em] text-slate-400">Muscle focus</label>
-                    <Select value={muscleFocus} onValueChange={(value) => { setMuscleFocus(value as QuickWorkoutMuscleFocus); setResult(null); }}>
+                    <label htmlFor="quick-workout-muscle-focus" className="text-[10px] font-black uppercase tracking-[.14em] text-slate-400">Muscle focus (optional)</label>
+                    <Select value={muscleFocus} onValueChange={(value) => { setMuscleFocus(value as QuickWorkoutMuscleFocus | "none"); setResult(null); }}>
                       <SelectTrigger id="quick-workout-muscle-focus" data-testid="select-quick-workout-muscle-focus" className="h-11 rounded-xl border-white/10 bg-[#0b1119] shadow-inner focus:ring-teal-300/30"><SelectValue /></SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="balanced">All show muscles</SelectItem>
-                        {QUICK_WORKOUT_SHOW_MUSCLES.map((group) => (
-                          <SelectItem key={group} value={group}>
-                            {MUSCLE_GROUPS.find((item) => item.id === group)?.label ?? group}
+                        <SelectItem value="none">No focus · balance all six groups</SelectItem>
+                        {MUSCLE_GROUPS.map((group) => (
+                          <SelectItem key={group.id} value={group.id}>
+                            {group.label}
                           </SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
                     <p className="text-[11px] leading-relaxed text-slate-400 sm:text-xs">
-                      Balanced plans spread work across biceps, triceps, chest, shoulders, quads, and abs. Choose one muscle to focus the session.
+                      {muscleFocus === "none"
+                        ? "Recommendations spread work across biceps, triceps, chest, shoulders, quads, and abs when your style, recovery, equipment, and time allow."
+                        : "This group gets extra priority when compatible exercises fit your style, recovery estimates, equipment, and time."}
                     </p>
                   </div>
                 )}
