@@ -2,7 +2,7 @@
 
 ## S-20261223 - Draft
 
-**Summary:** Draft for the current CERT batch. It carries forward exercise filtering, release-process documentation, the pre-release docket, and the goal-based planner, with time-aware planning and selectable exercise variety. The batch has not been released.
+**Summary:** Draft for the current CERT batch. It carries forward exercise filtering, release-process documentation, the pre-release docket, and the goal-based planner, with time-aware planning, selectable exercise variety, and recovery-aware quick workouts. The batch has not been released.
 
 ### Added
 
@@ -10,7 +10,9 @@
 - T120 Maintain Pre-release Check Docket — Added a draft candidate list of verification tasks; the docket does not start or authorize those checks.
 - T125 Add a goal-based workout planner — Added guided web and mobile planning by goal, compatible equipment, and a seven-position weekly Workout Day/Rest Day schedule. Generated plans now cap at six sessions and show a recovery reminder for six-session plans. Awaiting user validation.
 - T129 Add Time-Aware Program Planning — Added a session-length input, estimated warm-up/work/rest/transitions, goal-aligned exercise and set scaling, and an opt-in compatible cardio block. Awaiting user validation.
+- T130 Add recovery-aware quick workouts — Added history-informed, editable quick-workout suggestions with estimated muscle recovery and equipment compatibility. Awaiting user validation.
 - T133 Add exercise variety options to generated plans — Added random compatible exercise selection, non-overlapping routines within each week, Standard weekly routines, and High variety variants that rotate every two weeks. Saved High variety routines sort by week block and session order; the user retested and accepted the ordering.
+- T139 Add quick workout muscle focus — Balanced suggestions now spread across biceps, triceps, chest, shoulders, quads, and abs by default; users can choose one muscle to focus. Replaced the large planner call-to-action with a compact Quick workout button below Start Workout and above active-program routines. Awaiting user validation.
 
 ### Changed
 
@@ -19,10 +21,12 @@
 ### Testing and sign-off
 
 - Shared planner and routine-order tests passed (17 tests); shared-library, API, web, and mobile typechecks passed.
+- Task #139 planner tests passed (7 tests), including six-muscle coverage and single-muscle focus; the web package typecheck passed.
 - User testing found saved High variety routines interleaving week blocks; the ordering fix was retested and accepted. Rest-day scheduling is awaiting user validation.
-- The full workspace typecheck still reports unrelated `scripts` package errors in the profile-age test imports.
-- The API integration test for saving and validating High variety routines was added but could not be run because this workspace has no `tsx` test runner.
-- Task #51 was user-validated. The user confirmed plan saving works after the development database schema was synced. Tasks #117, #120, #125, #129, and #133 still need sprint-level review and sign-off.
+- The full workspace typecheck still reports `scripts` package errors in the profile-age test imports; the shared libraries and web app pass their focused typechecks.
+- The API integration test for saving and validating High variety routines was not run.
+- The signed-in Workout Log could not be visually verified in preview because the browser showed the sign-in page.
+- Task #51 was user-validated. The user confirmed plan saving works after the development database schema was synced. Tasks #117, #120, #125, #129, #130, #133, and #139 still need sprint-level review and sign-off.
 
 ## S-20261221 - Released 2026-12-21 (tag S-20261221)
 

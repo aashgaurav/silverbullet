@@ -9,6 +9,15 @@
 - **Consequences:** Seven-session generated plans are unavailable. Six-session plans have one full rest day and display a reminder that rest between workouts supports muscle recovery. Manual program creation remains unchanged.
 - **Status:** Draft — pending user validation.
 
+## D-017 - Balance quick-workout muscle coverage (S-20261223, T139)
+
+- **Context:** Quick-workout suggestions could repeatedly select chest exercises, while the user wanted a balanced default and an explicit way to focus one muscle.
+- **Options considered:** Keep recovery scoring as the only selection rule, or balance coverage across the requested show muscles and allow an optional single-muscle focus.
+- **Decision:** Default to biceps, triceps, chest, shoulders, quads, and abs; let users select one of those muscles as the focus. Keep the quick-workout action compact and place it beneath Start Workout, before active-program routines.
+- **Reasoning:** The user requested that individual muscle focus be optional and that the default cover all listed show muscles.
+- **Consequences:** Balanced plans use compact two-set prescriptions to make broader coverage fit the selected session length; focused plans retain their three-set prescription. When duration, equipment, or exercise metadata prevents full coverage, the draft names the omitted muscles.
+- **Status:** Draft — pending user validation.
+
 ## D-015 - Generate distinct weekly routines by variety setting (S-20261223, T133)
 
 - **Context:** Generated plans were selecting the same first exercises repeatedly and did not let users choose how often routine lists should change.
