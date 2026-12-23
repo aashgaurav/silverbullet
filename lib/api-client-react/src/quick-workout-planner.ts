@@ -458,6 +458,12 @@ export function buildQuickWorkout(input: {
 
   const targetCount = Math.min(6, Math.max(1, Math.floor((durationMinutes - 4) / 3)));
   const selected: Exercise[] = [];
+  const focusedBodyPumpExercise = goal === "body_pump" && muscleFocus
+    ? scored.find((exercise) => exerciseClassification(exercise) === "isolation"
+      && mapExerciseMuscles(exercise).groups.includes(muscleFocus))
+      ?? scored.find((exercise) => mapExerciseMuscles(exercise).groups.includes(muscleFocus))
+    : undefined;
+  if (focusedBodyPumpExercise) selected.push(focusedBodyPumpExercise);
   if (goal === "energy" && hiitCandidates.length && strengthCandidates.length) {
     selected.push(
       hiitCandidates[0],
@@ -483,7 +489,7 @@ export function buildQuickWorkout(input: {
     targetMuscles,
     recoveryByGroup,
     random,
-    muscleFocus,
+    goal === "body_pump" ? undefined : muscleFocus,
     selected,
   ));
 
@@ -501,7 +507,8 @@ export function buildQuickWorkout(input: {
       for (const exercise of favored) {
         if (selected.some((item) => item.id === exercise.id)) continue;
         if (isolationCount >= Math.ceil(selected.length / 2) || selected.length <= isolationCount) break;
-        const replaceAt = selected.findIndex((item) => exerciseClassification(item) !== "isolation");
+        const replaceAt = selected.findIndex((item) => exerciseClassification(item) !== "isolation"
+          && item.id !== focusedBodyPumpExercise?.id);
         if (replaceAt < 0) break;
         selected[replaceAt] = exercise;
         isolationCount += 1;
@@ -517,14 +524,25 @@ export function buildQuickWorkout(input: {
     return true;
   });
   const finalSelection = timeLimited.length ? timeLimited : selected.slice(0, 1);
-  const isolationSelected = finalSelection.filter((exercise) => exerciseClassification(exercise) === "isolation").length;
+  let isolationSelected = finalSelection.filter((exercise) => exerciseClassification(exercise) === "isolation").length;
   if (goal === "body_pump" && isolationSelected < Math.ceil(finalSelection.length / 2) && (showIsolation.length || otherIsolation.length)) {
     for (const exercise of [...showIsolation, ...otherIsolation]) {
       if (isolationSelected >= Math.ceil(finalSelection.length / 2)) break;
       if (finalSelection.some((item) => item.id === exercise.id)) continue;
-      const replaceAt = finalSelection.findIndex((item) => exerciseClassification(item) !== "isolation");
-      if (replaceAt >= 0) finalSelection[replaceAt] = exercise;
+      const replaceAt = finalSelection.findIndex((item) => exerciseClassification(item) !== "isolation"
+        && item.id !== focusedBodyPumpExercise?.id);
+      if (replaceAt >= 0) {
+        finalSelection[replaceAt] = exercise;
+        isolationSelected += 1;
+      }
     }
+  }
+  if (focusedBodyPumpExercise && !finalSelection.some((exercise) =>
+    mapExerciseMuscles(exercise).groups.includes(muscleFocus!),
+  )) {
+    const replaceAt = finalSelection.findIndex((exercise) => exercise.id !== focusedBodyPumpExercise.id);
+    if (replaceAt >= 0) finalSelection[replaceAt] = focusedBodyPumpExercise;
+    else finalSelection.push(focusedBodyPumpExercise);
   }
   const covered = new Set(finalSelection.flatMap((exercise) => mapExerciseMuscles(exercise).groups));
   const omitted = targetMuscles

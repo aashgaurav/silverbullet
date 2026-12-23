@@ -136,7 +136,7 @@ export default function QuickWorkoutPlannerDialog() {
   const [open, setOpen] = useState(false);
   const [goal, setGoal] = useState<QuickWorkoutGoal>("full_body");
   const [muscleFocus, setMuscleFocus] = useState<QuickWorkoutMuscleFocus | "none">("none");
-  const [strengthMuscleTargets, setStrengthMuscleTargets] = useState<MuscleGroup[]>([...QUICK_WORKOUT_SHOW_MUSCLES]);
+  const [strengthMuscleTargets, setStrengthMuscleTargets] = useState<MuscleGroup[]>([...QUICK_WORKOUT_ALL_MUSCLES]);
   const [durationMinutes, setDurationMinutes] = useState(30);
   const [setupType, setSetupType] = useState<"saved_profile" | "bodyweight" | "home_gym" | "full_commercial_gym">("bodyweight");
   const [gymProfileId, setGymProfileId] = useState("");
@@ -200,7 +200,7 @@ export default function QuickWorkoutPlannerDialog() {
       equipment,
       exercises,
       recovery: displayedRecoveryGroups,
-      ...(goal !== "cardio" && muscleFocus !== "none" ? { muscleFocus } : {}),
+      ...(goal === "body_pump" && muscleFocus !== "none" ? { muscleFocus } : {}),
       ...(goal === "strength" ? { muscleTargets: strengthMuscleTargets } : {}),
     });
     setResult({
@@ -380,24 +380,24 @@ export default function QuickWorkoutPlannerDialog() {
                   </Select>
                   <p className="text-[11px] leading-relaxed text-slate-400 sm:text-xs">{goalOptions.find((option) => option.value === goal)?.description}</p>
                 </div>
-                {goal !== "cardio" && (
+                {goal === "body_pump" && (
                   <div className="space-y-2">
                     <label htmlFor="quick-workout-muscle-focus" className="text-[10px] font-black uppercase tracking-[.14em] text-slate-400">Muscle focus (optional)</label>
                     <Select value={muscleFocus} onValueChange={(value) => { setMuscleFocus(value as QuickWorkoutMuscleFocus | "none"); setResult(null); }}>
                       <SelectTrigger id="quick-workout-muscle-focus" data-testid="select-quick-workout-muscle-focus" className="h-11 rounded-xl border-white/10 bg-[#0b1119] shadow-inner focus:ring-teal-300/30"><SelectValue /></SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="none">No focus · balance all six groups</SelectItem>
-                        {MUSCLE_GROUPS.map((group) => (
-                          <SelectItem key={group.id} value={group.id}>
-                            {group.label}
+                        <SelectItem value="none">All show muscles</SelectItem>
+                        {QUICK_WORKOUT_SHOW_MUSCLES.map((group) => (
+                          <SelectItem key={group} value={group}>
+                            {MUSCLE_GROUPS.find((item) => item.id === group)?.label ?? group}
                           </SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
                     <p className="text-[11px] leading-relaxed text-slate-400 sm:text-xs">
                       {muscleFocus === "none"
-                        ? "Recommendations spread work across biceps, triceps, chest, shoulders, quads, and abs when your style, recovery, equipment, and time allow."
-                        : "This group gets extra priority when compatible exercises fit your style, recovery estimates, equipment, and time."}
+                        ? "Recommendations spread work across biceps, triceps, chest, shoulders, quads, and abs when recovery, equipment, and time allow."
+                        : "The session includes at least one compatible exercise for this muscle, then balances the remaining slots by recovery and coverage."}
                     </p>
                   </div>
                 )}

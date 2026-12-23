@@ -15,7 +15,16 @@
 - **Options considered:** Keep one muscle dropdown for every workout style, or expose controls only for styles where users need muscle selection and use equipment-aware cardio recommendations.
 - **Decision:** Body pump can balance the six show muscles or focus one. Strength uses a multi-select checklist across all muscle groups, selected all by default. Full body and Energy use automatic broad coverage; Cardio has no muscle control and favors machine activities when machines are available.
 - **Reasoning:** The user requested show-muscle choices for hypertrophy/pump, all-muscle checkboxes for Strength, automatic full-body routines for Full body and Energy, and better use of commercial-gym cardio options.
-- **Consequences:** Broad plans use two-set prescriptions, while a single-target Strength plan uses three sets. If equipment, duration, or exercise metadata limits the selected muscle groups, the draft identifies those omissions.
+- **Consequences:** Resistance exercises use two sets. Body pump plans with a selected muscle reserve one compatible focus exercise; broad plans may omit groups when time, equipment, or exercise metadata limits coverage.
+- **Status:** Draft — pending user validation.
+
+## D-018 - Keep the selected Body pump muscle in the draft (S-20261223, T145)
+
+- **Context:** A selected Body pump muscle could disappear from the generated workout when other groups had better recovery scores, even though a compatible exercise for the focus muscle existed.
+- **Options considered:** Treat the focus as a small ranking bonus, or reserve a compatible focus exercise and balance the remaining exercise choices.
+- **Decision:** Include at least one compatible exercise for the selected Body pump muscle whenever one fits the selected equipment and duration. Select the remaining exercises using recovery and coverage. If no compatible focus exercise exists, keep the other compatible exercises and explain why the focus was omitted.
+- **Reasoning:** The user reported a Biceps-focused hypertrophy workout containing no biceps exercises and asked to restore the intended focus behavior.
+- **Consequences:** A focus exercise can be included even when its estimated recovery score is lower than other groups. The remaining recommendations continue to favor recovery and broad coverage.
 - **Status:** Draft — pending user validation.
 
 ## D-015 - Generate distinct weekly routines by variety setting (S-20261223, T133)
