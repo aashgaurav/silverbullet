@@ -30,7 +30,7 @@
 - User testing found saved High variety routines interleaving week blocks; the ordering fix was retested and accepted. Rest-day scheduling is awaiting user validation.
 - Release-readiness reruns passed: quick-workout planner tests (12), workout planning/routine-order/Body heatmap tests (24), quick-workout recovery-map tests (4), and the web typecheck. The production web build also passed with existing sourcemap and large-chunk warnings.
 - The user retested and approved T134's final Body map silhouette, ponytail color, and placement; the six focused Body heatmap tests passed.
-- The full workspace typecheck still reports `scripts` package errors in the profile-age test imports; the shared libraries and web app pass their focused typechecks.
+- The full workspace typecheck now passes, including the scripts package's source and TypeScript tests. The profile-age test suite passed (4 tests).
 - The API integration test for saving and validating High variety routines was not run.
 - The signed-in Workout Log could not be visually verified in preview because the browser showed the sign-in page.
 - Tasks #51 and #134 were user-validated. The user confirmed plan saving works after the development database schema was synced. Tasks #117, #120, #125, #129, #130, #133, #139, and #145 still need their remaining validation and sprint-level sign-off.
