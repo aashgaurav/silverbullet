@@ -1,9 +1,9 @@
 # Sprints
 
-## S-20261224 - In progress
+## S-20261224 - Awaiting sign-off
 - Tasks: T151
-- Started: 2026-12-24
-- Notes: T151's dependency remediation is pushed to CERT at 8d9a742; the local dependency audit, workspace typecheck, and GitHub audit workflow passed. User validation is pending. Also in scope: correct the S-20261223 changelog entry, which still says Draft after that sprint was released. T126 remains excluded on its separate local branch.
+- Started: 2026-12-24   Signed off: 2026-12-24
+- Notes: The user signed off T151 and requested release to main. The user confirmed the mobile SVG views render; local pnpm audit and workspace typecheck passed, and GitHub's dependency-audit workflow passed. The final documentation review remains before the main release. Corrected the S-20261223 changelog status as the agreed carryover. T126 remains excluded on its separate local branch.
 
 ## S-20261223 - Released
 - Tasks: T51, T117, T120, T125, T129, T130, T133, T134, T139, T140, T145
