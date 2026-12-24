@@ -10,3 +10,4 @@
 - [Gym equipment unit round-trips](gym-equipment-unit-roundtrips.md) — Preserve the original kilogram value when a displayed unit-rounded edit remains unchanged.
 - [API integration test runner](api-integration-test-runner.md) — Use the lockfile-installed TSX loader for server tests that import workspace directory barrels.
 - [Quick workout map licensing](quick-workout-map-licensing.md) — Keep the free, web-compatible SVG map unless a compatible free Rive asset with clear redistribution rights is verified.
+- [React Native SVG selector adapter](react-native-svg-selector-adapter.md) — A domutils 4 override works only while react-native-svg supplies its own css-select adapter.

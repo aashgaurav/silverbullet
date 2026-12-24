@@ -1,9 +1,14 @@
 # Sprints
 
-## S-20261223 - In progress
+## S-20261224 - Awaiting sign-off
+- Tasks: T151
+- Started: 2026-12-24   Signed off: 2026-12-24
+- Notes: The user signed off T151 and requested release to main. The user confirmed the mobile SVG views render; local pnpm audit and workspace typecheck passed, and GitHub's dependency-audit workflow passed. The final documentation review remains before the main release. Corrected the S-20261223 changelog status as the agreed carryover. T126 remains excluded on its separate local branch.
+
+## S-20261223 - Released
 - Tasks: T51, T117, T120, T125, T129, T130, T133, T134, T139, T140, T145
-- Started: 2026-12-23   Signed off:   Tag:
-- Notes: Carried forward all unreleased CERT work, including the S-20261221 release-status update. The user validated T51, T117, T120, T125, T129, T130, T133, T134, T139, and T145, and approved the SVG atlas as the T140 alternative to Rive. T140's four focused map tests, full workspace typecheck, and production web build passed; the signed-in map could not be visually verified in preview. For T129, the user confirmed the optional cardio choice enables and generates a plan after the planner was changed to reuse compatible cardio exercises across sessions as needed. The planned-program API integration test passed against the confirmed development/test database.
+- Started: 2026-12-23   Signed off: 2026-12-23   Tag: S-20261223
+- Notes: Released to main at 76fc0ee and tagged S-20261223. The Wiki updates were published to master. The user validated T51, T117, T120, T125, T129, T130, T133, T134, T139, and T145, and approved the SVG atlas as the T140 alternative to Rive. T140's four focused map tests, full workspace typecheck, and production web build passed; the signed-in map could not be visually verified in preview. For T129, the user confirmed the optional cardio choice enables and generates a plan after the planner was changed to reuse compatible cardio exercises across sessions as needed. The planned-program API integration test passed against the confirmed development/test database.
 
 ## S-20261221 - Released
 - Tasks: T14, T78, T82, T88, T94, T95, T97, T98, T99, T106, T109

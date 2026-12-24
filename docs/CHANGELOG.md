@@ -1,8 +1,26 @@
 # Changelog
 
-## S-20261223 - Draft
+## S-20261224 - Released 2026-12-24 (tag S-20261224)
 
-**Summary:** Draft for the current CERT batch: it carries forward gym filtering, release-process documentation, workout planning and variety, recovery-aware quick workouts, focused muscle coverage, the Quick workout recovery map, and the Body progress map. Nothing has been released.
+**Summary:** Patched the active transitive dependencies identified by the workspace audit. The user signed off the sprint, approved the final documentation, and authorized release to main.
+
+### Fixed
+
+- T151 Review high-severity dependency alerts in SilverBullet — Updated affected transitive dependency resolutions to patched releases and added scoped pnpm overrides for the impacted dependency chains.
+
+### Technical notes
+
+- The lockfile now resolves patched `http-cache-semantics`, `plist`, and `domutils` versions through scoped overrides. The `domutils` 4.x resolution depends on `react-native-svg` continuing to provide its custom `css-select` adapter.
+
+### Testing and sign-off
+
+- The local pnpm dependency audit reported zero vulnerabilities, the full workspace typecheck passed, and the GitHub dependency-audit workflow passed on CERT (run 51562688715).
+- The user confirmed the mobile SVG views render and signed off the sprint on 2026-12-24. The user did not run the frozen install or workspace typecheck; the existing local checks and GitHub audit passed.
+- The user approved the final documentation and authorized release to main on 2026-12-24.
+
+## S-20261223 - Released 2026-12-23 (tag S-20261223)
+
+**Summary:** Added gym-aware exercise filtering, guided program creation and variety, recovery-aware quick workouts, focused muscle coverage, and front/back anatomy maps. The user validated the sprint and approved its release to main.
 
 ### Added
 
