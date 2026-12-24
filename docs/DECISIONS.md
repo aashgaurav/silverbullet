@@ -1,5 +1,14 @@
 # Decision Records
 
+## D-021 - Patch affected transitive dependency chains (S-20261224, T151)
+
+- **Context:** The active workspace dependency audit identified vulnerable transitive packages, including packages in Expo and SVG selector dependency chains.
+- **Options considered:** Wait for upstream dependency updates, replace direct dependencies, or apply scoped pnpm overrides and update the lockfile for the affected transitive chains.
+- **Decision:** Use scoped overrides for the affected package relationships and resolve the lockfile to patched versions.
+- **Reasoning:** T151 was to review high-severity dependency alerts in SilverBullet; the selected remediation cleared the active audit without replacing the direct dependencies.
+- **Consequences:** The `css-select` chain resolves `domutils` 4.x, so `react-native-svg` must continue providing its custom selector adapter. Recheck that compatibility and run a selector smoke test if either package changes.
+- **Status:** Draft; user validation and sprint sign-off pending.
+
 ## D-020 - Use a licensed SVG atlas for Quick workout recovery (S-20261223, T140)
 
 - **Context:** T140 requested a web Rive map with front and back muscle views, dynamic recovery colors, and redistribution rights. The reviewed Rive candidate lacked suitable front/back coloring and had restrictions on modifying or redistributing its asset.

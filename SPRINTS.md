@@ -1,5 +1,10 @@
 # Sprints
 
+## S-20261224 - In progress
+- Tasks: T151
+- Started: 2026-12-24
+- Notes: T151's dependency remediation is pushed to CERT at 8d9a742; the local dependency audit, workspace typecheck, and GitHub audit workflow passed. User validation is pending. Also in scope: correct the S-20261223 changelog entry, which still says Draft after that sprint was released. T126 remains excluded on its separate local branch.
+
 ## S-20261223 - Released
 - Tasks: T51, T117, T120, T125, T129, T130, T133, T134, T139, T140, T145
 - Started: 2026-12-23   Signed off: 2026-12-23   Tag: S-20261223
