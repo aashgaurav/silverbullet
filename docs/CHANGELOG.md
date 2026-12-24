@@ -1,8 +1,8 @@
 # Changelog
 
-## S-20261224 - Awaiting release approval
+## S-20261224 - Released 2026-12-24 (tag S-20261224)
 
-**Summary:** Patched the active transitive dependencies identified by the workspace audit. The user signed off the sprint and requested release to main; final documentation approval is pending.
+**Summary:** Patched the active transitive dependencies identified by the workspace audit. The user signed off the sprint, approved the final documentation, and authorized release to main.
 
 ### Fixed
 
@@ -16,7 +16,7 @@
 
 - The local pnpm dependency audit reported zero vulnerabilities, the full workspace typecheck passed, and the GitHub dependency-audit workflow passed on CERT (run 51562688715).
 - The user confirmed the mobile SVG views render and signed off the sprint on 2026-12-24. The user did not run the frozen install or workspace typecheck; the existing local checks and GitHub audit passed.
-- Final documentation approval is pending before release to main.
+- The user approved the final documentation and authorized release to main on 2026-12-24.
 
 ## S-20261223 - Released 2026-12-23 (tag S-20261223)
 
