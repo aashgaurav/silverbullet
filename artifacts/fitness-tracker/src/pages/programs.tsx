@@ -18,7 +18,9 @@ import {
   goalLabel,
   orderProgramRoutines,
   getLegacyProgramOverviewSummary,
+  formatIncompleteRotationWarning,
   getProgramOverviewSummary,
+  getIncompleteRotationBlocks,
   getProgramRotationSchedule,
 } from "@workspace/api-client-react";
 import type { Exercise } from "@workspace/api-client-react";
@@ -348,6 +350,19 @@ export default function Programs() {
                         ))}
                       </ul>
                     )}
+                    {program.exerciseVariety === "high" && !routinesLoading && !routinesError && getIncompleteRotationBlocks(
+                      (routines ?? []).filter((routine) => routine.programId === program.id),
+                      program,
+                    ).map((block) => (
+                      <p
+                        key={block.startWeek}
+                        data-testid={`program-rotation-warning-${program.id}-${block.startWeek}`}
+                        role="status"
+                        className="mt-2 rounded-lg border border-primary/30 bg-primary/5 px-3 py-2 font-medium text-foreground"
+                      >
+                        {formatIncompleteRotationWarning(block)}
+                      </p>
+                    ))}
                   </div>
                 )}
                 <div className="mb-5 space-y-2">

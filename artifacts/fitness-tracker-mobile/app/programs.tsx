@@ -1,5 +1,7 @@
 import {
   getProgramOverviewSummary,
+  formatIncompleteRotationWarning,
+  getIncompleteRotationBlocks,
   getProgramRotationSchedule,
   goalLabel,
   orderProgramRoutines,
@@ -37,6 +39,7 @@ function ProgramCard({
   onAddRoutine,
   onEditRoutine,
   onStartRoutine,
+  canCheckRotation,
   isStarting,
   colors,
 }: {
@@ -49,6 +52,7 @@ function ProgramCard({
   onAddRoutine: () => void;
   onEditRoutine: (routine: any) => void;
   onStartRoutine: (routineId: number) => void;
+  canCheckRotation: boolean;
   isStarting: boolean;
   colors: ReturnType<typeof useColors>;
 }) {
@@ -115,6 +119,19 @@ function ProgramCard({
           {program.exerciseVariety === "high" && getProgramRotationSchedule(routinesForProgram).map((phase) => (
             <Text key={phase} style={[styles.cardMeta, { color: colors.primary, fontFamily: "Inter_600SemiBold" }]}>
               {phase}
+            </Text>
+          ))}
+          {canCheckRotation && program.exerciseVariety === "high" && getIncompleteRotationBlocks(
+            routinesForProgram,
+            program,
+          ).map((block) => (
+            <Text
+              key={block.startWeek}
+              testID={`program-rotation-warning-${program.id}-${block.startWeek}`}
+              accessibilityLiveRegion="polite"
+              style={[styles.rotationWarning, { borderColor: colors.primary, backgroundColor: `${colors.primary}18`, color: colors.foreground }]}
+            >
+              {formatIncompleteRotationWarning(block)}
             </Text>
           ))}
           {routinesForProgram.map((routine: any, idx: number) => (
@@ -311,6 +328,7 @@ export default function ProgramsScreen() {
               onAddRoutine={() => setEditingRoutine({ programId: item.id, routine: null })}
               onEditRoutine={(routine) => setEditingRoutine({ programId: item.id, routine })}
               onStartRoutine={(routineId) => router.push({ pathname: "/workout-new", params: { routineId: String(routineId) } })}
+              canCheckRotation={!routinesLoading && !routinesError}
               onToggle={() =>
                 setExpanded(expanded === item.id ? null : item.id)
               }
@@ -420,6 +438,7 @@ const styles = StyleSheet.create({
   cardDesc: { fontSize: 13, fontFamily: "Inter_400Regular", marginTop: 4 },
   cardMeta: { fontSize: 12, fontFamily: "Inter_400Regular", marginTop: 4 },
   routineList: { borderTopWidth: 1, paddingHorizontal: 16, paddingBottom: 8 },
+  rotationWarning: { marginTop: 8, borderWidth: 1, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 8, fontSize: 12, lineHeight: 17, fontFamily: "Inter_500Medium" },
   startButton: { flex: 1, minHeight: 44, borderRadius: 10, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 },
   actionRow: { flexDirection: "row", gap: 8, margin: 12, marginTop: 8 },
   editButton: { minHeight: 44, borderWidth: 1, borderRadius: 10, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 7, paddingHorizontal: 14 },

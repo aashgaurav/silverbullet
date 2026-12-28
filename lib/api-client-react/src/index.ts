@@ -8,6 +8,8 @@ export { matchesGymEquipment } from "./gym-equipment-filter";
 export { orderProgramRoutines } from "./program-routine-order";
 export {
   formatProgramEquipment,
+  formatIncompleteRotationWarning,
+  getIncompleteRotationBlocks,
   getLegacyProgramOverviewSummary,
   getProgramOverviewSummary,
   getProgramRotationSchedule,

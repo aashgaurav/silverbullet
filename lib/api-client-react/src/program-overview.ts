@@ -95,3 +95,75 @@ export function getProgramRotationSchedule(
         .map((session) => session.label)
         .join("/")}`);
 }
+
+export type IncompleteRotationBlock = {
+  startWeek: number;
+  endWeek: number;
+  weekBlock: string;
+  expectedSessions: number;
+  actualSessions: number;
+  missingSessions: number;
+};
+
+export function getIncompleteRotationBlocks(
+  routines: readonly { name: string; dayOfWeek?: string | null }[],
+  program: Pick<Program, "daysPerWeek" | "mesocycleWeeks" | "exerciseVariety">,
+): IncompleteRotationBlock[] {
+  if (
+    program.exerciseVariety !== "high"
+    || program.mesocycleWeeks == null
+    || !Number.isInteger(program.mesocycleWeeks)
+    || program.mesocycleWeeks < 1
+    || !Number.isInteger(program.daysPerWeek)
+    || program.daysPerWeek < 1
+  ) {
+    return [];
+  }
+
+  const phases = new Map<number, {
+    startWeek: number;
+    endWeek: number;
+    sessions: Set<string>;
+  }>();
+  for (let startWeek = 1; startWeek <= program.mesocycleWeeks; startWeek += 2) {
+    phases.set(startWeek, {
+      startWeek,
+      endWeek: Math.min(startWeek + 1, program.mesocycleWeeks),
+      sessions: new Set(),
+    });
+  }
+
+  for (const routine of routines) {
+    const weekMatch = routine.dayOfWeek?.match(/\bWeeks?\s+(\d+)\s*[–—-]\s*(\d+)\b/i);
+    if (!weekMatch) continue;
+
+    const startWeek = Number(weekMatch[1]);
+    const endWeek = Number(weekMatch[2]);
+    const phase = phases.get(startWeek);
+    if (!phase || phase.endWeek !== endWeek) continue;
+
+    const sessionMatch = routine.dayOfWeek?.match(/Workout Day\s+(\d+)/i);
+    phase.sessions.add(
+      sessionMatch ? `day-${Number(sessionMatch[1])}` : `routine-${routine.name}`,
+    );
+  }
+
+  return [...phases.values()]
+    .filter((phase) => phase.sessions.size < program.daysPerWeek)
+    .map((phase) => ({
+      startWeek: phase.startWeek,
+      endWeek: phase.endWeek,
+      weekBlock: `Weeks ${phase.startWeek}–${phase.endWeek}`,
+      expectedSessions: program.daysPerWeek,
+      actualSessions: phase.sessions.size,
+      missingSessions: program.daysPerWeek - phase.sessions.size,
+    }));
+}
+
+export function formatIncompleteRotationWarning(block: IncompleteRotationBlock): string {
+  const missingSession = block.missingSessions === 1 ? "session is" : "sessions are";
+  const nextStep = block.actualSessions > 0
+    ? "The remaining routines are still available to start."
+    : "Add a routine to restore this block.";
+  return `Incomplete rotation: ${block.weekBlock} has ${block.actualSessions} of ${block.expectedSessions} sessions; ${block.missingSessions} ${missingSession} missing. ${nextStep}`;
+}
