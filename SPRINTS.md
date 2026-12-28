@@ -1,5 +1,10 @@
 # Sprints
 
+## S-20261228 - In progress
+- Tasks: T158, T154, T153, T136, T121
+- Started: 2026-12-28
+- Notes: User selected all five tasks for this sprint. Prerequisites T151, T133, and T120 are already released.
+
 ## S-20261224 - Released
 - Tasks: T151
 - Started: 2026-12-24   Signed off: 2026-12-24   Tag: S-20261224
