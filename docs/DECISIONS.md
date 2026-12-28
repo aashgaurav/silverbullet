@@ -1,5 +1,23 @@
 # Decision Records
 
+## D-022 - Block the active workspace audit on every vulnerability (S-20261228, T153)
+
+- **Context:** The active dependency audit previously allowed reviewed findings and ignored severities below high, even though active lockfile advisories were found only after they were reported.
+- **Options considered:** Keep the high/critical threshold and reviewed-finding baseline, or fail the release check for every vulnerability reported by the active workspace audit.
+- **Decision:** Require zero active workspace findings, regardless of severity, and remove the exception baseline. Keep archived dependency snapshots as a separate review.
+- **Reasoning:** T153 asks for a release check against the current workspace graph, where nonzero findings block the check and package/dependency paths remain visible.
+- **Consequences:** Any active advisory must be resolved before the check passes. The archived migration-backup snapshot is still handled separately.
+- **Status:** Draft; awaiting S-20261228 testing and sign-off.
+
+## D-023 - Warn about incomplete High-variety rotations (S-20261228, T136)
+
+- **Context:** Users can delete routines individually, which can leave a saved High-variety week block with fewer sessions than its program requires.
+- **Options considered:** Prevent routine deletion when it would break a rotation, or allow edits and explain the incomplete block.
+- **Decision:** Show the affected week block and missing-session count on web and mobile. Keep remaining routine start actions available; do not add warnings to Standard or manual programs.
+- **Reasoning:** T136 asks the program overview to explain the incomplete rotation while keeping remaining routines startable and preserving Standard/manual edit and delete behavior.
+- **Consequences:** The program can remain incomplete until the user adds a routine, but the overview makes that state visible without blocking usable sessions.
+- **Status:** Draft; awaiting S-20261228 testing and sign-off.
+
 ## D-021 - Patch affected transitive dependency chains (S-20261224, T151)
 
 - **Context:** The active workspace dependency audit identified vulnerable transitive packages, including packages in Expo and SVG selector dependency chains.

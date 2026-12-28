@@ -1,9 +1,9 @@
 # Sprints
 
-## S-20261228 - In progress
+## S-20261228 - Awaiting test
 - Tasks: T158, T154, T153, T136, T121
 - Started: 2026-12-28
-- Notes: User selected all five tasks for this sprint. Prerequisites T151, T133, and T120 are already released.
+- Notes: User selected all five tasks for this sprint. Prerequisites T151, T133, and T120 are already released. All five tasks are pushed to CERT; the selected-task test sheet is `docs/test-sheets/S-20261228.md`. User validation and sprint sign-off are pending.
 
 ## S-20261224 - Released
 - Tasks: T151
