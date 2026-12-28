@@ -1,14 +1,9 @@
-import { appendFileSync, readFileSync } from "node:fs";
+import { appendFileSync } from "node:fs";
 import { execFileSync, spawnSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const repositoryRoot = fileURLToPath(new URL("../../", import.meta.url));
-const baselinePath = path.join(
-  repositoryRoot,
-  "security/dependency-audit-baseline.json",
-);
-const blockingSeverities = new Set(["high", "critical"]);
 const knownSeverities = new Set([
   "info",
   "low",
@@ -177,45 +172,11 @@ export function normalizeAuditReport(report, manifests = []) {
   ];
 }
 
-function findingKey(finding) {
-  return [finding.advisoryId, finding.packageName, finding.severity].join(
-    "\u0000",
-  );
-}
-
-export function findNewBlockingFindings(findings, baseline) {
-  if (!Array.isArray(baseline?.allowedFindings)) {
-    throw new Error("Dependency audit baseline must contain allowedFindings.");
+export function findBlockingFindings(findings) {
+  if (!Array.isArray(findings)) {
+    throw new Error("Dependency audit findings must be an array.");
   }
-  for (const allowedFinding of baseline.allowedFindings) {
-    if (
-      !allowedFinding?.advisoryId ||
-      !allowedFinding?.packageName ||
-      !blockingSeverities.has(allowedFinding.severity) ||
-      typeof allowedFinding.reason !== "string" ||
-      !allowedFinding.reason.trim()
-    ) {
-      throw new Error(
-        "Each baseline exception needs an advisory ID, package, high/critical severity, and review reason.",
-      );
-    }
-  }
-
-  const allowed = new Set(
-    baseline.allowedFindings.map((finding) => findingKey(finding)),
-  );
-  const blocking = findings.filter((finding) =>
-    blockingSeverities.has(finding.severity),
-  );
-  const newFindings = blocking.filter(
-    (finding) => !allowed.has(findingKey(finding)),
-  );
-
-  return [
-    ...new Map(
-      newFindings.map((finding) => [findingKey(finding), finding]),
-    ).values(),
-  ];
+  return findings;
 }
 
 function escapeMarkdown(value) {
@@ -316,8 +277,7 @@ function runAudit() {
     );
   }
 
-  const baseline = JSON.parse(readFileSync(baselinePath, "utf8"));
-  const newBlockingFindings = findNewBlockingFindings(findings, baseline);
+  const blockingFindings = findBlockingFindings(findings);
   const counts = vulnerabilityCounts(report, findings);
   const totalAdvisories = new Set(findings.map((finding) => finding.advisoryId))
     .size;
@@ -328,21 +288,17 @@ function runAudit() {
     "",
     formatFindingsTable(findings),
     "",
-    newBlockingFindings.length
-      ? `## New high/critical findings (${newBlockingFindings.length})\n\n${formatFindingsTable(
-          findings.filter((finding) =>
-            newBlockingFindings.some(
-              (blocking) => findingKey(blocking) === findingKey(finding),
-            ),
-          ),
+    blockingFindings.length
+      ? `## Blocking findings (${blockingFindings.length})\n\n${formatFindingsTable(
+          blockingFindings,
         )}`
-      : "No new high or critical findings.",
+      : "No vulnerabilities found.",
   ].join("\n");
 
   console.log(markdown);
   appendStepSummary(markdown);
 
-  if (newBlockingFindings.length > 0) {
+  if (blockingFindings.length > 0) {
     process.exitCode = 1;
   }
 }

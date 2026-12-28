@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
-  findNewBlockingFindings,
+  findBlockingFindings,
   normalizeAuditReport,
 } from "./dependency-audit.mjs";
 
@@ -83,13 +83,13 @@ test("maps the workspace root importer to the root manifest", () => {
   assert.equal(findings[0].relationship, "direct");
 });
 
-test("does not block a reviewed high finding but blocks a new advisory", () => {
+test("blocks findings at every severity, including previously reviewed ones", () => {
   const findings = normalizeAuditReport({
     advisories: {
       "GHSA-existing": {
         id: "GHSA-existing",
         module_name: "existing-package",
-        severity: "high",
+        severity: "moderate",
       },
       "GHSA-new": {
         id: "GHSA-new",
@@ -104,46 +104,10 @@ test("does not block a reviewed high finding but blocks a new advisory", () => {
     },
   });
 
-  const newFindings = findNewBlockingFindings(findings, {
-    allowedFindings: [
-      {
-        advisoryId: "GHSA-existing",
-        packageName: "existing-package",
-        severity: "high",
-        reason: "Reviewed and tracked for the next dependency update.",
-      },
-    ],
-  });
-
+  assert.deepEqual(findBlockingFindings(findings), findings);
   assert.deepEqual(
-    newFindings.map(({ advisoryId }) => advisoryId),
-    ["GHSA-new"],
-  );
-});
-
-test("blocks a severity escalation even when the advisory was reviewed", () => {
-  const findings = normalizeAuditReport({
-    advisories: {
-      "GHSA-escalated": {
-        id: "GHSA-escalated",
-        module_name: "package-name",
-        severity: "critical",
-      },
-    },
-  });
-
-  assert.equal(
-    findNewBlockingFindings(findings, {
-      allowedFindings: [
-        {
-          advisoryId: "GHSA-escalated",
-          packageName: "package-name",
-          severity: "high",
-          reason: "Reviewed at high severity.",
-        },
-      ],
-    }).length,
-    1,
+    findBlockingFindings(findings).map(({ severity }) => severity),
+    ["moderate", "critical", "low"],
   );
 });
 
