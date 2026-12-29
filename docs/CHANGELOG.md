@@ -2,7 +2,7 @@
 
 ## S-20261228 - Draft for testing (not released)
 
-**Summary:** Reconciled the roadmap with released work, strengthened workspace dependency-audit coverage, added incomplete-rotation warnings, and prepared a focused test sheet. The sprint is awaiting user validation and is not signed off.
+**Summary:** Reconciled the roadmap with released work, strengthened workspace dependency-audit coverage, added incomplete-rotation warnings, fixed the web preview's Google OAuth handoff, and prepared a focused test sheet. User validation and sign-off are pending.
 
 ### Changed
 
@@ -16,13 +16,18 @@
 
 ### Added
 
-- T121 Prepare a test sheet for selected release checks — Added a task-by-task validation sheet for only the five tasks selected for S-20261228, with expected results and a regression checklist.
+- T121 Prepare a test sheet for selected release checks — Added a task-by-task validation sheet for the six tasks selected for S-20261228, with expected results and a regression checklist.
+
+### Fixed
+
+- T160 Fix Google Sign-In Preview — Configured web sign-in and sign-up to use same-tab OAuth redirects instead of leaving the preview in an about:blank popup.
 
 ### Technical notes
 
 - The workspace audit no longer uses a reviewed-finding allowlist. A clean active workspace audit is required; archived migration-backup alerts are not merged into this check.
 - The SVG selector test exercises the custom adapter supplied by the installed `react-native-svg` package. No mobile dependency or lockfile change was needed.
 - Incomplete rotation warnings derive the expected two-week blocks from the saved program length and expected weekly session count. No API or database changes were made.
+- The web Clerk UI uses its supported `oauthFlow="redirect"` option on both sign-in and sign-up; server-side Clerk proxy behavior is unchanged.
 
 ### Testing and sign-off
 
@@ -30,6 +35,8 @@
 - `pnpm --filter @workspace/scripts run test:dependency-audit` passed (5 tests); scripts typecheck passed; the current active-workspace audit reported zero vulnerabilities.
 - `node --experimental-strip-types --test lib/api-client-react/src/program-overview.test.mjs` passed (5 tests).
 - `pnpm --filter @workspace/fitness-tracker-mobile run test:svg-selectors` passed (1 test).
+- `pnpm --filter @workspace/fitness-tracker run test:google-oauth` passed (2 configuration regression tests); the web package typecheck and production build passed.
+- The development web preview and both OAuth callback routes returned successfully. Completing Google authorization and cancellation in a standalone browser remain pending user verification.
 - The production web build and mobile iOS/Android bundles completed successfully. The web build reported existing sourcemap and large-chunk warnings.
 - User validation and sprint sign-off are pending. See `docs/test-sheets/S-20261228.md`; the signed-in program screens were not visually verified in the unauthenticated preview.
 

@@ -1,5 +1,14 @@
 # Decision Records
 
+## D-024 - Use same-tab Google OAuth in web preview (S-20261228, T160)
+
+- **Context:** Google sign-in in the development web preview opened an about:blank window and did not return, blocking validation of the sprint's signed-in features.
+- **Options considered:** Keep Clerk's automatic OAuth window handling, or explicitly use its redirect flow for the web sign-in and sign-up pages.
+- **Decision:** Use same-tab OAuth redirects for both web sign-in and sign-up.
+- **Reasoning:** T160 requires Google sign-in to open the intended authorization flow and return to SilverBullet rather than remain on about:blank.
+- **Consequences:** OAuth leaves the sign-in page while authorization is in progress and returns through the existing callback route. Standalone-browser completion and cancellation still require user verification.
+- **Status:** Draft; awaiting S-20261228 testing and sign-off.
+
 ## D-022 - Block the active workspace audit on every vulnerability (S-20261228, T153)
 
 - **Context:** The active dependency audit previously allowed reviewed findings and ignored severities below high, even though active lockfile advisories were found only after they were reported.
