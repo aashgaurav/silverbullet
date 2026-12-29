@@ -3,7 +3,7 @@
 ## S-20261228 - Awaiting test
 - Tasks: T158, T154, T153, T136, T121, T160
 - Started: 2026-12-28
-- Notes: User selected T158, T154, T153, T136, and T121, then added T160 after Google sign-in in the web preview opened an about:blank page and blocked validation. T160's same-tab OAuth change and updated test sheet are pushed to CERT. Prerequisites T151, T133, and T120 are already released. User validation and sprint sign-off are pending.
+- Notes: User selected T158, T154, T153, T136, and T121, then added T160 after Google sign-in in the web preview opened an about:blank page and blocked validation. T160's same-tab OAuth change is pushed to CERT, and the user confirmed sign-in completes in a standalone browser. Prerequisites T151, T133, and T120 are already released. Validation of the other tasks and sprint sign-off are pending.
 
 ## S-20261224 - Released
 - Tasks: T151

@@ -7,7 +7,7 @@
 - **Decision:** Use same-tab OAuth redirects for both web sign-in and sign-up.
 - **Reasoning:** T160 requires Google sign-in to open the intended authorization flow and return to SilverBullet rather than remain on about:blank.
 - **Consequences:** OAuth leaves the sign-in page while authorization is in progress and returns through the existing callback route. Standalone-browser completion and cancellation still require user verification.
-- **Status:** Draft; awaiting S-20261228 testing and sign-off.
+- **Status:** Accepted after the user confirmed Google sign-in completes in the standalone browser; cancellation recovery remains unverified (S-20261228, T160).
 
 ## D-022 - Block the active workspace audit on every vulnerability (S-20261228, T153)
 

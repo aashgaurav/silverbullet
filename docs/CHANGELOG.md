@@ -36,7 +36,7 @@
 - `node --experimental-strip-types --test lib/api-client-react/src/program-overview.test.mjs` passed (5 tests).
 - `pnpm --filter @workspace/fitness-tracker-mobile run test:svg-selectors` passed (1 test).
 - `pnpm --filter @workspace/fitness-tracker run test:google-oauth` passed (2 configuration regression tests); the web package typecheck and production build passed.
-- The development web preview and both OAuth callback routes returned successfully. Completing Google authorization and cancellation in a standalone browser remain pending user verification.
+- The development web preview and both OAuth callback routes returned successfully. The user confirmed Google sign-in completed in a standalone browser after the same-tab redirect change; cancellation recovery and email/password regression checks remain unverified.
 - The production web build and mobile iOS/Android bundles completed successfully. The web build reported existing sourcemap and large-chunk warnings.
 - User validation and sprint sign-off are pending. See `docs/test-sheets/S-20261228.md`; the signed-in program screens were not visually verified in the unauthenticated preview.
 
