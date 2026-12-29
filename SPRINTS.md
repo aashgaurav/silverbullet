@@ -1,9 +1,9 @@
 # Sprints
 
-## S-20261228 - Awaiting test
-- Tasks: T158, T154, T153, T136, T121
+## S-20261228 - In progress
+- Tasks: T158, T154, T153, T136, T121, T160
 - Started: 2026-12-28
-- Notes: User selected all five tasks for this sprint. Prerequisites T151, T133, and T120 are already released. All five tasks are pushed to CERT; the selected-task test sheet is `docs/test-sheets/S-20261228.md`. User validation and sprint sign-off are pending.
+- Notes: User selected T158, T154, T153, T136, and T121, then added T160 after Google sign-in in the web preview opened an about:blank page and blocked validation. Prerequisites T151, T133, and T120 are already released. The sprint is on CERT; user validation and sign-off are pending.
 
 ## S-20261224 - Released
 - Tasks: T151

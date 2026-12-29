@@ -96,11 +96,11 @@ const clerkAppearance = {
 };
 
 function SignInPage() {
-  return <main className="flex min-h-[100dvh] items-center justify-center bg-background px-4 py-10"><div className="w-full max-w-[440px]"><div className="mb-5 text-center font-serif text-sm font-bold uppercase tracking-[.18em] text-primary">SilverBullet · Personal training record</div><SignIn routing="path" path={`${basePath}/sign-in`} signUpUrl={`${basePath}/sign-up`}/></div></main>;
+  return <main className="flex min-h-[100dvh] items-center justify-center bg-background px-4 py-10"><div className="w-full max-w-[440px]"><div className="mb-5 text-center font-serif text-sm font-bold uppercase tracking-[.18em] text-primary">SilverBullet · Personal training record</div><SignIn routing="path" path={`${basePath}/sign-in`} signUpUrl={`${basePath}/sign-up`} oauthFlow="redirect"/></div></main>;
 }
 
 function SignUpPage() {
-  return <main className="flex min-h-[100dvh] items-center justify-center bg-background px-4 py-10"><div className="w-full max-w-[440px]"><div className="mb-5 text-center font-serif text-sm font-bold uppercase tracking-[.18em] text-primary">SilverBullet · Start your record</div><SignUp routing="path" path={`${basePath}/sign-up`} signInUrl={`${basePath}/sign-in`}/></div></main>;
+  return <main className="flex min-h-[100dvh] items-center justify-center bg-background px-4 py-10"><div className="w-full max-w-[440px]"><div className="mb-5 text-center font-serif text-sm font-bold uppercase tracking-[.18em] text-primary">SilverBullet · Start your record</div><SignUp routing="path" path={`${basePath}/sign-up`} signInUrl={`${basePath}/sign-in`} oauthFlow="redirect"/></div></main>;
 }
 
 function ClerkQueryClientCacheInvalidator() {
